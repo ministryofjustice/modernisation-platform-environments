@@ -13,6 +13,7 @@ locals {
     training = true
   }
 }
+
 module "fargate_graceful_retirement" {
   count                   = contains(keys(local.fargate_restart_schedules), "training") ? 1 : 0
   source                  = "../delius-core/modules/components/fargate_graceful_retirement"
