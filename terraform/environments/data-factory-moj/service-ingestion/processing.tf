@@ -4,7 +4,10 @@ locals {
   )["sandbox-postgres"]
 
   postgres_processing_table = one(local.postgres_history.tables)
-  postgres_processing_raw   = one(local.postgres_processing_table.landings)
+  postgres_processing_raw = one([
+    for landing in local.postgres_processing_table.landings : landing
+    if endswith(landing.prefix, "/sandbox-v3/")
+  ])
 
   postgres_processing_inputs = {
     raw      = local.postgres_processing_raw
