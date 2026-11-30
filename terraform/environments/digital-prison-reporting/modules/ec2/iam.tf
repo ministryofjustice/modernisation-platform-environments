@@ -349,9 +349,9 @@ resource "aws_iam_role_policy" "ssm_mw_passrole" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "AllowPassRoleToBastionInstanceRole"
-        Effect = "Allow"
-        Action = "iam:PassRole"
+        Sid      = "AllowPassRoleToBastionInstanceRole"
+        Effect   = "Allow"
+        Action   = "iam:PassRole"
         Resource = aws_iam_role.bastion-host-instance-role.arn
       }
     ]

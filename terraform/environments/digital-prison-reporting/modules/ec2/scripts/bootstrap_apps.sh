@@ -93,16 +93,20 @@ unzip awscliv2.zip
 ./aws/install
 
 # Configure MP -> NOMIS Connectivity, for Development Env Workaround
-if [ ${environment} = "development" ]; then
+# shellcheck disable=SC2154  # environment and static_ip are Terraform templatefile variables
+if [ "${environment}" = "development" ]; then
 
 # Add Secondary IP
 # Get the Network Interface ID
-interface_id=`aws ec2 describe-network-interfaces --region eu-west-2  --filters Name=attachment.instance-id,Values=$(aws sts get-caller-identity --query UserId --output text | cut -d : -f 2) --query "NetworkInterfaces[0].NetworkInterfaceId" --output text`
+instance_id=$(aws sts get-caller-identity --query UserId --output text | cut -d : -f 2)
+interface_id=$(aws ec2 describe-network-interfaces --region eu-west-2 \
+  --filters "Name=attachment.instance-id,Values=${instance_id}" \
+  --query "NetworkInterfaces[0].NetworkInterfaceId" --output text)
 echo "___Interface ID: $interface_id"
 
 sleep 300
 # Add Secondary IP
-aws ec2 assign-private-ip-addresses --network-interface-id $interface_id --private-ip-addresses ${static_ip}
+aws ec2 assign-private-ip-addresses --network-interface-id "$interface_id" --private-ip-addresses "${static_ip}"
 
 # Get Secrets
 nomis_cp_k8s_server=$(aws secretsmanager get-secret-value --secret-id external/cloud_platform/k8s_auth | jq --raw-output '.SecretString' | jq -r .cloud_platform_k8s_server)
@@ -151,8 +155,8 @@ EOF
 chmod 0755 $kubeconfig
 
 # NOMIS
-# Generate a Port forwarder script 
-sudo cat <<EOF > $nomis_portforwarder_script
+# Generate a Port forwarder script
+sudo tee "$nomis_portforwarder_script" <<EOF
 #!/bin/bash
 
 unset KUBE_CONFIG; unset KUBECONFIG
@@ -214,8 +218,8 @@ EOF
 chmod 0755 $bodmis_kubeconfig
 
 # BODMIS
-# Generate a Port forwarder script 
-sudo cat <<EOF > $bodmis_portforwarder_script
+# Generate a Port forwarder script
+sudo tee "$bodmis_portforwarder_script" <<EOF
 #!/bin/bash
 
 unset KUBE_CONFIG; unset KUBECONFIG
@@ -344,7 +348,8 @@ rm -f /tmp/amazon-corretto-21-x64-linux-jdk.rpm
 #EOF
 
 # Configure MP -> NOMIS Connectivity, for Development Env Workaround
-if [ ${environment} = "development" ]; then
+# shellcheck disable=SC2154  # environment is a Terraform templatefile variable
+if [ "${environment}" = "development" ]; then
 # Set up service (headless BI)
 mkdir -p /opt/headless-bi
 cd /opt/headless-bi
