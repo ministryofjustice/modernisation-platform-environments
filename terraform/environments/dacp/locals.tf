@@ -15,8 +15,8 @@ locals {
   domain_type_main   = [for k, v in local.domain_types : v.type if k == "modernisation-platform.service.justice.gov.uk"]
   domain_type_sub    = [for k, v in local.domain_types : v.type if k != "modernisation-platform.service.justice.gov.uk"]
 
-  # Database the application uses: dacp_db until the encrypted dacp_db_v2 has been restored for this environment
-  restore_snapshot_identifier = local.application_data.accounts[local.environment].restore_snapshot_identifier
-  dacp_db                     = local.restore_snapshot_identifier == "" ? aws_db_instance.dacp_db : aws_db_instance.dacp_db_v2[0]
-
+  # RDS parameter group family, e.g. "postgres16", built from the engine and its major version so a major
+  # upgrade only needs engine_version changing in application_variables.json. Taking the part before the
+  # first "." means engine_version can be a major version ("16") or a full one ("16.15").
+  db_parameter_group_family = "${local.application_data.accounts[local.environment].engine}${split(".", local.application_data.accounts[local.environment].engine_version)[0]}"
 }
