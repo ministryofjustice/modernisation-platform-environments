@@ -19,10 +19,6 @@ resource "aws_glue_catalog_table_optimizer" "standard_compaction" {
   }
 
   type = "compaction"
-  depends_on = [
-    data.external.glue_tables_by_database,
-  ]
-
 }
 
 resource "aws_glue_catalog_table_optimizer" "standard_retention" {
@@ -46,9 +42,6 @@ resource "aws_glue_catalog_table_optimizer" "standard_retention" {
   }
 
   type = "retention"
-  depends_on = [
-    data.external.glue_tables_by_database,
-  ]
 }
 
 resource "aws_glue_catalog_table_optimizer" "standard_orphan_file_deletion" {
@@ -71,7 +64,4 @@ resource "aws_glue_catalog_table_optimizer" "standard_orphan_file_deletion" {
   }
 
   type = "orphan_file_deletion"
-  depends_on = [
-    data.external.glue_tables_by_database,
-  ]
 }
