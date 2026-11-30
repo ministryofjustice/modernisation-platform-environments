@@ -57,7 +57,7 @@ locals {
   )
   # PUI Feasibility (ERP Upgrade) runs in the development account; its bookmark is only needed on the NLE secure browser
   pui_feasibility_url     = "ccms-pui-feasibility.laa-development.modernisation-platform.service.justice.gov.uk"
-  pui_feasibility_enabled = local.environment == "test"
+  pui_feasibility_enabled = contains(["test", "preproduction"], local.environment)
   laa_sign_in_url = (
     local.environment == "production" ? "laa-sign-in.external-identity.service.justice.gov.uk" :
     local.environment == "test" ? "portal-laa.test.external-identity.service.justice.gov.uk" :
