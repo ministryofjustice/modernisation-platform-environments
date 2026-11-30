@@ -1,11 +1,9 @@
 #------------------------------------------------------------------------------
 # Amazon Managed Grafana (AMG) — centralised dashboard and alerting layer
 #
-# A single AMG workspace serves the whole platform (ADR-005, updated
-# 2026-09-07): it is deployed in the cloud-platform-live account in production
-# (and in cloud-platform-development for testing), and queries per-cluster
-# metrics backends (AMP workspaces and CloudWatch) as data sources. Metric data
-# stays in the source accounts; AMG is a query and visualisation layer only.
+# One AMG workspace per tier, in cloud-platform-live and cloud-platform-nonlive
+# (ADR-005). Each queries its own tier's AMP workspaces and CloudWatch; metric
+# data stays in the source accounts.
 #
 # BU app engineers receive read-only (Viewer) access scoped to their BU's
 # folder. Logical separation of metrics between BUs is provided by folder
