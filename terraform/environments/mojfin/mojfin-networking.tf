@@ -132,16 +132,16 @@ resource "aws_security_group" "mojfin" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
-  dynamic "ingress" {
-    for_each = local.environment == "production" ? [1] : []
-    content {
-      description = "Custom allowed CIDRs for MOJO devices - only applied in production"
-      from_port   = 1521
-      to_port     = 1521
-      protocol    = "tcp"
-      cidr_blocks = local.mojfin_allowed_cidrs
-    }
-  }
+  # dynamic "ingress" {
+  #   for_each = local.environment == "production" ? [1] : []
+  #   content {
+  #     description = "Custom allowed CIDRs for MOJO devices - only applied in production"
+  #     from_port   = 1521
+  #     to_port     = 1521
+  #     protocol    = "tcp"
+  #     cidr_blocks = local.mojfin_allowed_cidrs
+  #   }
+  # }
 
   tags = merge(
     local.tags,
