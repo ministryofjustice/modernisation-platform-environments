@@ -81,7 +81,7 @@ resource "aws_wafv2_ip_set" "transfer_family" {
   description        = "Allowed Internal Ranges for LAA"
   scope              = "CLOUDFRONT"
   ip_address_version = "IPV4"
-  addresses = [
+  addresses = local.environment == "preproduction" || local.environment == "production" ? [
     "51.149.249.0/29",
     "194.33.249.0/29",
     "51.149.249.32/29",
@@ -101,6 +101,11 @@ resource "aws_wafv2_ip_set" "transfer_family" {
     "52.56.212.11/32",   # London Prod NAT Gateway
     "35.176.254.38/32",  # London Prod NAT Gateway
     "35.177.173.197/32"  # London Prod NAT Gateway
+  ] : [
+    "128.77.75.64/26",
+    "35.176.127.232/32", # London Non-Prod NAT Gateway
+    "35.177.145.193/32", # London Non-Prod NAT Gateway
+    "18.130.39.94/32"   # London Non-Prod NAT Gateway
   ]
 }
 
@@ -231,5 +236,16 @@ data "aws_identitystore_group" "transfer_users" {
       attribute_path  = "DisplayName"
       attribute_value = "azure-aws-sso-laa-ccms-ebs-s3-cashoffice-testers"
     }
+  }
+}
+
+resource "aws_s3control_access_grant" "this" {
+  count             = local.environment == "test" ? 1 : 0
+  depends_on                = [module.transfer_family]
+  permission                = "READWRITE"
+  access_grants_location_id = module.transfer_family[count.index].grant_location
+  grantee {
+    grantee_type       = "DIRECTORY_GROUP"
+    grantee_identifier = data.aws_identitystore_group.transfer_users.group_id
   }
 }
