@@ -570,7 +570,7 @@ module "live_feed_daily_handover" {
     PROCESS_LANDING_BUCKET_FILES_MDSS_HO_DLQ_NAME       = local.live_feed_dlq_names.process_landing_bucket_files_mdss_ho
     PROCESS_LANDING_BUCKET_FILES_MDSS_SPECIALS_DLQ_NAME = local.live_feed_dlq_names.process_landing_bucket_files_mdss_specials
 
-    PROCESS_LANDING_BUCKET_FILES_GEMS_GENERAL_DLQ_NAME  = local.live_feed_dlq_names.process_landing_bucket_files_gems_general
+    PROCESS_LANDING_BUCKET_FILES_GEMS_GENERAL_DLQ_NAME = local.live_feed_dlq_names.process_landing_bucket_files_gems_general
 
     SCAN_DLQ_NAME                   = local.live_feed_dlq_names.scan
     PROCESS_FMS_METADATA_DLQ_NAME   = local.live_feed_dlq_names.process_fms_metadata
