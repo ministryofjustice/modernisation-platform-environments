@@ -419,7 +419,8 @@ def sftp_attempts(monkeypatch):
     timers = [Mock() for _ in addresses]
     options = [
         SimpleNamespace(key_types=(
-            "ssh-ed25519", "ecdsa-sha2-nistp256", "rsa-sha2-512", "rsa-sha2-256", "ssh-rsa",
+            "ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384",
+            "ecdsa-sha2-nistp521", "rsa-sha2-512", "rsa-sha2-256",
         )) for _ in addresses
     ]
     pins = [SimpleNamespace(asbytes=lambda: b"trusted", get_name=lambda: "ssh-ed25519")]
@@ -590,10 +591,10 @@ def test_exhausted_approved_addresses_raise_with_the_last_error(sftp_attempts):
 
 
 @pytest.mark.parametrize("pinned_types, expected", [
-    (["ssh-rsa"], ("rsa-sha2-512", "rsa-sha2-256", "ssh-rsa")),
+    (["ssh-rsa"], ("rsa-sha2-512", "rsa-sha2-256")),
     (["ssh-ed25519"], ("ssh-ed25519",)),
     (["ecdsa-sha2-nistp256"], ("ecdsa-sha2-nistp256",)),
-    (["ssh-rsa", "ssh-ed25519"], ("ssh-ed25519", "rsa-sha2-512", "rsa-sha2-256", "ssh-rsa")),
+    (["ssh-rsa", "ssh-ed25519"], ("ssh-ed25519", "rsa-sha2-512", "rsa-sha2-256")),
 ])
 def test_host_key_negotiation_uses_only_pinned_types(sftp_attempts, pinned_types, expected):
     setup = sftp_attempts
@@ -707,3 +708,9 @@ def test_real_ssh_negotiation_selects_a_pinned_key_from_multiple_server_keys(mon
     server.join(timeout=5)
     assert not transport.is_alive()
     assert not server.is_alive()
+
+
+def test_paramiko_defaults_prefer_pq_hybrid_kex_and_exclude_sha1():
+    assert sftp.paramiko.Transport._preferred_kex[0] == "mlkem768x25519-sha256"
+    assert "ssh-rsa" not in sftp.paramiko.Transport._preferred_keys
+    assert not any(kex.endswith("-sha1") for kex in sftp.paramiko.Transport._preferred_kex)
