@@ -23,7 +23,7 @@ module "transfer_family" {
   aws_account_id                = data.aws_caller_identity.current.account_id
   app_name                      = local.application_name
   bucket_name                   = aws_s3_bucket.buckets["laa-ccms-inbound-${local.environment}-mp"].bucket
-  aws_identity_centre_store_arn = local.application_data.accounts[local.environment].cash_office_idp_arn
+  aws_identity_centre_store_arn = local.environment == "preproduction" || local.environment == "production" ? local.application_data.accounts[local.environment].cash_office_idp_arn : data.aws_ssoadmin_instances.this
 }
 
 /*
@@ -64,7 +64,7 @@ resource "aws_acm_certificate_validation" "transfer_family" {
 #--See member_locals.tf for the validation logic underpinning this resource
 resource "aws_route53_record" "validation" {
   provider        = aws.core-vpc
-  for_each = local.cash_office_enabled == true ? local.transfer_family_dvo_map : {}
+  for_each        = local.cash_office_enabled == true ? local.transfer_family_dvo_map : {}
   allow_overwrite = true
   name            = each.value.name
   records         = [each.value.record]
@@ -101,11 +101,11 @@ resource "aws_wafv2_ip_set" "transfer_family" {
     "52.56.212.11/32",   # London Prod NAT Gateway
     "35.176.254.38/32",  # London Prod NAT Gateway
     "35.177.173.197/32"  # London Prod NAT Gateway
-  ] : [
+    ] : [
     "128.77.75.64/26",
     "35.176.127.232/32", # London Non-Prod NAT Gateway
     "35.177.145.193/32", # London Non-Prod NAT Gateway
-    "18.130.39.94/32"   # London Non-Prod NAT Gateway
+    "18.130.39.94/32"    # London Non-Prod NAT Gateway
   ]
 }
 
@@ -240,7 +240,7 @@ data "aws_identitystore_group" "transfer_users" {
 }
 
 resource "aws_s3control_access_grant" "this" {
-  count             = local.environment == "test" ? 1 : 0
+  count                     = local.environment == "test" ? 1 : 0
   depends_on                = [module.transfer_family]
   permission                = "READWRITE"
   access_grants_location_id = module.transfer_family[count.index].grant_location
