@@ -2,24 +2,52 @@
 # Eventbridge Buses, Rules and Schedules (to invoke Lambda functions)
 #####################################################################
 
-###################
-# Eventbridge Buses
-###################
+################################
+# Eventbridge Buses and Policies
+################################
 
 resource "aws_cloudwatch_event_bus" "ppud_security" {
   name = "ppud_security"
+}
+
+resource "aws_cloudwatch_event_bus_policy" "ppud_security" {
+  event_bus_name = aws_cloudwatch_event_bus.ppud_security.name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "AllowAWSServicesPutEvents"
+      Effect    = "Allow"
+      Principal = { Service = ["acm.amazonaws.com"] }
+      Action    = "events:PutEvents"
+      Resource  = aws_cloudwatch_event_bus.ppud_security.arn
+    }]
+  })
 }
 
 resource "aws_cloudwatch_event_bus" "ppud_operations" {
   name = "ppud_operations"
 }
 
-#############################
-# Eventbridge Rules and Buses
-#############################
+resource "aws_cloudwatch_event_bus_policy" "ppud_operations" {
+  event_bus_name = aws_cloudwatch_event_bus.ppud_operations.name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "AllowAWSServicesPutEvents"
+      Effect    = "Allow"
+      Principal = { Service = ["ssm.amazonaws.com", "s3.amazonaws.com"] }
+      Action    = "events:PutEvents"
+      Resource  = aws_cloudwatch_event_bus.ppud_operations.arn
+    }]
+  })
+}
+
+###################
+# Eventbridge Rules
+###################
 
 ###########################################################
-# EventBridge Rule & Bus for Malware Scan Completion Events
+# EventBridge Rule for Malware Scan Completion Events
 ###########################################################
 
 
@@ -29,10 +57,6 @@ locals {
     k => v
     if startswith(k, "send_malware_scan_notification")
   }
-}
-
-resource "aws_cloudwatch_event_bus" "ppud_malware_events" {
-  name = "ppud_malware_events"
 }
 
 resource "aws_cloudwatch_event_rule" "ppud_malware_scan_completed" {
@@ -100,7 +124,6 @@ EOF
   }
 }
 
-# EventBridge Targets for Lambda
 resource "aws_cloudwatch_event_target" "trigger_lambda_certificate_approaching_expiration" {
   for_each       = local.certificate_expiration_envs
   rule           = aws_cloudwatch_event_rule.certificate_approaching_expiration[each.key].name
@@ -109,7 +132,6 @@ resource "aws_cloudwatch_event_target" "trigger_lambda_certificate_approaching_e
   arn            = aws_lambda_function.lambda_functions[each.key].arn
 }
 
-# Lambda Permission for EventBridge
 resource "aws_lambda_permission" "allow_cloudwatch_certificate_approaching_expiration" {
   for_each      = local.certificate_expiration_envs
   statement_id  = "AllowExecutionFromEventBridge-${each.value.env}"
@@ -152,7 +174,6 @@ EOF
   }
 }
 
-# EventBridge Targets for Lambda
 resource "aws_cloudwatch_event_target" "trigger_lambda_sync_ssm_to_waf" {
   for_each       = local.sync_ssm_to_waf_envs
   rule           = aws_cloudwatch_event_rule.sync_ssm_to_waf[each.key].name
@@ -161,7 +182,6 @@ resource "aws_cloudwatch_event_target" "trigger_lambda_sync_ssm_to_waf" {
   arn            = aws_lambda_function.lambda_functions[each.key].arn
 }
 
-# Lambda Permission for EventBridge
 resource "aws_lambda_permission" "allow_cloudwatch_sync_ssm_to_waf" {
   for_each      = local.sync_ssm_to_waf_envs
   statement_id  = "AllowExecutionFromEventBridge-${each.value.env}"
