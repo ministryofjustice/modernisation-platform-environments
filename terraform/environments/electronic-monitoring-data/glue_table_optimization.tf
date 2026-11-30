@@ -11,6 +11,7 @@ module "glue_table_optimiser" {
     aws_lakeformation_permissions.glue_table_optimizer_table_permissions,
     aws_lakeformation_permissions.glue_table_optimizer_database_permissions,
     module.share_existing_dbs_with_roles,
+    local.db_suffix,
   ]
 }
 
