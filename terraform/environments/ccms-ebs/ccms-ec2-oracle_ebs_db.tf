@@ -31,10 +31,10 @@ resource "aws_instance" "ec2_oracle_ebs" {
   
   user_data_replace_on_change = false
 
-  user_data = base64encode(join("\n", [
-  templatefile("./templates/ec2_user_data_ebs.sh", { environment = "${local.environment}", hostname = "ebs" }),
-  file("./templates/ec2_user_data_distrust_emudhra.sh")
-]))
+  user_data = base64encode(templatefile("./templates/ec2_user_data_ebs.sh", {
+    environment = "${local.environment}"
+    hostname    = "ebs"
+  }))
 
   metadata_options {
     http_endpoint = "enabled"
