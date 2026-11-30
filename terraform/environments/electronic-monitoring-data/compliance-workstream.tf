@@ -1,9 +1,9 @@
 locals {
-    compliance_accounts = local.is-development || local.is-test ? 1 : 0
+  compliance_accounts = local.is-development || local.is-test ? 1 : 0
 }
 module "compliance_role" {
-  count   = local.compliance_accounts
-  source  = "terraform-aws-modules/iam/aws//modules/iam-role"
+  count  = local.compliance_accounts
+  source = "terraform-aws-modules/iam/aws//modules/iam-role"
 
   name = "em-compliance-${local.environment_shorthand}"
 
@@ -14,12 +14,12 @@ module "compliance_role" {
         "sts:TagSession",
       ]
       principals = [{
-            type = "AWS"
-            identifiers = [
-              try(one(data.aws_iam_roles.mod_plat_roles.arns)),
-              "arn:aws:iam::${local.account_ids["cloud-platform"]}:role/cloud-platform-irsa-16bc158615e59e2a-live",
-            ]
-        },]
+        type = "AWS"
+        identifiers = [
+          try(one(data.aws_iam_roles.mod_plat_roles.arns)),
+          "arn:aws:iam::${local.account_ids["cloud-platform"]}:role/cloud-platform-irsa-16bc158615e59e2a-live",
+        ]
+      }, ]
     }
   }
 
@@ -31,7 +31,7 @@ module "compliance_role" {
 }
 
 module "compliance_policy" {
-  source  = "terraform-aws-modules/iam/aws//modules/iam-policy"
+  source = "terraform-aws-modules/iam/aws//modules/iam-policy"
 
   name = "em-compliance-${local.environment_shorthand}"
 
@@ -116,15 +116,15 @@ data "aws_iam_policy_document" "compliance_athena_access" {
       "glue:GetTable"
     ]
     resources = [
-    "arn:aws:glue:${data.aws_region.current.name}:${local.env_account_id}:catalog",
-    "arn:aws:glue:${data.aws_region.current.name}:${local.env_account_id}:database/staged_mdss${local.dbt_suffix}",
-    "arn:aws:glue:${data.aws_region.current.name}:${local.env_account_id}:table/staged_mdss${local.dbt_suffix}/*"
+      "arn:aws:glue:${data.aws_region.current.name}:${local.env_account_id}:catalog",
+      "arn:aws:glue:${data.aws_region.current.name}:${local.env_account_id}:database/staged_mdss${local.dbt_suffix}",
+      "arn:aws:glue:${data.aws_region.current.name}:${local.env_account_id}:table/staged_mdss${local.dbt_suffix}/*"
     ]
   }
 }
 
 resource "aws_lakeformation_permissions" "em_compliance_db_access" {
-  count = local.compliance_accounts
+  count       = local.compliance_accounts
   principal   = module.compliance_role[0].arn
   permissions = ["DESCRIBE"]
   database {
@@ -158,7 +158,7 @@ resource "aws_lakeformation_permissions" "em_compliance_s3_access" {
 }
 
 resource "aws_lakeformation_permissions" "em_compliance_row_access" {
-  count = local.compliance_accounts
+  count       = local.compliance_accounts
   principal   = module.compliance_role[0].arn
   permissions = ["SELECT"]
   data_cells_filter {
