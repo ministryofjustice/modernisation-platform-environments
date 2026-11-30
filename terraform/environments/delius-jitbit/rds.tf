@@ -14,12 +14,8 @@ resource "aws_security_group" "database_security_group" {
     ]
   }
 
-  tags = merge(
-    local.tags,
-    {
-      Name = "${local.application_name}-database_security_group-security-group"
-    }
-  )
+  tags = { Name = "${local.application_name}-database_security_group-security-group" }
+
   lifecycle {
     create_before_destroy = true
   }
@@ -32,8 +28,6 @@ resource "aws_db_subnet_group" "jitbit" {
     data.aws_subnet.data_subnets_b.id,
     data.aws_subnet.data_subnets_c.id
   ]
-
-  tags = local.tags
 }
 
 locals {
@@ -89,9 +83,7 @@ resource "aws_db_instance" "jitbit" {
   #checkov:skip=CKV_AWS_129: "Cloudwatch log exports varies by environment"
   enabled_cloudwatch_logs_exports = local.application_data.accounts[local.environment].db_enabled_cloudwatch_logs_exports
   copy_tags_to_snapshot           = true
-  tags = merge(local.tags,
-    { Name = lower(format("%s-%s-database", local.application_name, local.environment)) }
-  )
+  tags                            = { Name = lower(format("%s-%s-database", local.application_name, local.environment)) }
 }
 
 resource "aws_iam_role" "rds_enhanced_monitoring" {

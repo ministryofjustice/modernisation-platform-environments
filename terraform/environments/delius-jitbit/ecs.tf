@@ -13,6 +13,7 @@ module "s3_bucket_app_deployment" {
   providers = {
     aws.bucket-replication = aws
   }
+  
   bucket_name        = "${local.application_name}-${local.environment}-deployment"
   versioning_enabled = true
 
@@ -53,7 +54,6 @@ resource "aws_security_group" "jitbit" {
   vpc_id      = data.aws_vpc.shared.id
   name        = format("hmpps-%s-%s-service", local.environment, local.application_name)
   description = "Security group for the ${local.application_name} service"
-  tags        = local.tags
 
   lifecycle {
     create_before_destroy = true
@@ -86,8 +86,6 @@ resource "aws_cloudwatch_log_group" "jitbit" {
   name              = format("%s-ecs", local.application_name)
   retention_in_days = 30
   kms_key_id        = aws_kms_key.cloudwatch_logs.arn
-
-  tags = local.tags
 }
 
 output "s3_bucket_app_deployment_name" {
