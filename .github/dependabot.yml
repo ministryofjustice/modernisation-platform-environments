@@ -184,6 +184,7 @@ updates:
     directories:
       - "terraform/environments/ccms-feasibility"
       - "terraform/environments/ccms-feasibility/ccms-ebs"
+      - "terraform/environments/ccms-feasibility/ccms-ebs-fin"
       - "terraform/environments/ccms-feasibility/ccms-edrms"
       - "terraform/environments/ccms-feasibility/ccms-file-transfer"
       - "terraform/environments/ccms-feasibility/ccms-oia"
