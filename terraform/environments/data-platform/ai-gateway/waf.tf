@@ -82,7 +82,7 @@ module "waf_ai_gateway" {
     }
 
     block-copilot = {
-      priority = 3
+      priority = 1
       action   = local.environment_configuration.ai_gateway_ide_block
 
       statement = {
@@ -189,7 +189,7 @@ module "waf_ai_gateway" {
 
     }, length(local.environment_configuration.ai_gateway_admin_ingress_allowlist) > 0 ? {
     allow-admin-authorized = {
-      priority = 1
+      priority = 2
       action   = "allow"
 
       statement = {
@@ -229,7 +229,7 @@ module "waf_ai_gateway" {
     }
     } : {}, length(local.environment_configuration.ai_gateway_admin_ingress_allowlist) > 0 ? {
     block-admin-unauthorized = {
-      priority = 2
+      priority = 3
       action   = "block"
 
       statement = {
