@@ -31,6 +31,7 @@ locals {
       #csr-r5-pp  = ["r5.pp.csr.service.justice.gov.uk", false, "corporate-staff-rostering-preproduction-pagerduty"]
       #csr-r6-pp  = ["r6.pp.csr.service.justice.gov.uk", false, "corporate-staff-rostering-preproduction-pagerduty"]
       csr-traina = ["traina.csr.service.justice.gov.uk", false, "corporate-staff-rostering-production-pagerduty"]
+      csr-trainb = ["trainb.csr.service.justice.gov.uk", false, "corporate-staff-rostering-production-pagerduty"]
 
       # hmpps-domain-services
       rdgateway = ["rdgateway1.preproduction.hmpps-domain.service.justice.gov.uk", true, "hmpps-domain-services-preproduction-pagerduty"]
