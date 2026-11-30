@@ -23,7 +23,7 @@ module "transfer_family" {
   aws_account_id                = data.aws_caller_identity.current.account_id
   app_name                      = local.application_name
   bucket_name                   = aws_s3_bucket.buckets["laa-ccms-inbound-${local.environment}-mp"].bucket
-  aws_identity_centre_store_arn = local.environment == "preproduction" || local.environment == "production" ? local.application_data.accounts[local.environment].cash_office_idp_arn : data.aws_ssoadmin_instances.this
+  aws_identity_centre_store_arn = (local.environment == "preproduction" || local.environment == "production") ? local.application_data.accounts[local.environment].cash_office_idp_arn : tolist(data.aws_ssoadmin_instances.this.arns)[0]
 }
 
 /*
