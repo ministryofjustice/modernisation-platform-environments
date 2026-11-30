@@ -15,7 +15,7 @@ locals {
       )
       if !contains(["test_results", "metrics"], database_name)
     }
-  }...)
+  })
 
   tables_to_compact_flat = {
     for table_key, table in local.tables_to_optimize_flat : table_key => table
