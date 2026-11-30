@@ -100,7 +100,7 @@ if [ "${environment}" = "development" ]; then
 # Get the Network Interface ID
 instance_id=$(aws sts get-caller-identity --query UserId --output text | cut -d : -f 2)
 interface_id=$(aws ec2 describe-network-interfaces --region eu-west-2 \
-  --filters "Name=attachment.instance-id,Values=${instance_id}" \
+  --filters "Name=attachment.instance-id,Values=$instance_id" \
   --query "NetworkInterfaces[0].NetworkInterfaceId" --output text)
 echo "___Interface ID: $interface_id"
 
