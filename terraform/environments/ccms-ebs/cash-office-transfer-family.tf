@@ -246,6 +246,6 @@ resource "aws_s3control_access_grant" "this" {
   access_grants_location_id = module.transfer_family[count.index].grant_location
   grantee {
     grantee_type       = "DIRECTORY_GROUP"
-    grantee_identifier = data.aws_identitystore_group.transfer_users.group_id
+    grantee_identifier = data.aws_identitystore_group.transfer_users[count.index].group_id
   }
 }
