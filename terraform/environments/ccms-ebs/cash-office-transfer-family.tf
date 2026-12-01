@@ -218,8 +218,8 @@ resource "aws_transfer_web_app" "this" {
     }
   }
   
-  access_endpoint = "${local.application_data.accounts[local.environment].cash_office_upload_hostname}.${trim(data.aws_route53_zone.external.name, ".")}"
-  
+  access_endpoint = "https://${local.application_data.accounts[local.environment].cash_office_upload_hostname}.${trim(data.aws_route53_zone.external.name, ".")}"
+
   tags = merge(local.tags,
     { Name = lower(format("%s-%s-transfer-family-web-app", local.application_name, local.environment)) }
   )
