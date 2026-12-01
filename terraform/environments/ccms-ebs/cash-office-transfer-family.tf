@@ -249,5 +249,17 @@ resource "aws_s3control_access_grant" "this" {
     grantee_identifier = data.aws_identitystore_group.transfer_users[count.index].group_id
   }
 
+  access_grants_location_configuration {
+    s3_sub_prefix = "*" # Evaluates to s3://test/*
+  }
+
   depends_on                = [module.transfer_family[0]]
+}
+
+resource "aws_ssoadmin_application_assignment" "webapp_group_assignment" {
+  count           = local.environment == "test" ? 1 : 0
+  principal_id    = data.aws_identitystore_group.transfer_users[count.index].group_id
+  principal_type  = "GROUP"
+  application_arn    = aws_transfer_web_app.this[count.index].arn
+
 }
