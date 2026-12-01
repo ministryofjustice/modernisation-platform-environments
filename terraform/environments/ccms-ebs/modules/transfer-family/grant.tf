@@ -1,5 +1,6 @@
 #--S3 Grants
 resource "aws_s3control_access_grants_instance" "this" {
+  account_id = data.aws_caller_identity.current.account_id
   identity_center_arn = var.aws_identity_centre_store_arn
 }
 
