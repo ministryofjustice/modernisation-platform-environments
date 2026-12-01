@@ -157,10 +157,14 @@ locals {
       ai_gateway_ide_block             = "count"
     }
     production = {
-      litellm_version                    = "1.106.5"
-      litellm_gemini_live_defer_setup    = true
-      litellm_entra_client_secret_expiry = "08-05-2027"
-      ai_gateway_hostname                = "ai-gateway.justice.gov.uk"
+      # Optionally set a private image tag independently of the Helm chart version.
+      # litellm_image_tag = "v1.110.2-hotfix"
+      litellm_version                      = "1.110.2"
+      litellm_registry_credentials_enabled = true
+      litellm_private_registry_enabled     = true
+      litellm_gemini_live_defer_setup      = true
+      litellm_entra_client_secret_expiry   = "08-05-2027"
+      ai_gateway_hostname                  = "ai-gateway.justice.gov.uk"
       ai_gateway_batch_storage = {
         input_bucket_name = "alpha-bold-pilot-rr-families"
         input_prefix      = "litellm/batch/input"
