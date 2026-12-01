@@ -153,6 +153,33 @@ resource "aws_kms_alias" "data_lake_kms_alias" {
   target_key_id = aws_kms_key.data_lake_kms_key.id
 }
 
+locals {
+  # With no encryption headers S3 uses the bucket CMK. Deny explicit overrides,
+  # including SSE-C and aws:kms without a key (which can select the AWS-managed key).
+  pda_encryption_denies = [for conditions in [
+    [
+      { test = "Null", variable = "s3:x-amz-server-side-encryption", values = ["false"] },
+      { test = "StringNotEquals", variable = "s3:x-amz-server-side-encryption", values = ["aws:kms"] },
+    ],
+    [
+      { test = "Null", variable = "s3:x-amz-server-side-encryption-aws-kms-key-id", values = ["false"] },
+      { test = "StringNotEquals", variable = "s3:x-amz-server-side-encryption-aws-kms-key-id", values = [aws_kms_key.data_lake_kms_key.arn] },
+    ],
+    [
+      { test = "StringEquals", variable = "s3:x-amz-server-side-encryption", values = ["aws:kms"] },
+      { test = "Null", variable = "s3:x-amz-server-side-encryption-aws-kms-key-id", values = ["true"] },
+    ],
+    [
+      { test = "Null", variable = "s3:x-amz-server-side-encryption-customer-algorithm", values = ["false"] },
+    ],
+    ] : {
+    effect     = "Deny"
+    actions    = ["s3:PutObject"]
+    principals = { type = "*", identifiers = ["*"] }
+    conditions = conditions
+  }]
+}
+
 module "data_lake_buckets" {
   for_each = toset(local.databases)
   source   = "git::https://github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=0294b1a1303028f91707fdc67f1e4bba63d34ea6"
@@ -169,12 +196,15 @@ module "data_lake_buckets" {
   sse_algorithm       = "aws:kms"
   custom_kms_key      = aws_kms_key.data_lake_kms_key.arn
 
+  # Lake Formation can omit encryption headers when creating Iceberg metadata.
+  enforce_kms_request_headers = !(local.airflow_pda_enabled && each.key == local.airflow_pda_target_database)
+
   providers = {
     aws.bucket-replication = aws
   }
 
   # Attach policy to query results bucket to allow Athena to write query results to it
-  bucket_policy_v2 = each.key == "aws-athena-query-results" ? [
+  bucket_policy_v2 = concat(each.key == "aws-athena-query-results" ? [
     {
       effect = "Allow"
 
@@ -194,7 +224,7 @@ module "data_lake_buckets" {
         ]
       }
     }
-  ] : []
+  ] : [], [for deny in local.pda_encryption_denies : deny if local.airflow_pda_enabled && each.key == local.airflow_pda_target_database])
 
   tags = local.tags
 }
