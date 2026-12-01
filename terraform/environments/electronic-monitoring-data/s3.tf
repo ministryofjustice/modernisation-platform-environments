@@ -1742,7 +1742,7 @@ module "s3-macie-results-bucket" {
 # ------------------------------------------------
 
 module "s3-gems-general-landing-bucket" {
-  count  = local.is-test || local.is-development ? 1 : 0 
+  count  = 1
   source = "./modules/landing_bucket/"
 
   data_feed  = "gems"
