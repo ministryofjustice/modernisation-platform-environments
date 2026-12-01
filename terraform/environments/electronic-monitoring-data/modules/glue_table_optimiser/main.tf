@@ -1,15 +1,5 @@
 resource "aws_glue_catalog_table_optimizer" "standard_compaction" {
-  for_each = {
-    for item in flatten([
-      for database_name in keys(data.external.glue_tables_by_database) : [
-        for table_name in try(jsondecode(data.external.glue_tables_by_database[database_name].result.tables_json), []) : {
-          db    = database_name
-          table = table_name
-        }
-      ]
-    ]) : "${item.db}-${item.table}" => item
-    if !contains(["test_results", "metrics"], item.db) && !contains(var.compaction_excluded_tables, "${item.db}-${item.table}")
-  }
+  for_each = local.tables_for_compaction
 
   catalog_id    = data.aws_caller_identity.current.account_id
   database_name = each.value.db
@@ -32,18 +22,7 @@ resource "aws_glue_catalog_table_optimizer" "standard_compaction" {
 }
 
 resource "aws_glue_catalog_table_optimizer" "standard_retention" {
-  for_each = {
-    for item in flatten([
-      for database_name in keys(data.external.glue_tables_by_database) : [
-        for table_name in try(jsondecode(data.external.glue_tables_by_database[database_name].result.tables_json), []) : {
-          db       = database_name
-          table    = table_name
-          location = lookup(try(jsondecode(data.external.glue_tables_by_database[database_name].result.locations_json), {}), table_name, null)
-        }
-      ]
-    ]) : "${item.db}-${item.table}" => item
-    if !contains(["test_results", "metrics"], item.db)
-  }
+  for_each = local.tables_filtered
 
   catalog_id    = data.aws_caller_identity.current.account_id
   database_name = each.value.db
@@ -67,18 +46,7 @@ resource "aws_glue_catalog_table_optimizer" "standard_retention" {
 }
 
 resource "aws_glue_catalog_table_optimizer" "standard_orphan_file_deletion" {
-  for_each = {
-    for item in flatten([
-      for database_name in keys(data.external.glue_tables_by_database) : [
-        for table_name in try(jsondecode(data.external.glue_tables_by_database[database_name].result.tables_json), []) : {
-          db       = database_name
-          table    = table_name
-          location = lookup(try(jsondecode(data.external.glue_tables_by_database[database_name].result.locations_json), {}), table_name, null)
-        }
-      ]
-    ]) : "${item.db}-${item.table}" => item
-    if !contains(["test_results", "metrics"], item.db)
-  }
+  for_each = local.tables_filtered
 
   catalog_id    = data.aws_caller_identity.current.account_id
   database_name = each.value.db
@@ -99,3 +67,4 @@ resource "aws_glue_catalog_table_optimizer" "standard_orphan_file_deletion" {
 
   type = "orphan_file_deletion"
 }
+
