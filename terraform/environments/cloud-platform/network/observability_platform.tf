@@ -26,7 +26,7 @@ locals {
 module "observability_platform_tenant" {
   count = local.pdc_tenant.enabled ? 1 : 0
 
-  source = "github.com/ministryofjustice/terraform-aws-observability-platform-tenant?ref=019e7a949d889bd1e132bc508c2c6f59224a052e" # v3.2.0
+  source = "github.com/ministryofjustice/terraform-aws-observability-platform-tenant?ref=e61362a47f4ffa35f9e3a610313a9f16480de98a" # v3.2.1
 
   observability_platform_account_id = local.environment_management.account_ids["observability-platform-${local.pdc_tenant.stack}"]
 

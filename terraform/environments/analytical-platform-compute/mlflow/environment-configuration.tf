@@ -9,11 +9,6 @@ locals {
       mlflow_ingress_allowlist = [
         "128.77.75.64/26", # Prisma Corporate
         "20.58.27.30/32",  # GitHub Runner (octo-production)
-        # GlobalProtect (Alpha)
-        "35.176.93.186/32",
-        "18.169.147.172/32",
-        "18.130.148.126/32",
-        "35.176.148.126/32",
         # Elastic IPs for the Legacy Production NAT Gateways
         "54.195.74.96/32",
         "63.35.122.32/32",
