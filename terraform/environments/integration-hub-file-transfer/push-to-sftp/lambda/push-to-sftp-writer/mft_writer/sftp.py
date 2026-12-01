@@ -159,7 +159,7 @@ def checked_directory(client: Any, root: str, relative: str, context: Any, *, cr
 def _acknowledge_close(remote_file: Any, context: Any) -> None:
     """Close a real Paramiko SFTPFile while propagating server CLOSE failures.
 
-    Paramiko 4.0.0 suppresses OSError and EOFError inside SFTPFile._close(),
+    Paramiko suppresses OSError and EOFError inside SFTPFile._close(),
     which can mask failed remote commits on S3-backed servers in direct mode.
     """
     ensure_time(context, "SFTP close")
