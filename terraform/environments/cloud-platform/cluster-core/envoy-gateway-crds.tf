@@ -3,7 +3,7 @@
 # https://gateway.envoyproxy.io/docs/install/install-helm/#upgrading-from-the-previous-version
 
 locals {
-  envoy_gateway_crds_version = "v1.8.6"
+  envoy_gateway_crds_version = "v1.10.0"
   gateway_api_channel        = "standard"
 }
 
