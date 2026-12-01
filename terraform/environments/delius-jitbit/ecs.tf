@@ -13,7 +13,7 @@ module "s3_bucket_app_deployment" {
   providers = {
     aws.bucket-replication = aws
   }
-  
+
   bucket_name        = "${local.application_name}-${local.environment}-deployment"
   versioning_enabled = true
 
