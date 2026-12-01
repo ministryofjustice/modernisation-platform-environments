@@ -3,10 +3,7 @@
   "endpoint_name": "access_points",
   "description": "GET /api/v1/ref-data/access-points",
   "iceberg_version": 2,
-  "required_business_columns": [
-    "code",
-    "description"
-  ],
+  "required_business_columns": ["code", "description"],
   "columns": [
     {
       "id": 1,
