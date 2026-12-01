@@ -249,5 +249,9 @@ resource "aws_s3control_access_grant" "this" {
     grantee_identifier = data.aws_identitystore_group.transfer_users[count.index].group_id
   }
 
+  access_grants_location_configuration {
+    s3_sub_prefix = "*" # Evaluates to s3://test/*
+  }
+  
   depends_on                = [module.transfer_family[0]]
 }
