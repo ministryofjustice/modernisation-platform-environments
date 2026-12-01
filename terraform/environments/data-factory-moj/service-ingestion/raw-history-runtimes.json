@@ -6,6 +6,9 @@
       "prefix": "components/raw-history/development/sandbox-postgres/",
       "kms_key_arn": "arn:aws:kms:eu-west-2:110695445580:key/ef8c1a75-ce5a-4f62-b5e9-47b1251d89e0"
     },
+    "retained_configuration_versions": {
+      "440f6b315d7503fd29c78b66e765fcd69395a5bdf6523f7fe1f91a3d904e71c8": "ZnWAkdzHzego4x1.B2mH1Dcu.PUlUxMX"
+    },
     "history_bucket": {
       "bucket_name": "dms-core-test-eb1dcbbb2e1c0b8f304c652dd8",
       "bucket_owner": "110695445580",
