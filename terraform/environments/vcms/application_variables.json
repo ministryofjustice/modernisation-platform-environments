@@ -24,16 +24,22 @@
       "legacy_validation_record": "_de3175001d80dab25ece87b3ec484246.www.dev.victim-case-management.service.justice.gov.uk",
       "efs_throughput_mode": "bursting",
       "whitelist_cidrs": {
-        "development": [
+        "civica": [
           "217.33.148.210/32",
-          "81.134.202.29/32",
-          "35.176.14.16/32",
-          "35.177.83.160/32",
-          "18.130.108.149/32",
           "213.143.143.69/32",
           "213.143.146.149/32",
-          "4.234.27.250/32",
+          "4.234.27.250/32"
+        ],
+        "global_protect_alpha": [
           "35.176.93.186/32"
+        ],
+        "jenkins": [
+          "35.176.14.16/32",
+          "35.177.83.160/32",
+          "18.130.108.149/32"
+        ],
+        "moj_digital_wifi_vpn": [
+          "81.134.202.29/32"
         ]
       }
     },
