@@ -28,3 +28,28 @@ resource "aws_lakeformation_permissions" "data_engineer_access_table" {
     wildcard      = true
   }
 }
+
+resource "aws_lakeformation_permissions" "data_engineer_pda_raw_db" {
+  for_each    = toset(local.environments[local.environment].lakeformation_admins)
+  permissions = ["DESCRIBE"]
+  principal   = each.value
+
+  database {
+    name = "pda-raw"
+  }
+
+  depends_on = [module.databases]
+}
+
+resource "aws_lakeformation_permissions" "data_engineer_pda_raw_table" {
+  for_each    = toset(local.environments[local.environment].lakeformation_admins)
+  permissions = ["SELECT", "DESCRIBE"]
+  principal   = each.value
+
+  table {
+    database_name = "pda-raw"
+    wildcard      = true
+  }
+
+  depends_on = [module.databases]
+}
