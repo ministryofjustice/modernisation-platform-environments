@@ -2,13 +2,10 @@ data "aws_caller_identity" "current" {}
 
 data "aws_region" "current" {}
 
-data "external" "glue_tables_by_database" {
-  for_each = setunion(var.databases, var.dbt_databases)
-
-  program = ["bash", "${path.module}/scripts/list_glue_tables.sh"]
-
-  query = {
+list "aws_glue_catalog_table" "tables" {
+  for_each = toset([for db in ["serco_fms", "allied_mdss"] : "${db}${local.db_suffix}"])
+  
+  config {
     database_name = each.value
-    region        = data.aws_region.current.name
   }
 }
