@@ -11,9 +11,3 @@ locals {
     ]) : "${item.db}-${item.table}" => item
   }
 }
-
-resource "null_resource" "glue_tables_resolved" {
-  depends_on = [data.external.glue_tables_by_database]
-}
-
-
