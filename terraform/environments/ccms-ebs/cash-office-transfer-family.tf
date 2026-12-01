@@ -260,6 +260,6 @@ resource "aws_ssoadmin_application_assignment" "webapp_group_assignment" {
   count           = local.environment == "test" ? 1 : 0
   principal_id    = data.aws_identitystore_group.transfer_users[count.index].group_id
   principal_type  = "GROUP"
-  application_arn    = aws_transfer_web_app.this[count.index].arn
+  application_arn = aws_transfer_web_app.this[count.index].identity_provider_details[0].identity_center_config[0].application_arn
 
 }
