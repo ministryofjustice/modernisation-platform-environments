@@ -218,7 +218,7 @@ resource "aws_transfer_web_app" "this" {
       role         = module.transfer_family[count.index].transfer_iam_role_arn
     }
   }
-
+  
   access_endpoint = "https://${local.application_data.accounts[local.environment].cash_office_upload_hostname}.${trim(data.aws_route53_zone.external.name, ".")}"
 
   tags = merge(local.tags,
