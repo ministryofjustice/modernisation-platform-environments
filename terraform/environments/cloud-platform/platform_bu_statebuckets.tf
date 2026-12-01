@@ -3,6 +3,14 @@ locals {
     file("${path.module}/accounts.json")
   ).accounts
 
+  bu_all_accounts = {
+    for account in local.bu_accounts :
+    account => {
+      workspace  = account
+      account_id = local.environment_management.account_ids[account]
+    }
+  }
+
   bu_live_accounts = {
     for account in local.bu_accounts :
     trimsuffix(
@@ -24,7 +32,18 @@ locals {
     for bu, account in local.bu_live_accounts :
     bu
     if account.workspace == terraform.workspace
-  ])) : "Platforms"
+  ])) : upper(trimsuffix(
+    replace(terraform.workspace, "container-platform-", ""),
+    "-nonlive"
+  ))
+
+  current_bu_live_account = try(one([
+    for bu, account in local.bu_live_accounts :
+    account.workspace
+    if upper(bu) == local.current_business_unit
+  ]), null)
+
+  current_bu_live_account_id = try(local.bu_live_accounts[lower(local.current_business_unit)].account_id, null)
 }
 
 module "state_bucket" {
