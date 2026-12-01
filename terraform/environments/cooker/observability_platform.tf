@@ -4,7 +4,7 @@ module "observability_platform_tenant" {
   # Only the development workspace exists for this account
   count = local.is-development ? 1 : 0
 
-  source = "github.com/ministryofjustice/terraform-aws-observability-platform-tenant?ref=38b032f81c7d835f580bf8e452ee9da5443ccac7" # main, pre-release of PDC agent perpetual diff fix
+  source = "github.com/ministryofjustice/terraform-aws-observability-platform-tenant?ref=e61362a47f4ffa35f9e3a610313a9f16480de98a" # v3.2.1
 
   observability_platform_account_id = local.environment_management.account_ids["observability-platform-development"]
 
