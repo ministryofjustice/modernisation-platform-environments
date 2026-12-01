@@ -1,11 +1,9 @@
 #------------------------------------------------------------------------------
 # Amazon Managed Grafana (AMG) — centralised dashboard and alerting layer
 #
-# A single AMG workspace serves the whole platform (ADR-005, updated
-# 2026-09-07): it is deployed in the cloud-platform-live account in production
-# (and in cloud-platform-development for testing), and queries per-cluster
-# metrics backends (AMP workspaces and CloudWatch) as data sources. Metric data
-# stays in the source accounts; AMG is a query and visualisation layer only.
+# One AMG workspace per tier, in cloud-platform-live and cloud-platform-nonlive
+# (ADR-005). Each queries its own tier's AMP workspaces and CloudWatch; metric
+# data stays in the source accounts.
 #
 # BU app engineers receive read-only (Viewer) access scoped to their BU's
 # folder. Logical separation of metrics between BUs is provided by folder
@@ -76,6 +74,29 @@ resource "aws_iam_role_policy" "amg_amp_read" {
           "aps:DescribeWorkspace"
         ]
         Resource = "*"
+      }
+    ]
+  })
+}
+
+# Cross-account AMP query: assume each enabled BU's amg-amp-query role, which
+# trusts this workspace role and is scoped to that BU's AMP workspace.
+resource "aws_iam_role_policy" "amg_bu_amp_assume" {
+  count = local.manage_grafana_objects ? 1 : 0
+
+  name = "bu-amp-assume"
+  role = aws_iam_role.amg[0].id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = "sts:AssumeRole"
+        Resource = [
+          for bu in values(local.grafana_bus) :
+          "arn:aws:iam::${local.environment_management.account_ids[bu.amp_workspace_alias]}:role/${local.bu_amp_query_role_name}"
+        ]
       }
     ]
   })
@@ -180,6 +201,17 @@ resource "aws_grafana_role_association" "platform_admin" {
     local.cloud_platform_engineers_group_id,
     local.container_platform_aws_group_id,
   ]
+  workspace_id = aws_grafana_workspace.this[0].id
+}
+
+# Octo nonlive users need a workspace role before AMG permits SSO sign-in. Their
+# Grafana team membership and BU-scoped data permissions are managed separately
+# in grafana-objects.tf.
+resource "aws_grafana_role_association" "octo_nonlive_viewer" {
+  count = local.enable_amg && terraform.workspace == "cloud-platform-nonlive" ? 1 : 0
+
+  role         = "VIEWER"
+  group_ids    = local.enable_amg && terraform.workspace == "cloud-platform-nonlive" ? [local.idc_group_id_by_name[local.business_units.octo.parent_group]] : []
   workspace_id = aws_grafana_workspace.this[0].id
 }
 

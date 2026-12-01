@@ -7,7 +7,7 @@ module "mwaa_kms" {
 
   aliases               = ["mwaa/default"]
   enable_default_policy = true
-  # TEMPORARY (Airflow 3 durability test): "[" changed to "concat([" - revert to "[" after the test
+  # TEMPORARY (Airflow 3 asset partition demo): "[" changed to "concat([" - revert to "[" after the test
   key_statements = concat([
     {
       # https://docs.aws.amazon.com/mwaa/latest/userguide/custom-keys-certs.html#custom-keys-certs-grant-policies-attach
@@ -36,7 +36,7 @@ module "mwaa_kms" {
       ]
     }
     ],
-    # >>> TEMPORARY (Airflow 3 durability test): START
+    # >>> TEMPORARY (Airflow 3 asset partition demo): START
     length(local.mwaa_bucket_workflow_all_role_arns) > 0 ? [
       {
         sid    = "AllowAirflowWorkflowRolesViaS3"
@@ -64,7 +64,7 @@ module "mwaa_kms" {
         ]
       }
     ] : []
-    # <<< TEMPORARY (Airflow 3 durability test): END
+    # <<< TEMPORARY (Airflow 3 asset partition demo): END
   )
 
   deletion_window_in_days = 7

@@ -16,12 +16,7 @@ resource "aws_cloudwatch_metric_alarm" "cpu_over_threshold" {
     DBInstanceIdentifier = "${local.application_name}-${local.environment}-database"
   }
 
-  tags = merge(
-    local.tags,
-    {
-      Name = local.application_name
-    }
-  )
+  tags = { Name = local.application_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "ram_over_threshold" {
@@ -42,12 +37,7 @@ resource "aws_cloudwatch_metric_alarm" "ram_over_threshold" {
     DBInstanceIdentifier = "${local.application_name}-${local.environment}-database"
   }
 
-  tags = merge(
-    local.tags,
-    {
-      Name = local.application_name
-    }
-  )
+  tags = { Name = local.application_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "read_latency_over_threshold" {
@@ -68,12 +58,7 @@ resource "aws_cloudwatch_metric_alarm" "read_latency_over_threshold" {
     DBInstanceIdentifier = "${local.application_name}-${local.environment}-database"
   }
 
-  tags = merge(
-    local.tags,
-    {
-      Name = local.application_name
-    }
-  )
+  tags = { Name = local.application_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "write_latency_over_threshold" {
@@ -94,12 +79,7 @@ resource "aws_cloudwatch_metric_alarm" "write_latency_over_threshold" {
     DBInstanceIdentifier = "${local.application_name}-${local.environment}-database"
   }
 
-  tags = merge(
-    local.tags,
-    {
-      Name = local.application_name
-    }
-  )
+  tags = { Name = local.application_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "db_connections_over_threshold" {
@@ -120,12 +100,7 @@ resource "aws_cloudwatch_metric_alarm" "db_connections_over_threshold" {
     DBInstanceIdentifier = "${local.application_name}-${local.environment}-database"
   }
 
-  tags = merge(
-    local.tags,
-    {
-      Name = local.application_name
-    }
-  )
+  tags = { Name = local.application_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "db_queue_depth_over_threshold" {
@@ -146,10 +121,5 @@ resource "aws_cloudwatch_metric_alarm" "db_queue_depth_over_threshold" {
     DBInstanceIdentifier = "${local.application_name}-${local.environment}-database"
   }
 
-  tags = merge(
-    local.tags,
-    {
-      Name = local.application_name
-    }
-  )
+  tags = { Name = local.application_name }
 }
