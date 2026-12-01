@@ -23,7 +23,7 @@ resource "aws_security_group" "mojfin" {
   }
 
   dynamic "ingress" {
-    for_each = local.environment == "production" ? [] : [local.azure_virtual_desktop_cidr]
+    for_each = local.environment != "production" ? [] : [local.azure_virtual_desktop_cidr] # only applying this rule in production
     content {
       description = "Azure Virtual Desktop Inbound"
       from_port   = 1521
