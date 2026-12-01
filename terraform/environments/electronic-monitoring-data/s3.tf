@@ -1767,7 +1767,7 @@ module "s3-gems-general-landing-bucket" {
 }
 
 module "s3-gems-general-landing-bucket-iam-user" {
-  count  = local.is-test || local.is-development ? 1 : 0 
+  count  = 1
   source = "./modules/landing_bucket_iam_user_access/"
 
   data_feed  = "gems"
