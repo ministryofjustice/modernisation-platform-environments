@@ -3,10 +3,7 @@
   "endpoint_name": "provider_office_details",
   "description": "GET /api/v1/provider-offices/{officeCode} for each distinct office code in the configured Athena parameter source (data-claims.submission.office_account_number)",
   "iceberg_version": 2,
-  "required_business_columns": [
-    "request_office_code",
-    "firm_office_code"
-  ],
+  "required_business_columns": ["request_office_code", "firm_office_code"],
   "columns": [
     {
       "id": 1,
