@@ -1738,7 +1738,7 @@ module "s3-macie-results-bucket" {
 
 
 # ------------------------------------------------
-# Allied GEMS set up
+# # Allied GEMS set up
 # ------------------------------------------------
 
 module "s3-gems-general-landing-bucket" {
