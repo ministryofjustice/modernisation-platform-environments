@@ -147,21 +147,6 @@ jobs:
 
           terraform show -json tfplan > tfplan.json
 
-          jq -r '
-            .resource_changes[]
-            | select(.change.actions != ["no-op"])
-            | select(
-                .type == "aws_dms_replication_task"
-                or (.address | contains("module.raw_history["))
-                or (.address | contains("aws_iam_role_policy.worker_storage"))
-                or (.change.actions | index("delete"))
-              )
-            | [.address, (.change.actions | join(","))]
-            | @tsv
-          ' tfplan.json
-
-          printf 'exitcode=%s\n' "${exitcode}" >> "${GITHUB_OUTPUT}"
-
           printf 'exitcode=%s\n' "${exitcode}" >> "${GITHUB_OUTPUT}"
 
       - name: Evaluate Terraform plan
