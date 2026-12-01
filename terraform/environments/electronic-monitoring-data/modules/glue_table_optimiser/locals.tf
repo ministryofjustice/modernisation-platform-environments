@@ -10,16 +10,10 @@ locals {
       ]
     ]) : "${item.db}-${item.table}" => item
   }
-
-  tables_filtered = {
-    for key, item in local.tables_flattened :
-    key => item
-    if !contains(["test_results", "metrics"], item.db)
-  }
-
-  tables_for_compaction = {
-    for key, item in local.tables_filtered :
-    key => item
-    if !contains(var.compaction_excluded_tables, key)
-  }
 }
+
+resource "null_resource" "glue_tables_resolved" {
+  depends_on = [data.external.glue_tables_by_database]
+}
+
+

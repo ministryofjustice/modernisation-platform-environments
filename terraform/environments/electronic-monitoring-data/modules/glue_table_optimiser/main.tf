@@ -1,5 +1,9 @@
 resource "aws_glue_catalog_table_optimizer" "standard_compaction" {
-  for_each = local.tables_for_compaction
+  for_each = {
+    for key, item in local.tables_flattened :
+    key => item
+    if !contains(["test_results", "metrics"], item.db) && !contains(var.compaction_excluded_tables, key)
+  }
 
   catalog_id    = data.aws_caller_identity.current.account_id
   database_name = each.value.db
@@ -19,10 +23,16 @@ resource "aws_glue_catalog_table_optimizer" "standard_compaction" {
   }
 
   type = "compaction"
+
+  depends_on = [null_resource.glue_tables_resolved]
 }
 
 resource "aws_glue_catalog_table_optimizer" "standard_retention" {
-  for_each = local.tables_filtered
+  for_each = {
+    for key, item in local.tables_flattened :
+    key => item
+    if !contains(["test_results", "metrics"], item.db)
+  }
 
   catalog_id    = data.aws_caller_identity.current.account_id
   database_name = each.value.db
@@ -43,10 +53,16 @@ resource "aws_glue_catalog_table_optimizer" "standard_retention" {
   }
 
   type = "retention"
+
+  depends_on = [null_resource.glue_tables_resolved]
 }
 
 resource "aws_glue_catalog_table_optimizer" "standard_orphan_file_deletion" {
-  for_each = local.tables_filtered
+  for_each = {
+    for key, item in local.tables_flattened :
+    key => item
+    if !contains(["test_results", "metrics"], item.db)
+  }
 
   catalog_id    = data.aws_caller_identity.current.account_id
   database_name = each.value.db
@@ -66,5 +82,6 @@ resource "aws_glue_catalog_table_optimizer" "standard_orphan_file_deletion" {
   }
 
   type = "orphan_file_deletion"
-}
 
+  depends_on = [null_resource.glue_tables_resolved]
+}
