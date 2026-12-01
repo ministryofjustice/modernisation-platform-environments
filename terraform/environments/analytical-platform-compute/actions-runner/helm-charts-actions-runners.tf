@@ -304,6 +304,32 @@ resource "helm_release" "actions_runner_mojas_create_a_derived_table_dpr_dev" {
   ]
 }
 
+/* hmpps-datahub-data-products — TEMPORARY: TCP reachability probe only, remove after test */
+
+resource "helm_release" "actions_runner_moj_hmpps_datahub_data_products_dpr_dev" {
+  count = terraform.workspace == "analytical-platform-compute-production" ? 1 : 0
+
+  /* https://github.com/ministryofjustice/analytical-platform-actions-runner */
+  name       = "actions-runner-moj-hmpps-datahub-dpr-dev"
+  repository = "oci://ghcr.io/ministryofjustice/analytical-platform-charts"
+  version    = "2.338.2"
+  chart      = "actions-runner"
+  namespace  = kubernetes_namespace_v1.actions_runners[0].metadata[0].name
+  values = [
+    templatefile(
+      "${path.module}/src/helm/values/actions-runners/hmpps-datahub-data-products/values.yml.tftpl",
+      {
+        github_app_application_id  = jsondecode(data.aws_secretsmanager_secret_version.actions_runners_github_app_apc_self_hosted_runners_secret[0].secret_string)["app_id"]
+        github_app_installation_id = jsondecode(data.aws_secretsmanager_secret_version.actions_runners_github_app_apc_self_hosted_runners_secret[0].secret_string)["installation_id"]
+        github_organisation        = "ministryofjustice"
+        github_repository          = "hmpps-datahub-data-products"
+        github_runner_labels       = "digital-prison-reporting-dev"
+        eks_role_arn               = "arn:aws:iam::${local.environment_management.account_ids["digital-prison-reporting-development"]}:role/dpr-data-api-cross-account-role"
+      }
+    )
+  ]
+}
+
 resource "helm_release" "actions_runner_mojas_create_a_derived_table_emds_dev" {
   count = terraform.workspace == "analytical-platform-compute-production" ? 1 : 0
 
