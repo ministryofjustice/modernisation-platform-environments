@@ -241,7 +241,7 @@ data "aws_identitystore_group" "transfer_users" {
 
 resource "aws_s3control_access_grant" "this" {
   count                     = local.environment == "test" ? 1 : 0
-  depends_on                = [module.transfer_family[0].aws_s3control_access_grants_instance.this]
+  depends_on                = [module.transfer_family[0]]
   permission                = "READWRITE"
   access_grants_location_id = module.transfer_family[count.index].grant_location
   grantee {
