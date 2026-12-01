@@ -1,5 +1,5 @@
 module "ec2_test_instance" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=edc55b4005b7039e5b54ad7805e89a473fe3c3dd"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=c6cb89944f6a934294f3e8e100dc426df075ae01"
 
   providers = {
     aws.core-vpc = aws.core-vpc # core-vpc-(environment) holds the networking for all accounts
