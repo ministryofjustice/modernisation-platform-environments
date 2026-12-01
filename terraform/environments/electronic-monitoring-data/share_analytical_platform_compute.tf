@@ -36,7 +36,7 @@ locals {
     "allied_mdss",
     "serco_fms",
     "cemo",
-    # "person_record",
+    "person_record",
   ]
   historic_source_dbs = local.is-production ? [
     "buddi_buddi",

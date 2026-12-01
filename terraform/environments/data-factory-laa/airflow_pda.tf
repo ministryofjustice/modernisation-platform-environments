@@ -242,7 +242,7 @@ resource "aws_lakeformation_permissions" "airflow_pda_destination_tables" {
   count = local.airflow_pda_enabled ? 1 : 0
 
   principal   = aws_iam_role.airflow_pda[0].arn
-  permissions = ["SELECT", "INSERT", "DESCRIBE"]
+  permissions = ["SELECT", "INSERT", "DESCRIBE", "ALTER"]
 
   table {
     database_name = local.airflow_pda_target_database
