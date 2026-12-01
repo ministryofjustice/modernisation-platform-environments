@@ -23,6 +23,17 @@ resource "aws_security_group" "mojfin" {
   }
 
   dynamic "ingress" {
+    for_each = local.environment == "production" ? [] : [local.azure_virtual_desktop_cidr]
+    content {
+      description = "Azure Virtual Desktop Inbound"
+      from_port   = 1521
+      to_port     = 1521
+      protocol    = "tcp"
+      cidr_blocks = [local.azure_virtual_desktop_cidr]
+    }
+  }
+
+  dynamic "ingress" {
     for_each = local.environment == "preproduction" ? [] : [local.cidr_ire_workspace]
     content {
       description = "Ireland Shared Services Inbound - Workspaces etc"
