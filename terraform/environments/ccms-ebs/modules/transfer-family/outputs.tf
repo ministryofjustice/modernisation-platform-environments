@@ -10,5 +10,5 @@ output "transfer_iam_role_arn" {
 
 output "grant_location" {
   description = "id of grant location"
-  value = aws_s3control_access_grants_location.this.id
+  value = aws_s3control_access_grants_location.this.access_grants_location_id
 }
