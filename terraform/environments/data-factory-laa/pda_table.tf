@@ -1,9 +1,9 @@
 locals {
-  pda_table_names = toset(["access_points", "procurement_areas", "provider_offices"])
-  pda_mapping_paths = {
-    for filename in fileset("${path.module}/table_mappings", "*.json") :
-    trimsuffix(filename, ".json") => "${path.module}/table_mappings/${filename}"
-    if contains(local.pda_table_names, trimsuffix(filename, ".json"))
+  pda_mapping_dir = "${path.module}/table_mappings/pda"
+  pda_mappings = {
+    for filename in fileset(local.pda_mapping_dir, "*.json") :
+    trimsuffix(filename, ".json") => jsondecode(file("${local.pda_mapping_dir}/${filename}"))
+    if local.airflow_pda_enabled
   }
 
   pda_iceberg_types = {
@@ -24,10 +24,7 @@ locals {
 }
 
 resource "aws_glue_catalog_table" "pda-iceberg" {
-  for_each = {
-    for name in local.pda_table_names : name => jsondecode(file(local.pda_mapping_paths[name]))
-    if local.airflow_pda_enabled
-  }
+  for_each = local.pda_mappings
 
   catalog_id    = local.current_account_id
   database_name = local.airflow_pda_target_database
@@ -101,14 +98,15 @@ resource "aws_glue_catalog_table" "pda-iceberg" {
     }
 
     precondition {
-      condition = alltrue([
-        for name, required in local.pda_lineage_required :
-        contains([for column in each.value.columns : column.name if column.required == required], name)
-      ])
-      error_message = "The PDA mapping must include all four lineage columns with their expected required flags."
+      condition = (
+        [for column in each.value.columns : column.name if startswith(column.name, "_")] ==
+        ["_row_id", "_source_endpoint", "_mojap_timestamp", "_image_version"] &&
+        alltrue([for column in each.value.columns : column.required == local.pda_lineage_required[column.name] if contains(keys(local.pda_lineage_required), column.name)])
+      )
+      error_message = "Only the four approved PDA lineage columns are permitted, in contract order with their expected required flags."
     }
   }
 
-  # The database module also registers the parent S3 prefix with Lake Formation.
-  depends_on = [module.databases]
+  # A bucket ID alone does not order CreateTable after the bucket policy update.
+  depends_on = [module.data_lake_buckets, module.databases]
 }
