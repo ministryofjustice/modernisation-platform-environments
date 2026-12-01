@@ -1,8 +1,9 @@
 ##############################################
 ### Application Load Balancer for RADIUS Portal
 ###
-### Provides public HTTPS access to LinOTP
+### Provides HTTPS access to LinOTP
 ### self-service MFA enrollment portal
+### Access restricted to Global Protect Alpha and Prisma VPNs
 ##############################################
 
 ##############################################
@@ -16,24 +17,6 @@ resource "aws_security_group" "radius_alb" {
   description = "Security group for RADIUS portal ALB"
   vpc_id      = aws_vpc.workspaces[0].id
 
-  # HTTPS from internet
-  ingress {
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-    description = "HTTPS from internet"
-  }
-
-  # HTTP from internet (redirect to HTTPS)
-  ingress {
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-    description = "HTTP from internet (redirects to HTTPS)"
-  }
-
   tags = merge(
     local.tags,
     {
@@ -44,6 +27,30 @@ resource "aws_security_group" "radius_alb" {
   lifecycle {
     create_before_destroy = true
   }
+}
+
+resource "aws_security_group_rule" "radius_alb_https_from_vpn" {
+  count = local.environment == "development" ? 1 : 0
+
+  type              = "ingress"
+  from_port         = 443
+  to_port           = 443
+  protocol          = "tcp"
+  cidr_blocks       = local.radius_portal_vpn_cidrs
+  security_group_id = aws_security_group.radius_alb[0].id
+  description       = "HTTPS from Global Protect Alpha and Prisma VPNs"
+}
+
+resource "aws_security_group_rule" "radius_alb_http_from_vpn" {
+  count = local.environment == "development" ? 1 : 0
+
+  type              = "ingress"
+  from_port         = 80
+  to_port           = 80
+  protocol          = "tcp"
+  cidr_blocks       = local.radius_portal_vpn_cidrs
+  security_group_id = aws_security_group.radius_alb[0].id
+  description       = "HTTP from Global Protect Alpha and Prisma VPNs (redirects to HTTPS)"
 }
 
 # Separate egress rule to avoid circular dependency
@@ -57,6 +64,19 @@ resource "aws_security_group_rule" "radius_alb_to_radius_server" {
   security_group_id        = aws_security_group.radius_alb[0].id
   source_security_group_id = aws_security_group.radius_server[0].id
   description              = "HTTPS to RADIUS servers"
+}
+
+# Egress rule for ECS LinOTP tasks
+resource "aws_security_group_rule" "radius_alb_to_ecs_linotp" {
+  count = local.environment == "development" ? 1 : 0
+
+  type                     = "egress"
+  from_port                = 5000
+  to_port                  = 5000
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.radius_alb[0].id
+  source_security_group_id = aws_security_group.ecs_linotp3[0].id
+  description              = "HTTP to ECS LinOTP tasks"
 }
 
 ##############################################
