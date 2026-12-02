@@ -1,4 +1,3 @@
-
 resource "aws_db_instance" "mariadb" {
   identifier             = "vcms-${local.environment}"
   snapshot_identifier    = local.app_config.db_snapshot_identifier
@@ -60,7 +59,6 @@ resource "aws_db_subnet_group" "mariadb" {
   tags = local.tags
 }
 
-
 resource "aws_security_group" "mariadb" {
   name        = "rds-mariadb-sg"
   description = "SG for mariadb"
@@ -74,6 +72,14 @@ resource "aws_security_group" "mariadb" {
     security_groups = [aws_security_group.ecs_service.id]
   }
 
+  ingress {
+    description     = "Allow incoming traffic from the bastion to RDS"
+    from_port       = 3306
+    to_port         = 3306
+    protocol        = "tcp"
+    security_groups = [module.bastion_linux.bastion_security_group]
+  }
+
   egress {
     from_port   = 0
     to_port     = 0
@@ -82,15 +88,4 @@ resource "aws_security_group" "mariadb" {
   }
 
   tags = local.tags
-}
-
-# allow incoming traffic from the bastion host to the RDS instance
-resource "aws_security_group_rule" "allow_bastion_to_rds" {
-  type                     = "ingress"
-  from_port                = 3306
-  to_port                  = 3306
-  protocol                 = "tcp"
-  security_group_id        = aws_security_group.mariadb.id
-  source_security_group_id = module.bastion_linux.bastion_security_group
-  description              = "Allow incoming traffic from the bastion to RDS"
 }
