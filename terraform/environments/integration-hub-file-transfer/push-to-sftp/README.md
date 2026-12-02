@@ -66,8 +66,11 @@ All attempts share the same Lambda time budget and use the existing connection a
 
 Trying other addresses stops once the SFTP session is ready. Failures during upload, rename or later checkpoint and publication steps follow the normal retry and recovery path; they do not trigger a switch within the same invocation. A partial upload is not resumed on another address.
 
-The server's public key must match a configured host-key pin before authentication. The writer negotiates only algorithms supported by Paramiko's defaults for the configured pin types, keeping their preference order. An `ssh-rsa` pin also permits `rsa-sha2-512` and `rsa-sha2-256` for the same pinned RSA key; it does not permit a different key. If none of the pins has a supported negotiation
-algorithm, the writer rejects the connection before SSH negotiation.
+The server's public key must match a configured host-key pin before authentication. The writer negotiates only
+algorithms supported by Paramiko's defaults for the configured pin types, keeping their preference order. An `ssh-rsa`
+pin negotiates `rsa-sha2-512` or `rsa-sha2-256` for the same pinned RSA key (Paramiko 5 removes legacy SHA-1 `ssh-rsa`
+signatures); it does not permit a different key. If none of the pins has a supported negotiation algorithm, the writer
+rejects the connection before SSH negotiation.
 
 ## How delivery works
 

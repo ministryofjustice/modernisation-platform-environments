@@ -1,7 +1,7 @@
 module "configured_ingestion" {
   count = local.is-development ? 1 : 0
 
-  source = "git::https://github.com/ministryofjustice/terraform-aws-moj-data-factory-modules.git//modules/database-migration-service/modules/configured-ingestion?ref=0e768d735f0b9579813788cf0c97a768460b564b"
+  source = "git::https://github.com/ministryofjustice/terraform-aws-moj-data-factory-modules.git//modules/database-migration-service/modules/configured-ingestion?ref=43dfa32132ab337b623cf53b3c4b064d173abeda"
 
   name_prefix = "dfmoj-ingestion"
 
@@ -12,6 +12,13 @@ module "configured_ingestion" {
   raw_history_runtimes = local.is-development ? jsondecode(
     file("${path.module}/raw-history-runtimes.json")
   ) : {}
+
+  processing_runtimes       = local.is-development ? local.postgres_processing_runtimes : {}
+  batch_controller_services = local.is-development ? ["sandbox-postgres"] : []
+
+  retained_processing_receiver_versions = {
+    sandbox-postgres = ["1"]
+  }
 
 
   compiled_artifacts = try(var.deployment.compiled_artifacts, {})

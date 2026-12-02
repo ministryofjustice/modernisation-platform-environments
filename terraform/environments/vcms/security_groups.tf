@@ -78,3 +78,24 @@ resource "aws_security_group_rule" "alb_from_ecs" {
   security_group_id        = aws_security_group.alb_sg.id
   source_security_group_id = aws_security_group.ecs_service.id
 }
+
+resource "aws_security_group_rule" "alb_http_from_whitelist" {
+  type              = "ingress"
+  from_port         = 80
+  to_port           = 80
+  protocol          = "tcp"
+  cidr_blocks       = distinct(flatten([values(local.app_config.whitelist_cidrs), local.mp_natgw_ips]))
+  security_group_id = aws_security_group.alb_sg.id
+}
+
+resource "aws_security_group_rule" "alb_https_from_whitelist" {
+  type      = "ingress"
+  from_port = 443
+  to_port   = 443
+  protocol  = "tcp"
+  cidr_blocks = setsubtract(
+    distinct(flatten(values(local.app_config.whitelist_cidrs))),
+    distinct(concat(local.internal_security_group_cidrs, local.mp_natgw_ips))
+  )
+  security_group_id = aws_security_group.alb_sg.id
+}

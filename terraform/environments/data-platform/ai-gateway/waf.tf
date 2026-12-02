@@ -81,8 +81,61 @@ module "waf_ai_gateway" {
       }
     }
 
+    block-copilot = {
+      priority = 1
+      action   = local.environment_configuration.ai_gateway_ide_block
+
+      statement = {
+        or_statement = {
+          statements = concat(
+            [
+              {
+                byte_match_statement = {
+                  field_to_match = {
+                    single_header = {
+                      name = "user-agent"
+                    }
+                  }
+                  positional_constraint = "CONTAINS"
+                  search_string         = "copilot"
+                  text_transformations = [
+                    {
+                      priority = 0
+                      type     = "LOWERCASE"
+                    }
+                  ]
+                }
+              }
+            ],
+            [for header in ["x-vscode-user-agent-library-version", "editor-plugin-version", "copilot-integration-id"] : {
+              size_constraint_statement = {
+                field_to_match = {
+                  single_header = {
+                    name = header
+                  }
+                }
+                comparison_operator = "GT"
+                size                = 0
+                text_transformations = [
+                  {
+                    priority = 0
+                    type     = "NONE"
+                  }
+                ]
+              }
+            }]
+          )
+        }
+      }
+      visibility_config = {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "${local.component_name}-block-copilot"
+        sampled_requests_enabled   = true
+      }
+    }
+
     ip-allowlist = {
-      priority = 3
+      priority = 4
       action   = "allow"
 
       statement = {
@@ -136,7 +189,7 @@ module "waf_ai_gateway" {
 
     }, length(local.environment_configuration.ai_gateway_admin_ingress_allowlist) > 0 ? {
     allow-admin-authorized = {
-      priority = 1
+      priority = 2
       action   = "allow"
 
       statement = {
@@ -176,7 +229,7 @@ module "waf_ai_gateway" {
     }
     } : {}, length(local.environment_configuration.ai_gateway_admin_ingress_allowlist) > 0 ? {
     block-admin-unauthorized = {
-      priority = 2
+      priority = 3
       action   = "block"
 
       statement = {
@@ -205,7 +258,7 @@ module "waf_ai_gateway" {
     }
     } : {}, length(local.environment_configuration.ai_gateway_admin_ingress_allowlist) > 0 ? {
     ip-allowlist-admin = {
-      priority = 4
+      priority = 5
       action   = "allow"
 
       statement = {
@@ -281,6 +334,58 @@ module "waf_ai_gateway_internal" {
       visibility_config = {
         cloudwatch_metrics_enabled = true
         metric_name                = "${local.component_name}-internal-block-sensitive-paths"
+        sampled_requests_enabled   = true
+      }
+    }
+
+    block-copilot = {
+      priority = 1
+      action   = local.environment_configuration.ai_gateway_ide_block
+      statement = {
+        or_statement = {
+          statements = concat(
+            [
+              {
+                byte_match_statement = {
+                  field_to_match = {
+                    single_header = {
+                      name = "user-agent"
+                    }
+                  }
+                  positional_constraint = "CONTAINS"
+                  search_string         = "copilot"
+                  text_transformations = [
+                    {
+                      priority = 0
+                      type     = "LOWERCASE"
+                    }
+                  ]
+                }
+              }
+            ],
+            [for header in ["x-vscode-user-agent-library-version", "editor-plugin-version", "copilot-integration-id"] : {
+              size_constraint_statement = {
+                field_to_match = {
+                  single_header = {
+                    name = header
+                  }
+                }
+                comparison_operator = "GT"
+                size                = 0
+                text_transformations = [
+                  {
+                    priority = 0
+                    type     = "NONE"
+                  }
+                ]
+              }
+            }]
+          )
+        }
+      }
+      visibility_config = {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "${local.component_name}-internal-block-copilot"
         sampled_requests_enabled   = true
       }
     }
