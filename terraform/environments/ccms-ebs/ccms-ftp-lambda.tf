@@ -334,7 +334,7 @@ resource "aws_s3_bucket_policy" "inbound_bucket_policy" {
 
 #--Cash office. Transfer family CORS. Production only
 resource "aws_s3_bucket_cors_configuration" "inbound_bucket_cors_policy" {
-  count  = (local.is-preproduction || local.is-production) ? 1 : 0
+  count  = local.cash_office_enabled ? 1 : 0
   bucket = aws_s3_bucket.buckets["laa-ccms-inbound-${local.environment}-mp"].bucket
   cors_rule {
     allowed_headers = ["*"]
