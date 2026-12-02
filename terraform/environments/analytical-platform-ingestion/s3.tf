@@ -354,7 +354,7 @@ module "datasync_opg_bucket" {
     }
   }
 
-  # Replicated to analytical-platform-data-production; MP backup is redundant (approved by OPG, Philip Sinfield, Dec 2026)
+  # Replicated to analytical-platform-data-production; MP backup is redundant
   tags = merge(local.tags, { backup = "false" })
 }
 
