@@ -1,6 +1,7 @@
 /*
-S3 Transfer Family Deployment - Used by cash office to upload files to S3 -- PRODUCTION ONLY!!
-
+S3 Transfer Family Deployment - Used by cash office to upload files to S3 -- Pre Production/PRODUCTION ONLY!!
+This has also been rolled out to QAT Team for test environment and we have end to end automation in place for TEST Environment
+so below only applies to preprod and prod.
 Due to what appear to be bugs in the aws_s3control_access_grant and awscc_transfer_web_app
 resources. Both of these are created an managed manually until those issues can be ironed out.
 
@@ -150,7 +151,7 @@ resource "aws_cloudfront_distribution" "transfer_family" {
   http_version    = "http2" # Automatically supports http/2, http/1.1, and http/1.0
   aliases         = ["${local.application_data.accounts[local.environment].cash_office_upload_hostname}.${trim(data.aws_route53_zone.external.name, ".")}"]
   origin {
-    domain_name = local.environment == "test" ? format ("%s.transfer-webapp.eu-west-2.on.aws", aws_transfer_web_app.this[count.index].web_app_id) : local.application_data.accounts[local.environment].cash_web_app_url
+    domain_name = local.environment == "test" ? format("%s.transfer-webapp.eu-west-2.on.aws", aws_transfer_web_app.this[count.index].web_app_id) : local.application_data.accounts[local.environment].cash_web_app_url
     origin_id   = "transfer-family"
 
     custom_origin_config {
@@ -217,7 +218,7 @@ resource "aws_transfer_web_app" "this" {
       role         = module.transfer_family[count.index].transfer_iam_role_arn
     }
   }
-  
+
   access_endpoint = "https://${local.application_data.accounts[local.environment].cash_office_upload_hostname}.${trim(data.aws_route53_zone.external.name, ".")}"
 
   tags = merge(local.tags,
@@ -254,8 +255,8 @@ resource "aws_s3control_access_grant" "this" {
   access_grants_location_configuration {
     s3_sub_prefix = "*" # Evaluates to s3://test/*
   }
-  
-  depends_on                = [module.transfer_family[0]]
+
+  depends_on = [module.transfer_family[0]]
 }
 
 resource "aws_ssoadmin_application_assignment" "webapp_group_assignment" {
