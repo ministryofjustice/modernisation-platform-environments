@@ -225,7 +225,7 @@ resource "aws_vpc_security_group_egress_rule" "ecs_tasks_connector_egress_ebsdb"
 
 resource "aws_vpc_security_group_egress_rule" "ecs_tasks_connector_egress_ebsdb_fin" {
   security_group_id            = aws_security_group.ecs_tasks_connector.id
-  description                  = "Allow outbound to the EBS Financials DB Oracle listener"
+  description                  = "Allow outbound to the ccms-ebs-fin DB Oracle listener"
   ip_protocol                  = "tcp"
   from_port                    = 1521
   to_port                      = 1522
@@ -387,7 +387,7 @@ data "aws_security_group" "ebsdb" {
   name   = "ccms-ebs-${local.env_label}-ebsdb-sg"
 }
 
-# EBS Financials DB SG, managed in the ccms-feasibility/ccms-ebs-fin stack
+# ccms-ebs-fin DB SG, managed in the ccms-feasibility/ccms-ebs-fin stack
 data "aws_security_group" "ebsdb_fin" {
   vpc_id = data.aws_vpc.shared.id
   name   = "ccms-ebs-fin-${local.env_label}-ebsdb-sg"
