@@ -363,7 +363,7 @@ module "load_gems_lambda" {
   role_arn                       = aws_iam_role.load_gems.arn
   handler                        = "load_gems.handler"
   memory_size                    = 10240
-  timeout                        = 900
+  timeout                        = 1800
   reserved_concurrent_executions = 500
   ephemeral_storage_size         = 10240
   core_shared_services_id        = local.environment_management.account_ids["core-shared-services-production"]
