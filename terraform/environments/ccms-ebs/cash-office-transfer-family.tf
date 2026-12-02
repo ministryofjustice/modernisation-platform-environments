@@ -1,6 +1,7 @@
 /*
-S3 Transfer Family Deployment - Used by cash office to upload files to S3 -- PRODUCTION ONLY!!
-
+S3 Transfer Family Deployment - Used by cash office to upload files to S3 -- Pre Production/PRODUCTION ONLY!!
+This has also been rolled out to QAT Team for test environment and we have end to end automation in place for TEST Environment
+so below only applies to preprod and prod.
 Due to what appear to be bugs in the aws_s3control_access_grant and awscc_transfer_web_app
 resources. Both of these are created an managed manually until those issues can be ironed out.
 
