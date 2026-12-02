@@ -4,7 +4,10 @@ locals {
   )["sandbox-postgres"]
 
   postgres_processing_table = one(local.postgres_history.tables)
-  postgres_processing_raw   = one(local.postgres_processing_table.landings)
+  postgres_processing_raw = one([
+    for landing in local.postgres_processing_table.landings : landing
+    if endswith(landing.prefix, "/sandbox-v3/")
+  ])
 
   postgres_processing_inputs = {
     raw      = local.postgres_processing_raw
@@ -35,6 +38,12 @@ locals {
         for location in values(local.postgres_processing_inputs) :
         location.kms_key_arns
       ]))
+
+      additional_raw_prefixes = toset([
+        for landing in local.postgres_processing_table.landings : landing.prefix
+        if landing.bucket_name == local.postgres_processing_raw.bucket_name &&
+        landing.prefix != local.postgres_processing_raw.prefix
+      ])
 
       output = {
         bucket_name  = local.postgres_history.history_bucket.bucket_name
