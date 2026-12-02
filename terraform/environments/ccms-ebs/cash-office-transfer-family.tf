@@ -150,7 +150,7 @@ resource "aws_cloudfront_distribution" "transfer_family" {
   http_version    = "http2" # Automatically supports http/2, http/1.1, and http/1.0
   aliases         = ["${local.application_data.accounts[local.environment].cash_office_upload_hostname}.${trim(data.aws_route53_zone.external.name, ".")}"]
   origin {
-    domain_name = local.environment == "test" ? format ("%s.transfer-webapp.eu-west-2.on.aws", aws_transfer_web_app.this[count.index].web_app_id) : local.application_data.accounts[local.environment].cash_web_app_url
+    domain_name = local.environment == "test" ? format("%s.transfer-webapp.eu-west-2.on.aws", aws_transfer_web_app.this[count.index].web_app_id) : local.application_data.accounts[local.environment].cash_web_app_url
     origin_id   = "transfer-family"
 
     custom_origin_config {
@@ -218,6 +218,8 @@ resource "aws_transfer_web_app" "this" {
     }
   }
 
+  access_endpoint = "https://${local.application_data.accounts[local.environment].cash_office_upload_hostname}.${trim(data.aws_route53_zone.external.name, ".")}"
+
   tags = merge(local.tags,
     { Name = lower(format("%s-%s-transfer-family-web-app", local.application_name, local.environment)) }
   )
@@ -253,13 +255,13 @@ resource "aws_s3control_access_grant" "this" {
     s3_sub_prefix = "*" # Evaluates to s3://test/*
   }
 
-  depends_on                = [module.transfer_family[0]]
+  depends_on = [module.transfer_family[0]]
 }
 
 resource "aws_ssoadmin_application_assignment" "webapp_group_assignment" {
   count           = local.environment == "test" ? 1 : 0
   principal_id    = data.aws_identitystore_group.transfer_users[count.index].group_id
   principal_type  = "GROUP"
-  application_arn    = aws_transfer_web_app.this[count.index].arn
+  application_arn = aws_transfer_web_app.this[count.index].identity_provider_details[0].identity_center_config[0].application_arn
 
 }
