@@ -107,6 +107,7 @@ module "bps_instance" {
   availability_zone = "eu-west-2${lookup(local.availability_zone_map, count.index % 3, "a")}"
   subnet_id         = var.account_config.ordered_private_subnet_ids[count.index % 3]
   tags = {
+    delius-environment  = var.env_name
     instance-scheduling = "skip-scheduling"
     server-type         = "delius-bip-app"
   }

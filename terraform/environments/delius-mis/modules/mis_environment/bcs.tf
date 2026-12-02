@@ -192,8 +192,9 @@ module "bcs_win_instance" {
   availability_zone = "eu-west-2a"
   subnet_id         = var.account_config.private_subnet_ids[count.index]
   tags = {
-    computer-name = "${var.bcs_config_win.computer_name}-${count.index + 1}"
-    domain-name   = var.environment_config.ad_domain_name
-    server-type   = "DeliusMisBcs"
+    delius-environment = var.env_name
+    computer-name      = "${var.bcs_config_win.computer_name}-${count.index + 1}"
+    domain-name        = var.environment_config.ad_domain_name
+    server-type        = "DeliusMisBcs"
   }
 }

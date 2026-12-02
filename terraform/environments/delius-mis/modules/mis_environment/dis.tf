@@ -107,8 +107,9 @@ module "dis_instance" {
   cloudwatch_metric_alarms = var.dis_config.cloudwatch_metric_alarms != null ? var.dis_config.cloudwatch_metric_alarms : merge(local.cloudwatch_metric_alarms.ec2)
 
   tags = {
-    computer-name = "${var.dis_config.computer_name}-${count.index + 1}"
-    domain-name   = var.environment_config.ad_domain_name
-    server-type   = "DeliusMisDis"
+    delius-environment = var.env_name
+    computer-name      = "${var.dis_config.computer_name}-${count.index + 1}"
+    domain-name        = var.environment_config.ad_domain_name
+    server-type        = "DeliusMisDis"
   }
 }
