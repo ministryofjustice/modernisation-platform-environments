@@ -30,6 +30,7 @@ resource "aws_ebs_volume" "ebsapps_swap" {
   count = local.ebsapps_count
   lifecycle { ignore_changes = [kms_key_id] }
   availability_zone = module.oracle_ebs_apps[count.index].availability_zone
+  snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsapps[count.index]["swap"], null)
   size              = local.application_data.accounts[local.environment].ebsapps_swap_size
   type              = "gp3"
   iops              = 3000
@@ -49,6 +50,7 @@ resource "aws_ebs_volume" "ebsapps_temp" {
   count = local.ebsapps_count
   lifecycle { ignore_changes = [kms_key_id] }
   availability_zone = module.oracle_ebs_apps[count.index].availability_zone
+  snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsapps[count.index]["temp"], null)
   size              = local.application_data.accounts[local.environment].ebsapps_temp_size
   type              = "gp3"
   iops              = 3000
@@ -68,6 +70,7 @@ resource "aws_ebs_volume" "ebsapps_home" {
   count = local.ebsapps_count
   lifecycle { ignore_changes = [kms_key_id] }
   availability_zone = module.oracle_ebs_apps[count.index].availability_zone
+  snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsapps[count.index]["home"], null)
   size              = 25
   type              = "gp3"
   iops              = 3000

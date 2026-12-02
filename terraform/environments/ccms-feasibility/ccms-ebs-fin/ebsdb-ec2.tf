@@ -32,6 +32,7 @@ resource "aws_ebs_volume" "ebsdb_swap" {
     prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
+  snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["swap"], null)
   size              = local.application_data.accounts[local.environment].ebs_size_ebsdb_swap
   type              = "gp3"
   iops              = local.application_data.accounts[local.environment].ebs_iops_ebsdb_swap
@@ -52,6 +53,7 @@ resource "aws_ebs_volume" "ebsdb_techst" {
     prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
+  snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["techst"], null)
   size              = local.application_data.accounts[local.environment].ebs_size_ebsdb_techst
   type              = "gp3"
   iops              = 3000
@@ -72,6 +74,7 @@ resource "aws_ebs_volume" "ebsdb_arch" {
     prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
+  snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["arch"], null)
   size              = local.application_data.accounts[local.environment].ebs_size_ebsdb_arch
   type              = "gp3"
   iops              = 3000
@@ -92,6 +95,7 @@ resource "aws_ebs_volume" "ebsdb_dbf01" {
     prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
+  snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["dbf01"], null)
   size              = local.application_data.accounts[local.environment].ebs_size_ebsdb_dbf01
   type              = "gp3"
   iops              = local.application_data.accounts[local.environment].ebs_iops_ebsdb_dbf01
@@ -112,6 +116,7 @@ resource "aws_ebs_volume" "ebsdb_dbf02" {
     prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
+  snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["dbf02"], null)
   size              = local.application_data.accounts[local.environment].ebs_size_ebsdb_dbf02
   type              = "gp3"
   iops              = local.application_data.accounts[local.environment].ebs_iops_ebsdb_dbf02
@@ -132,6 +137,7 @@ resource "aws_ebs_volume" "ebsdb_dbf03" {
     prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
+  snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["dbf03"], null)
   size              = local.application_data.accounts[local.environment].ebs_size_ebsdb_dbf03
   type              = "gp3"
   iops              = local.application_data.accounts[local.environment].ebs_iops_ebsdb_dbf03
@@ -152,6 +158,7 @@ resource "aws_ebs_volume" "ebsdb_dbf04" {
     prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
+  snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["dbf04"], null)
   size              = local.application_data.accounts[local.environment].ebs_size_ebsdb_dbf04
   type              = "gp3"
   iops              = local.application_data.accounts[local.environment].ebs_iops_ebsdb_dbf04
@@ -172,6 +179,7 @@ resource "aws_ebs_volume" "ebsdb_redoA" {
     prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
+  snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["redoA"], null)
   size              = local.application_data.accounts[local.environment].ebs_size_ebsdb_redoA
   type              = "gp3"
   iops              = 3000
@@ -192,6 +200,7 @@ resource "aws_ebs_volume" "ebsdb_backup" {
     prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
+  snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["backup"], null)
   size              = local.application_data.accounts[local.environment].ebs_size_ebsdb_backup
   type              = "gp3"
   iops              = 3000
@@ -212,6 +221,7 @@ resource "aws_ebs_volume" "ebsdb_redoB" {
     prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
+  snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["redoB"], null)
   size              = local.application_data.accounts[local.environment].ebs_size_ebsdb_redoB
   type              = "gp3"
   iops              = 3000
@@ -232,6 +242,7 @@ resource "aws_ebs_volume" "ebsdb_diag" {
     prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
+  snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["diag"], null)
   size              = local.application_data.accounts[local.environment].ebs_size_ebsdb_diag
   type              = "gp3"
   iops              = 3000
@@ -252,6 +263,7 @@ resource "aws_ebs_volume" "ebsdb_home" {
     prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
+  snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["home"], null)
   size              = local.application_data.accounts[local.environment].ebs_size_ebsdb_home
   type              = "gp3"
   iops              = 3000
@@ -272,6 +284,7 @@ resource "aws_ebs_volume" "ebsdb_temp" {
     prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
+  snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["temp"], null)
   size              = local.application_data.accounts[local.environment].ebs_size_ebsdb_temp
   type              = "gp3"
   iops              = 3000
