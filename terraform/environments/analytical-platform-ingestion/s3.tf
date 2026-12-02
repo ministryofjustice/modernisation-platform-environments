@@ -353,6 +353,9 @@ module "datasync_opg_bucket" {
       }
     }
   }
+
+  # Replicated to analytical-platform-data-production; MP backup is redundant
+  tags = merge(local.tags, { backup = "false" })
 }
 
 data "aws_iam_policy_document" "laa_data_analysis_bucket_policy" {
