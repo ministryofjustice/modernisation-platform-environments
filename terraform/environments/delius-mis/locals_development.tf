@@ -68,7 +68,10 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = { backup = true }
+      tags = merge(
+        local.tags,
+        { backup = true }
+      )
     }
   }
 
@@ -96,7 +99,10 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = { backup = true }
+      tags = merge(
+        local.tags,
+        { backup = true }
+      )
     }
   }
 
@@ -124,7 +130,10 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = { backup = true }
+      tags = merge(
+        local.tags,
+        { backup = true }
+      )
     }
   }
 
@@ -169,7 +178,10 @@ locals {
         hostname_type                        = "resource-name"
       }
 
-      tags = { backup = true }
+      tags = merge(
+        local.tags,
+        { backup = true }
+      )
     }
   }
   # automation test instance only - do not use
@@ -209,10 +221,12 @@ locals {
         hostname_type                        = "resource-name"
       }
 
-      tags = {
-        backup      = false
-        server-type = "MISDis"
-      }
+      tags = merge(
+        local.tags,
+        { backup      = false
+          server-type = "MISDis"
+        }
+      )
     }
   }
 
@@ -254,7 +268,10 @@ locals {
         hostname_type                        = "resource-name"
       }
 
-      tags = { backup = true }
+      tags = merge(
+        local.tags,
+        { backup = true }
+      )
     }
   }
 

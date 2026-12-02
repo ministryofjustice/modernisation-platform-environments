@@ -35,6 +35,7 @@ module "oracle_db_shared" {
     aws.core-vpc              = aws.core-vpc
     aws.core-network-services = aws.core-network-services
   }
+  tags = var.tags
 }
 
 module "oracle_db_dsd" {
@@ -42,10 +43,12 @@ module "oracle_db_dsd" {
 
   account_config = var.account_config
   account_info   = var.account_info
+
   db_ami = {
     name_regex = var.dsd_db_config.ami_name_regex
     owner      = "self"
   }
+
   db_type             = "primary"
   db_suffix           = "dsd-db"
   server_type_tag     = "mis_db"
@@ -89,6 +92,7 @@ module "oracle_db_dsd" {
     aws          = aws
     aws.core-vpc = aws.core-vpc
   }
+  tags = var.tags
 }
 
 module "oracle_db_dsd_shared" {
@@ -100,6 +104,7 @@ module "oracle_db_dsd_shared" {
     name_regex = var.dsd_db_config.ami_name_regex
     owner      = "self"
   }
+
   db_type             = "standby"
   db_suffix           = "dsd-db"
   server_type_tag     = "mis_db"
@@ -144,16 +149,19 @@ module "oracle_db_dsd_shared" {
     aws          = aws
     aws.core-vpc = aws.core-vpc
   }
+  tags = var.tags
 }
 
 module "oracle_db_boe" {
   source         = "../../../delius-core/modules/components/oracle_db_instance"
   account_config = var.account_config
   account_info   = var.account_info
+
   db_ami = {
     name_regex = var.boe_db_config.ami_name_regex
     owner      = "self"
   }
+
   db_type             = "primary"
   db_suffix           = "boe-db"
   server_type_tag     = "mis_db"
@@ -197,6 +205,7 @@ module "oracle_db_boe" {
     aws          = aws
     aws.core-vpc = aws.core-vpc
   }
+  tags = var.tags
 }
 
 module "oracle_db_boe_shared" {
@@ -208,6 +217,7 @@ module "oracle_db_boe_shared" {
     name_regex = var.boe_db_config.ami_name_regex
     owner      = "self"
   }
+
   db_type             = "standby"
   db_suffix           = "boe-db"
   server_type_tag     = "mis_db"
@@ -252,16 +262,19 @@ module "oracle_db_boe_shared" {
     aws          = aws
     aws.core-vpc = aws.core-vpc
   }
+  tags = var.tags
 }
 
 module "oracle_db_mis" {
   source         = "../../../delius-core/modules/components/oracle_db_instance"
   account_config = var.account_config
   account_info   = var.account_info
+
   db_ami = {
     name_regex = var.mis_db_config.ami_name_regex
     owner      = "self"
   }
+
   db_type             = "primary"
   db_suffix           = "mis-db"
   server_type_tag     = "mis_db"
@@ -305,6 +318,7 @@ module "oracle_db_mis" {
     aws          = aws
     aws.core-vpc = aws.core-vpc
   }
+  tags = var.tags
 }
 
 module "oracle_db_mis_shared" {
@@ -360,10 +374,10 @@ module "oracle_db_mis_shared" {
     aws          = aws
     aws.core-vpc = aws.core-vpc
   }
+  tags = var.tags
 }
 
 # Policy document to allow access to Delius application secrets only for mis-db
-
 data "aws_iam_policy_document" "db_access_to_delius_secrets_manager" {
   statement {
     sid       = "MisAWSAccountToReadTheDeliusSecret"

@@ -66,7 +66,6 @@ variable "dis_config" {
 
 variable "tags" {
   type    = any
-  default = {}
 }
 
 variable "platform_vars" {
