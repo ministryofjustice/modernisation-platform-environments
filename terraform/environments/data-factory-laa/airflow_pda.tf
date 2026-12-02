@@ -20,6 +20,8 @@ locals {
   airflow_pda_source_database = "data-claims"
   airflow_pda_source_table    = "submission"
   airflow_pda_target_database = "pda-raw"
+
+  airflow_pda_dms_source_prefix = "data_claims/claims/submission"
 }
 
 # trust: only the pda workflow's service account on the airflow compute cluster
@@ -114,6 +116,33 @@ data "aws_iam_policy_document" "airflow_pda_laa_results" {
 
 data "aws_iam_policy_document" "airflow_pda_permissions" {
   source_policy_documents = local.airflow_pda_laa_results_access ? [data.aws_iam_policy_document.airflow_pda_laa_results.json] : []
+
+  statement {
+    sid       = "DmsSourceList"
+    effect    = "Allow"
+    actions   = ["s3:ListBucket"]
+    resources = [module.data_lake_buckets["raw"].bucket.arn]
+
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values = [
+        local.airflow_pda_dms_source_prefix,
+        "${local.airflow_pda_dms_source_prefix}/",
+        "${local.airflow_pda_dms_source_prefix}/*",
+      ]
+    }
+  }
+
+  statement {
+    sid     = "DmsSourceRead"
+    effect  = "Allow"
+    actions = ["s3:GetBucketLocation", "s3:GetObject"]
+    resources = [
+      module.data_lake_buckets["raw"].bucket.arn,
+      "${module.data_lake_buckets["raw"].bucket.arn}/${local.airflow_pda_dms_source_prefix}/*",
+    ]
+  }
 
   statement {
     sid    = "AthenaQueryExecution"
@@ -242,7 +271,7 @@ resource "aws_lakeformation_permissions" "airflow_pda_destination_tables" {
   count = local.airflow_pda_enabled ? 1 : 0
 
   principal   = aws_iam_role.airflow_pda[0].arn
-  permissions = ["SELECT", "INSERT", "DESCRIBE"]
+  permissions = ["SELECT", "INSERT", "DESCRIBE", "ALTER"]
 
   table {
     database_name = local.airflow_pda_target_database
