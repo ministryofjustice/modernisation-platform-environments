@@ -2819,6 +2819,46 @@ resource "aws_iam_role_policy_attachment" "merge_load_emdi_attach" {
 }
 
 
+data "aws_iam_policy_document" "merge_load_emdi_queue_policy_document" {
+  statement {
+    sid    = "ConsumeEmdiMergeQueue"
+    effect = "Allow"
+
+    actions = [
+      "sqs:DeleteMessage",
+      "sqs:GetQueueAttributes",
+      "sqs:ReceiveMessage",
+    ]
+
+    resources = [
+      aws_sqs_queue.merge_emdi_position.arn,
+    ]
+  }
+
+  statement {
+    sid    = "CompleteEmdiMergeCallback"
+    effect = "Allow"
+
+    actions = [
+      "states:SendTaskFailure",
+      "states:SendTaskSuccess",
+    ]
+
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_policy" "merge_load_emdi_queue" {
+  name   = "merge_load_emdi_queue_policy"
+  policy = data.aws_iam_policy_document.merge_load_emdi_queue_policy_document.json
+}
+
+resource "aws_iam_role_policy_attachment" "merge_load_emdi_queue_attach" {
+  role       = aws_iam_role.merge_load_emdi.name
+  policy_arn = aws_iam_policy.merge_load_emdi_queue.arn
+}
+
+
 resource "aws_lakeformation_permissions" "merge_load_emdi_lambda_database_access" {
   for_each    = toset(local.load_lambda_databases)
   principal   = aws_iam_role.merge_load_emdi.arn
