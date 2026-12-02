@@ -282,7 +282,7 @@ data "aws_iam_policy_document" "inbound_bucket_policy" {
 
   #--Cash office. Transfer family. Production only.
   dynamic "statement" {
-    for_each = (local.is-preproduction || local.is-production) ? [1] : []
+    for_each = local.cash_office_enabled ? [1] : []
     content {
       sid    = "Access_for_s3_transfer_family_contents"
       effect = "Allow"
