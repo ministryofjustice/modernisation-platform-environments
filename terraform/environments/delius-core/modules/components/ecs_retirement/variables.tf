@@ -6,8 +6,7 @@ variable "env_name" {
 variable "tags" {
   description = "tags to add for all resources"
   type        = map(string)
-  default = {
-  }
+  default     = {}
 }
 
 

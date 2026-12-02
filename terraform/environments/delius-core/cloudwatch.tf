@@ -10,7 +10,5 @@ resource "aws_cloudwatch_log_group" "cwagent" {
   name              = each.key
   retention_in_days = local.is-production ? 400 : 30 # 13 month retention on prod as per MOJ guidance
 
-  tags = merge(local.tags, {
-    Name = each.key
-  })
+  tags = { Name = each.key }
 }

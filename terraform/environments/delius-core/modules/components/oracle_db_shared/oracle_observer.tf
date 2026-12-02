@@ -20,7 +20,6 @@ module "oracle_observer" {
   name                       = "oracle-observer"
   container_image            = "${var.platform_vars.environment_management.account_ids["core-shared-services-production"]}.dkr.ecr.eu-west-2.amazonaws.com/delius-core-oracle-observer:${var.delius_microservice_configs.oracle_observer.image_tag}"
   platform_vars              = var.platform_vars
-  tags                       = var.tags
   db_ingress_security_groups = []
 
   container_cpu                      = var.delius_microservice_configs.oracle_observer.container_cpu

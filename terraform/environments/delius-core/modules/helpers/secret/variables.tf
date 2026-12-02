@@ -17,7 +17,8 @@ variable "allowed_account_ids" {
 }
 
 variable "tags" {
-  type = any
+  type    = any
+  default = {}
 }
 
 variable "generate_random_password" {

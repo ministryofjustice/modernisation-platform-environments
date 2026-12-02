@@ -1,10 +1,5 @@
 locals {
-  tags = merge(
-    var.tags,
-    {
-      delius-environment = var.env_name
-    },
-  )
+  tags = merge( var.tags, { delius-environment = var.env_name })
 
   domain_types = { for dvo in aws_acm_certificate.external.domain_validation_options : dvo.domain_name => {
     name   = dvo.resource_record_name

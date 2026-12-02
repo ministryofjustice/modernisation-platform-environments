@@ -9,8 +9,6 @@ resource "aws_cloudwatch_event_rule" "ecs_task_retirement" {
       "statusCode" : ["upcoming"]
     }
   })
-
-  tags = var.tags
 }
 
 resource "aws_cloudwatch_event_target" "lambda_target" {
