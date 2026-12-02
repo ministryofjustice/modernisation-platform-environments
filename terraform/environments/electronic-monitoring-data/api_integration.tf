@@ -190,7 +190,7 @@ resource "aws_lakeformation_permissions" "integration_db_perms" {
   principal   = module.emd_api_integration_role.iam_role_arn
   permissions = ["DESCRIBE"]
   database {
-    name = each.value
+    name = each.value.name
   }
 }
 
@@ -199,7 +199,7 @@ resource "aws_lakeformation_permissions" "integration_tb_perms" {
   principal   = module.emd_api_integration_role.iam_role_arn
   permissions = ["DESCRIBE", "SELECT"]
   table {
-    database_name = each.value
+    database_name = each.value.name
     wildcard      = true
   }
 }
