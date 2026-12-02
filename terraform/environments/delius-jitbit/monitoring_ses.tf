@@ -12,12 +12,7 @@ resource "aws_cloudwatch_metric_alarm" "bounce_rate_over_warning_threshold" {
   treat_missing_data  = "ignore"
   comparison_operator = "GreaterThanThreshold"
 
-  tags = merge(
-    local.tags,
-    {
-      Name = local.application_name
-    }
-  )
+  tags = { Name = local.application_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "bounce_rate_over_critical_threshold" {
@@ -34,10 +29,5 @@ resource "aws_cloudwatch_metric_alarm" "bounce_rate_over_critical_threshold" {
   treat_missing_data  = "ignore"
   comparison_operator = "GreaterThanThreshold"
 
-  tags = merge(
-    local.tags,
-    {
-      Name = local.application_name
-    }
-  )
+  tags = { Name = local.application_name }
 }

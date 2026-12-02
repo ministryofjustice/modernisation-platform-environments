@@ -25,7 +25,11 @@ mock_provider "grafana" {
   alias = "cloud"
 }
 
-run "bootstrap_tokens" {
+mock_provider "grafana" {
+  alias = "stack"
+}
+
+run "protected_secrets" {
   command = apply
 }
 

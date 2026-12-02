@@ -240,7 +240,7 @@ module "fms_fan_out_event_queue" {
 # Do not create the Register Athena trigger in production.
 # ----------------------------------------------
 module "register_athena_event_queue" {
-  count = local.is-production ? 0 : 1
+  count = 1
 
   source               = "./modules/sqs_s3_lambda_trigger"
   bucket               = module.s3-raw-formatted-data-bucket.bucket
@@ -280,7 +280,7 @@ resource "aws_s3_bucket_notification" "load_mdss_event" {
   }
 
   dynamic "queue" {
-    for_each = local.is-production ? {} : {
+    for_each = {
       person_record = "person_record/"
       cemo          = "cemo/"
     }

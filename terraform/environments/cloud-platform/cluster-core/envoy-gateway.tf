@@ -1,6 +1,12 @@
-# Base envoy installation, includes gateway api CRDs
+# Deploy the Envoy Gateway controller after its CRDs have been applied.
+# CRDs and Gateway API safe-upgrade admission resources are managed separately
+# in envoy-gateway-crds.tf.
+# https://gateway.envoyproxy.io/docs/install/install-helm/#upgrading-from-the-previous-version
 module "envoy_gateway" {
-  source = "github.com/ministryofjustice/container-platform-terraform-envoy-gateway?ref=6e777a2325f1424a6ac4f79bf52a509503a4234e" #1.2.0
+  source = "github.com/ministryofjustice/container-platform-terraform-envoy-gateway?ref=17c7051dae0fd6ef12ca92097af025339a8991a9" #1.3.0
 
-  depends_on = [module.gatekeeper]
+  depends_on = [
+    module.gatekeeper,
+    kubectl_manifest.envoy_gateway_crds
+  ]
 }

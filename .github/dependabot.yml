@@ -309,6 +309,8 @@ updates:
       - "terraform/environments/cloud-platform/cluster-observability"
       - "terraform/environments/cloud-platform/cluster/modules/argo-cd"
       - "terraform/environments/cloud-platform/network"
+      - "terraform/environments/cloud-platform/network/tests/pdc-tenant"
+      - "terraform/environments/cloud-platform/network/tests/pdc-tenant/cluster-vpc"
     schedule:
       interval: "daily"
     groups:
@@ -674,14 +676,8 @@ updates:
       - "terraform/environments/digital-prison-reporting/modules/domains/dms-endpoints"
       - "terraform/environments/digital-prison-reporting/modules/domains/dms-instance"
       - "terraform/environments/digital-prison-reporting/modules/domains/dms-task"
-      - "terraform/environments/digital-prison-reporting/modules/domains/ingestion-pipeline"
-      - "terraform/environments/digital-prison-reporting/modules/domains/maintenance-pipeline"
       - "terraform/environments/digital-prison-reporting/modules/domains/pipeline-lambda"
       - "terraform/environments/digital-prison-reporting/modules/domains/postgres-tickle-lambda"
-      - "terraform/environments/digital-prison-reporting/modules/domains/reload-pipeline"
-      - "terraform/environments/digital-prison-reporting/modules/domains/replay-pipeline"
-      - "terraform/environments/digital-prison-reporting/modules/domains/start-cdc-pipeline"
-      - "terraform/environments/digital-prison-reporting/modules/domains/stop-cdc-pipeline"
       - "terraform/environments/digital-prison-reporting/modules/dynamo_tables"
       - "terraform/environments/digital-prison-reporting/modules/ec2"
       - "terraform/environments/digital-prison-reporting/modules/eventbridge"
@@ -1246,6 +1242,7 @@ updates:
       - "terraform/environments/observability-platform/modules/observability-platform/tenant-configuration"
       - "terraform/environments/observability-platform/modules/prometheus/iam-role"
       - "terraform/environments/observability-platform/tests/pdc-rotation"
+      - "terraform/environments/observability-platform/tests/pdc-rotation/configuration"
     schedule:
       interval: "daily"
     groups:

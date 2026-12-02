@@ -35,10 +35,7 @@ locals {
   #
   # Shared BU -> parent IdC group mapping, sourced from the single
   # business-units.json consumed by this component, cluster/ and cluster-core/
-  # (cloud-platform#8558). Real production BUs ONLY — simulated BUs for the
-  # #8509 ephemeral-cluster PoC are kept out of this file (see
-  # grafana_simulated_bus_dev below) so the ArgoCD components, which read the
-  # same file, never see them.
+  # (cloud-platform#8558).
   business_units = jsondecode(file("${path.module}/business-units.json")).business_units
 
   # Real-BU Grafana maps per tier, derived from the shared file. Each AMG
@@ -59,22 +56,10 @@ locals {
     }
   }
 
-  # Dev-only simulated BUs for the #8509 ephemeral-cluster isolation PoC. Merged
-  # into bus_by_workspace ONLY on cloud-platform-development, and NEVER read by
-  # the ArgoCD components (they consume business-units.json, which this map is
-  # deliberately not part of). To run the PoC, paste the ephemeral cluster's AMP
-  # workspace alias and the real IdC group names here, e.g.:
-  #   "bu1" = { amp_workspace_alias = "cp-DDMM-HHMM-bu1-metrics", idc_group_names = ["cloud-platform-engineers"] }
-  # Left empty on commit so no stale alias can fail a plan.
-  grafana_simulated_bus_dev = {}
-
-  # Per-workspace BU map. Live and non-live each carry the real BUs for their
-  # own tier only (gated OFF until #8517, see above); development carries only
-  # the dev simulated BUs.
+  # Per-workspace BU map: each workspace carries its own tier's BUs only.
   bus_by_workspace = {
-    "cloud-platform-live"        = local.grafana_bus_real["live"]
-    "cloud-platform-nonlive"     = local.grafana_bus_real["nonlive"]
-    "cloud-platform-development" = local.grafana_simulated_bus_dev
+    "cloud-platform-live"    = local.grafana_bus_real["live"]
+    "cloud-platform-nonlive" = local.grafana_bus_real["nonlive"]
   }
 
   # The Grafana provider authenticates with a token minted from the
@@ -157,6 +142,25 @@ resource "grafana_team_external_group" "bu" {
   groups = distinct([
     for name in each.value.idc_group_names : local.idc_group_id_by_name[name]
   ])
+}
+
+#------------------------------------------------------------------------------
+# Workspace login — IdC groups must hold a workspace role to sign in at all
+#
+# Team sync does not grant login, so BU groups need a workspace role. Viewer is
+# enough: non-live authoring comes from the folder Edit permission.
+#------------------------------------------------------------------------------
+
+resource "aws_grafana_role_association" "bu" {
+  count = local.manage_grafana_objects ? 1 : 0
+
+  role = "VIEWER"
+  group_ids = distinct(flatten([
+    for bu in values(local.grafana_bus) : [
+      for name in bu.idc_group_names : local.idc_group_id_by_name[name]
+    ]
+  ]))
+  workspace_id = aws_grafana_workspace.this[0].id
 }
 
 #------------------------------------------------------------------------------
