@@ -6,33 +6,10 @@ resource "aws_security_group" "ftp_sg" {
   vpc_id      = var.vpc_id
 
   egress {
-    from_port   = 443
-    to_port     = 443
+    from_port   = 0
+    to_port     = 65535
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
-  }
-
-    egress {
-    from_port                = 8022
-    to_port                  = 8022
-    protocol                 = "tcp"
-    security_groups          = [data.aws_security_group.ec2_sg_ftp.id]
-  }
-
-  egress {
-    from_port                = 22
-    to_port                  = 22
-    protocol                 = "tcp"
-    security_groups          = [data.aws_security_group.ec2_sg_ftp.id]
-  }
-}
-
-# Reference FTP EC2 security group
-data "aws_security_group" "ec2_sg_ftp" {
-  vpc_id = var.vpc_id
-  filter {
-    name   = "group-name"
-    values = ["ec2_sg_ftp"]
   }
 }
 
