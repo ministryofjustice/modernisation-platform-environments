@@ -68,7 +68,9 @@ data "aws_eks_cluster" "eks" {
   name = local.eks_cluster_name
 }
 
-# >>> TEMPORARY (Airflow 3 durability test): START
+
+
+# >>> TEMPORARY (Airflow 3 asset partition demo): START
 data "aws_iam_policy_document" "mwaa_bucket" {
   /* Airflow workflow roles: read, write and delete objects under their prefix only */
   dynamic "statement" {
@@ -110,4 +112,4 @@ data "aws_iam_policy_document" "mwaa_bucket" {
     }
   }
 }
-# <<< TEMPORARY (Airflow 3 durability test): END
+# <<< TEMPORARY (Airflow 3 asset partition demo): END

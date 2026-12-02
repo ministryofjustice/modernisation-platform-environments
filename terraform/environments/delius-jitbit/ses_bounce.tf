@@ -1,8 +1,6 @@
 resource "aws_sns_topic" "jitbit_ses_destination_topic_bounce_email_notification" {
   name              = format("%s-ses-destination-topic-bounce-email-notification", local.application_name)
   kms_master_key_id = data.aws_kms_key.general_shared.arn
-
-  tags = local.tags
 }
 
 resource "aws_sesv2_configuration_set_event_destination" "jitbit_ses_event_destination_bounce_email_notification" {
@@ -56,15 +54,11 @@ resource "aws_lambda_function" "bounce_email_notification" {
   lifecycle {
     replace_triggered_by = [aws_iam_role.lambda_bounce_email_notification]
   }
-
-  tags = local.tags
 }
 
 resource "aws_iam_role" "lambda_bounce_email_notification" {
   name               = "bounce_email_notification-role"
   assume_role_policy = data.aws_iam_policy_document.lambda_assume_role_policy.json
-
-  tags = local.tags
 }
 
 resource "aws_iam_role_policy" "lambda_bounce_email_notification" {
@@ -129,8 +123,6 @@ resource "aws_cloudwatch_log_group" "bounce_email_notification" {
   name              = "/aws/lambda/bounce_email_notification"
   retention_in_days = 3
   kms_key_id        = aws_kms_key.cloudwatch_logs.arn
-
-  tags = local.tags
 }
 
 
@@ -157,8 +149,6 @@ resource "aws_dynamodb_table" "bounce_email_notification" {
   point_in_time_recovery {
     enabled = true
   }
-
-  tags = local.tags
 }
 
 resource "aws_dynamodb_resource_policy" "bounce_email_notification" {

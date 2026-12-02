@@ -7,8 +7,6 @@ resource "aws_cloudwatch_log_group" "app_logs_blue" {
   name              = "delius-jitbit-ecs-blue"
   retention_in_days = 30
   kms_key_id        = aws_kms_key.cloudwatch_logs.arn
-
-  tags = local.tags
 }
 
 resource "aws_cloudwatch_log_group" "app_logs_green" {
@@ -16,8 +14,6 @@ resource "aws_cloudwatch_log_group" "app_logs_green" {
   name              = "delius-jitbit-ecs-green"
   retention_in_days = 30
   kms_key_id        = aws_kms_key.cloudwatch_logs.arn
-
-  tags = local.tags
 }
 
 # Log metric filter for blue error logs
@@ -60,7 +56,7 @@ resource "aws_cloudwatch_metric_alarm" "jitbit_high_error_volume_blue" {
   treat_missing_data  = "missing"
   comparison_operator = "GreaterThanThreshold"
 
-  tags = merge(local.tags, { Name = local.application_name })
+  tags = { Name = local.application_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "jitbit_high_error_volume_green" {
@@ -77,5 +73,5 @@ resource "aws_cloudwatch_metric_alarm" "jitbit_high_error_volume_green" {
   treat_missing_data  = "missing"
   comparison_operator = "GreaterThanThreshold"
 
-  tags = merge(local.tags, { Name = local.application_name })
+  tags = { Name = local.application_name }
 }

@@ -60,11 +60,11 @@ resource "aws_iam_policy_attachment" "production-s3-access" {
   policy_arn = aws_iam_policy.production-s3-access[0].arn
 }
 
-resource "aws_iam_policy_attachment" "ec2_put_malware_events" {
-  depends_on = [aws_iam_policy.ec2_put_malware_events]
-  name       = "ec2-put-malware-events-attachment"
+resource "aws_iam_policy_attachment" "ec2_putevents_eventbridge" {
+  depends_on = [aws_iam_policy.ec2_putevents_eventbridge]
+  name       = "ec2-putevents-eventbridge-attachment"
   roles      = [aws_iam_role.ec2_iam_role.id]
-  policy_arn = aws_iam_policy.ec2_put_malware_events.arn
+  policy_arn = aws_iam_policy.ec2_putevents_eventbridge.arn
 }
 
 resource "aws_iam_policy_attachment" "ec2_describe_instances" {
@@ -72,6 +72,20 @@ resource "aws_iam_policy_attachment" "ec2_describe_instances" {
   name       = "ec2-describe-instances-attachment"
   roles      = [aws_iam_role.ec2_iam_role.id]
   policy_arn = aws_iam_policy.ec2_describe_instances.arn
+}
+
+resource "aws_iam_policy_attachment" "cloudtrail_searchevents" {
+  depends_on = [aws_iam_policy.cloudtrail_searchevents]
+  name       = "cloudtrail-searchevents-attachment"
+  roles      = [aws_iam_role.ec2_iam_role.id]
+  policy_arn = aws_iam_policy.cloudtrail_searchevents.arn
+}
+
+resource "aws_iam_policy_attachment" "config_searchresources" {
+  depends_on = [aws_iam_policy.config_searchresources]
+  name       = "config-searchresources-attachment"
+  roles      = [aws_iam_role.ec2_iam_role.id]
+  policy_arn = aws_iam_policy.config_searchresources.arn
 }
 
 resource "aws_iam_policy_attachment" "CloudWatchAgentAdminPolicy" {
@@ -116,16 +130,17 @@ resource "aws_iam_policy" "production-s3-access" {
 # IAM Policy for EC2 PutEvents
 #####################################
 
-resource "aws_iam_policy" "ec2_put_malware_events" {
-  name        = "ec2-put-malware-events"
-  description = "Allow EC2 instances to publish malware scan events to EventBridge"
+resource "aws_iam_policy" "ec2_putevents_eventbridge" {
+  name        = "ec2-putevents-eventbridge"
+  description = "Allow EC2 instances to send events to eventbridge ppud security and operations buses"
   policy = jsonencode({
     "Version" : "2012-10-17",
     "Statement" : [{
       "Action" : ["events:PutEvents", "events:DescribeEventBus"]
       "Effect" : "Allow",
       "Resource" : [
-        "arn:aws:events:eu-west-2:${data.aws_caller_identity.current.account_id}:event-bus/ppud_malware_events"
+        "arn:aws:events:eu-west-2:${data.aws_caller_identity.current.account_id}:event-bus/ppud_security",
+        "arn:aws:events:eu-west-2:${data.aws_caller_identity.current.account_id}:event-bus/ppud_operations"
       ]
     }]
   })
@@ -141,7 +156,60 @@ resource "aws_iam_policy" "ec2_describe_instances" {
   policy = jsonencode({
     "Version" : "2012-10-17",
     "Statement" : [{
-      "Action" : ["ec2:DescribeInstances"]
+      "Action" : ["ec2:DescribeInstances", "ec2:DescribeAddresses"]
+      "Effect" : "Allow",
+      "Resource" : [
+        "*"
+      ]
+    }]
+  })
+}
+
+#########################################
+# IAM Policy for Cloudtrail Search Events
+#########################################
+
+resource "aws_iam_policy" "cloudtrail_searchevents" {
+  name        = "cloudtrail-searchevents"
+  description = "Allow EC2 instances to search for cloudtrail events"
+  policy = jsonencode({
+    "Version" : "2012-10-17",
+    "Statement" : [{
+      "Action" : [
+        "cloudtrail:LookupEvents",
+        "cloudtrail:ListTrails",
+        "cloudtrail:GetTrail",
+        "cloudtrail:GetTrailStatus",
+        "cloudtrail:DescribeTrails"
+      ]
+      "Effect" : "Allow",
+      "Resource" : [
+        "*"
+      ]
+    }]
+  })
+}
+
+########################################
+# IAM Policy for Config Search Resources
+########################################
+
+resource "aws_iam_policy" "config_searchresources" {
+  name        = "config-searchresources"
+  description = "Allow EC2 instances to search config resource history"
+  policy = jsonencode({
+    "Version" : "2012-10-17",
+    "Statement" : [{
+      "Action" : [
+        "config:GetResourceConfigHistory",
+        "config:BatchGetResourceConfig",
+        "config:ListDiscoveredResources",
+        "config:GetDiscoveredResourceCounts",
+        "config:SelectResourceConfig",
+        "config:SelectAggregateResourceConfig",
+        "config:ListAggregateDiscoveredResources",
+        "config:GetAggregateResourceConfig"
+      ]
       "Effect" : "Allow",
       "Resource" : [
         "*"
