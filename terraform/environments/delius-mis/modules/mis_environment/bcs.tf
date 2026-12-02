@@ -4,9 +4,7 @@ resource "aws_security_group" "bcs_ec2" {
   description = "Security group for BCS EC2"
   vpc_id      = var.account_info.vpc_id
 
-  tags = merge(local.tags, {
-    Name = "${var.app_name}-${var.env_name}-bcs-ec2-instance-sg"
-  })
+  tags = { Name = "${var.app_name}-${var.env_name}-bcs-ec2-instance-sg" }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "bcs_ec2" {
@@ -26,8 +24,6 @@ resource "aws_vpc_security_group_ingress_rule" "bcs_ec2" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 resource "aws_vpc_security_group_egress_rule" "bcs_ec2" {
@@ -54,8 +50,6 @@ resource "aws_vpc_security_group_egress_rule" "bcs_ec2" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 resource "aws_vpc_security_group_egress_rule" "bcs_win_ec2_to_dc" {
@@ -66,8 +60,6 @@ resource "aws_vpc_security_group_egress_rule" "bcs_win_ec2_to_dc" {
 
   cidr_ipv4   = each.value
   ip_protocol = "-1"
-
-  tags = local.tags
 }
 
 resource "aws_vpc_security_group_ingress_rule" "bcs_win_ec2" {
@@ -83,8 +75,6 @@ resource "aws_vpc_security_group_ingress_rule" "bcs_win_ec2" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 module "bcs_instance" {
@@ -142,10 +132,10 @@ module "bcs_instance" {
   region            = "eu-west-2"
   availability_zone = "eu-west-2${lookup(local.availability_zone_map, count.index % 3, "a")}"
   subnet_id         = var.account_config.ordered_private_subnet_ids[count.index % 3]
-  tags = merge(local.tags, {
+  tags = {
     instance-scheduling = "skip-scheduling"
     server-type         = "delius-bip-cms"
-  })
+  }
 
   cloudwatch_metric_alarms = merge(
     local.cloudwatch_metric_alarms.ec2,
@@ -201,16 +191,9 @@ module "bcs_win_instance" {
   region            = "eu-west-2"
   availability_zone = "eu-west-2a"
   subnet_id         = var.account_config.private_subnet_ids[count.index]
-  tags = merge(
-    local.tags,
-    {
-      computer-name = "${var.bcs_config_win.computer_name}-${count.index + 1}"
-      domain-name   = var.environment_config.ad_domain_name
-      server-type   = "DeliusMisBcs"
-    }
-  )
-
-  # cloudwatch_metric_alarms = var.bcs_config_win.cloudwatch_metric_alarms != null ? var.bcs_config_win.cloudwatch_metric_alarms : merge(
-  #   local.cloudwatch_metric_alarms.ec2
-  # )
+  tags = {
+    computer-name = "${var.bcs_config_win.computer_name}-${count.index + 1}"
+    domain-name   = var.environment_config.ad_domain_name
+    server-type   = "DeliusMisBcs"
+  }
 }

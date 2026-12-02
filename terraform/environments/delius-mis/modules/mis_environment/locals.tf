@@ -1,10 +1,5 @@
 locals {
-  tags = merge(
-    var.tags,
-    {
-      delius-environment = var.env_name
-    },
-  )
+  tags = var.tags
 
   vpc_name = "${var.account_info.business_unit}-${var.account_info.mp_environment}"
 

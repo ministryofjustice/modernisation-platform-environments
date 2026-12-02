@@ -168,8 +168,6 @@ resource "aws_lambda_function" "datasync_password_updater" {
       FSX_DOMAIN            = local.domain_full_name
     }
   }
-
-  tags = local.tags
 }
 
 # Trigger on cron 30 mins before datasync task (keep this in case event trigger fails)
@@ -248,8 +246,6 @@ resource "aws_cloudwatch_metric_alarm" "datasync_password_updater_error" {
   dimensions = {
     FunctionName = "${var.app_name}-${var.env_name}-datasync-password-updater"
   }
-
-  tags = local.tags
 }
 
 #############################################
@@ -262,10 +258,7 @@ resource "aws_security_group" "datasync_agent" {
   description = "Security group for DataSync agent"
   vpc_id      = var.account_info.vpc_id
 
-  tags = merge(
-    local.tags,
-    { Name = "${var.app_name}-${var.env_name}-datasync-agent" }
-  )
+  tags = { Name = "${var.app_name}-${var.env_name}-datasync-agent" }
 }
 
 # Allow communication with FSX share
@@ -334,8 +327,6 @@ resource "aws_iam_role" "datasync_s3_role" {
       }
     ]
   })
-
-  tags = local.tags
 }
 
 # IAM policy for accessing the source S3 bucket in different account
@@ -407,10 +398,7 @@ resource "aws_datasync_location_s3" "dfi_source_bucket" {
     bucket_access_role_arn = aws_iam_role.datasync_s3_role[0].arn
   }
 
-  tags = merge(
-    local.tags,
-    { Name = "${var.app_name}-${var.env_name}-dfi-source-s3" }
-  )
+  tags = { Name = "${var.app_name}-${var.env_name}-dfi-source-s3" }
 }
 
 #############################################
@@ -431,10 +419,7 @@ resource "aws_datasync_location_fsx_windows_file_system" "dfi_fsx_destination" {
 
   security_group_arns = [aws_security_group.datasync_agent[0].arn]
 
-  tags = merge(
-    local.tags,
-    { Name = "${var.app_name}-${var.env_name}-dfi-fsx-destination" }
-  )
+  tags = { Name = "${var.app_name}-${var.env_name}-dfi-fsx-destination" }
 
   # Ignore password changes since Lambda function handles password updates automatically
   lifecycle {
@@ -482,10 +467,7 @@ resource "aws_datasync_task" "dfi_s3_to_fsx" {
     schedule_expression = var.datasync_config.schedule_expression
   }
 
-  tags = merge(
-    local.tags,
-    { Name = "${var.app_name}-${var.env_name}-dfi-s3-to-fsx-sync" }
-  )
+  tags = { Name = "${var.app_name}-${var.env_name}-dfi-s3-to-fsx-sync" }
 
   depends_on = [
     aws_datasync_location_s3.dfi_source_bucket,
@@ -514,8 +496,6 @@ resource "aws_cloudwatch_metric_alarm" "dfi_s3_to_fsx_error" {
   dimensions = {
     TaskId = split("/", aws_datasync_task.dfi_s3_to_fsx[0].arn)[1] # have to split as .id is also in arn format
   }
-
-  tags = local.tags
 }
 
 #############################################
@@ -527,10 +507,7 @@ resource "aws_cloudwatch_log_group" "datasync_logs" {
   name              = "/aws/datasync/${var.app_name}-${var.env_name}-dfi-sync"
   retention_in_days = 30
 
-  tags = merge(
-    local.tags,
-    { Name = "${var.app_name}-${var.env_name}-datasync-logs" }
-  )
+  tags = { Name = "${var.app_name}-${var.env_name}-datasync-logs" }
 }
 
 # Resource policy to allow DataSync service to write to CloudWatch Logs

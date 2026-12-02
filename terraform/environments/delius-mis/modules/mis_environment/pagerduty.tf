@@ -1,12 +1,6 @@
 resource "aws_sns_topic" "delius_mis_alarms" {
   name = "${var.app_name}-${var.env_name}-sns-topic"
-
-  tags = merge(
-    local.tags,
-    {
-      Name = "${var.app_name}-${var.env_name}-sns-topic"
-    }
-  )
+  tags = { Name = "${var.app_name}-${var.env_name}-sns-topic" }
 }
 
 module "pagerduty_core_alerts" {

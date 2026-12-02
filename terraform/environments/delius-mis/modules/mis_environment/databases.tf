@@ -18,7 +18,6 @@ module "oracle_db_shared" {
   account_info       = var.account_info
   platform_vars      = var.platform_vars
   env_name           = var.env_name
-  tags               = local.tags
   public_keys        = local.db_public_key_data.keys[var.account_info.mp_environment]
   app_name           = var.app_name
   db_backup_config   = var.db_backup_config
@@ -70,7 +69,6 @@ module "oracle_db_dsd" {
   subnet_id          = var.account_config.ordered_private_subnet_ids[count.index % 3]
   availability_zone  = "eu-west-2${lookup(local.availability_zone_map, count.index % 3, "a")}"
 
-  tags = local.tags
   user_data = templatefile(
     "${path.module}/templates/userdata.sh.tftpl",
     var.dsd_db_config.ansible_user_data_config
@@ -125,7 +123,7 @@ module "oracle_db_dsd_shared" {
   environment_config = var.environment_config
   subnet_id          = var.account_config.ordered_private_subnet_ids[(count.index + length(module.oracle_db_dsd)) % 3]
   availability_zone  = "eu-west-2${lookup(local.availability_zone_map, (count.index + length(module.oracle_db_dsd)) % 3, "a")}"
-  tags               = local.tags
+
   user_data = templatefile(
     "${path.module}/templates/userdata.sh.tftpl",
     var.dsd_db_config.ansible_user_data_config
@@ -179,7 +177,6 @@ module "oracle_db_boe" {
   subnet_id          = var.account_config.ordered_private_subnet_ids[count.index % 3]
   availability_zone  = "eu-west-2${lookup(local.availability_zone_map, count.index % 3, "a")}"
 
-  tags = local.tags
   user_data = templatefile(
     "${path.module}/templates/userdata.sh.tftpl",
     var.boe_db_config.ansible_user_data_config
@@ -234,7 +231,7 @@ module "oracle_db_boe_shared" {
   environment_config = var.environment_config
   subnet_id          = var.account_config.ordered_private_subnet_ids[(count.index + length(module.oracle_db_boe)) % 3]
   availability_zone  = "eu-west-2${lookup(local.availability_zone_map, (count.index + length(module.oracle_db_boe)) % 3, "a")}"
-  tags               = local.tags
+
   user_data = templatefile(
     "${path.module}/templates/userdata.sh.tftpl",
     var.boe_db_config.ansible_user_data_config
@@ -288,7 +285,6 @@ module "oracle_db_mis" {
   subnet_id          = var.account_config.ordered_private_subnet_ids[count.index % 3]
   availability_zone  = "eu-west-2${lookup(local.availability_zone_map, count.index % 3, "a")}"
 
-  tags = local.tags
   user_data = templatefile(
     "${path.module}/templates/userdata.sh.tftpl",
     var.mis_db_config.ansible_user_data_config
@@ -343,7 +339,7 @@ module "oracle_db_mis_shared" {
   environment_config = var.environment_config
   subnet_id          = var.account_config.ordered_private_subnet_ids[(count.index + length(module.oracle_db_mis)) % 3]
   availability_zone  = "eu-west-2${lookup(local.availability_zone_map, (count.index + length(module.oracle_db_mis)) % 3, "a")}"
-  tags               = local.tags
+
   user_data = templatefile(
     "${path.module}/templates/userdata.sh.tftpl",
     var.mis_db_config.ansible_user_data_config
