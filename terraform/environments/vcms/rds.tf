@@ -35,8 +35,8 @@ resource "aws_ssm_parameter" "db_password" {
 }
 
 resource "aws_db_parameter_group" "vcms-10-5" {
-  name   = "${local.app_config.db_name}-${join("-", slice(split(".", local.app_config.db_engine_version), 0, 2))}"
-  family = "mariadb${join(".", slice(split(".", local.app_config.db_engine_version), 0, 2))}"
+  name    = "${local.app_config.db_name}-10-5"
+  family  = "mariadb10.5"
   parameter {
     name  = "slow_query_log"
     value = "1"
