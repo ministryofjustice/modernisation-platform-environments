@@ -1,32 +1,32 @@
 locals {
   tables_to_optimize_flat = {
     "acquisitive_crime-position" = {
-      database_name  = "acquisitive_crime${local.dbt_suffix}"
-      table_name     = "position"
+      database_name = "acquisitive_crime${local.dbt_suffix}"
+      table_name    = "position"
     }
     "allied_mdss-_dlt_loads" = {
-      database_name  = "allied_mdss${local.db_suffix}"
-      table_name     = "_dlt_loads"
+      database_name = "allied_mdss${local.db_suffix}"
+      table_name    = "_dlt_loads"
     }
     "allied_mdss-event" = {
-      database_name  = "allied_mdss${local.db_suffix}"
-      table_name     = "event"
+      database_name = "allied_mdss${local.db_suffix}"
+      table_name    = "event"
     }
     "allied_mdss-position" = {
-      database_name  = "allied_mdss${local.db_suffix}"
-      table_name     = "position"
+      database_name = "allied_mdss${local.db_suffix}"
+      table_name    = "position"
     }
     "data_insights-position" = {
-      database_name  = "data_insights${local.dbt_suffix}"
-      table_name     = "position"
+      database_name = "data_insights${local.dbt_suffix}"
+      table_name    = "position"
     }
     "staged_mdss-position" = {
-      database_name  = "staged_mdss${local.db_suffix}"
-      table_name     = "position"
+      database_name = "staged_mdss${local.db_suffix}"
+      table_name    = "position"
     }
     "staged_mdss-event" = {
-      database_name  = "staged_mdss${local.db_suffix}"
-      table_name     = "event"
+      database_name = "staged_mdss${local.db_suffix}"
+      table_name    = "event"
     }
   }
 }

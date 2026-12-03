@@ -9,6 +9,6 @@
     "integration": "sandbox-shared"
   },
   "sandbox-postgres/sandbox-v3": {
-  "integration": "sandbox-shared"
+    "integration": "sandbox-shared"
   }
 }
