@@ -4,9 +4,7 @@ resource "aws_security_group" "bws_ec2" {
   description = "Security group for BWS EC2"
   vpc_id      = var.account_info.vpc_id
 
-  tags = merge(local.tags, {
-    Name = "${var.app_name}-${var.env_name}-bws-ec2-instance-sg"
-  })
+  tags = { Name = "${var.app_name}-${var.env_name}-bws-ec2-instance-sg" }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "bws_ec2" {
@@ -25,8 +23,6 @@ resource "aws_vpc_security_group_ingress_rule" "bws_ec2" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 resource "aws_vpc_security_group_egress_rule" "bws_ec2" {
@@ -48,8 +44,6 @@ resource "aws_vpc_security_group_egress_rule" "bws_ec2" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 module "bws_instance" {

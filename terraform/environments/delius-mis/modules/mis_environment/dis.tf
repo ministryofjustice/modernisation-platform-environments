@@ -4,9 +4,7 @@ resource "aws_security_group" "dis_ec2" {
   description = "Security group for DIS EC2"
   vpc_id      = var.account_info.vpc_id
 
-  tags = merge(local.tags, {
-    Name = "${var.app_name}-${var.env_name}-dis-ec2-instance-sg"
-  })
+  tags = { Name = "${var.app_name}-${var.env_name}-dis-ec2-instance-sg" }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "dis_ec2" {
@@ -24,8 +22,6 @@ resource "aws_vpc_security_group_ingress_rule" "dis_ec2" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 resource "aws_vpc_security_group_egress_rule" "dis_ec2" {
@@ -47,8 +43,6 @@ resource "aws_vpc_security_group_egress_rule" "dis_ec2" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 resource "aws_vpc_security_group_egress_rule" "dis_ec2_to_dc" {
@@ -59,8 +53,6 @@ resource "aws_vpc_security_group_egress_rule" "dis_ec2_to_dc" {
 
   cidr_ipv4   = each.value
   ip_protocol = "-1"
-
-  tags = local.tags
 }
 
 module "dis_instance" {
