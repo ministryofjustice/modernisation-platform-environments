@@ -1,8 +1,7 @@
 locals {
   business_unit       = var.networking[0].business-unit
   region              = "eu-west-2"
-  availability_zone_1 = "eu-west-2a"
-  availability_zone_2 = "eu-west-2b"
+  availability_zone_1 = "eu-west-2b"
   autoscaling_schedules_default = {
     "scale_up" = {
       recurrence = "0 7 * * Mon-Fri"
@@ -41,7 +40,7 @@ locals {
     # to create an instance
     autoscaling_group = {
       desired_capacity = 0
-      max_size         = 2
+      max_size         = 1
       min_size         = 0
     }
 
