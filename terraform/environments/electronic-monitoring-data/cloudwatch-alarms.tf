@@ -887,23 +887,52 @@ resource "aws_cloudwatch_metric_alarm" "cadt_task_failed" {
 }
 
 resource "aws_cloudwatch_log_metric_filter" "iceberg_split_error" {
-  name           = "cadt-task-failed"
+  name           = "iceberg-split-error"
   log_group_name = aws_cloudwatch_log_group.ecs_cadt.name
   pattern        = "ICEBERG_CANNOT_OPEN_SPLIT"
 
   metric_transformation {
-    name      = "CadtTaskFailureCount"
+    name      = "IcebergSplitTableError"
     namespace = "EMDS/ECS"
     value     = "1"
   }
 }
 
-resource "aws_cloudwatch_metric_alarm" "cadt_task_failed" {
-  alarm_name          = "cadt-ecs-task-failed"
+resource "aws_cloudwatch_metric_alarm" "iceberg_split_error" {
+  alarm_name          = "iceberg-split-error"
   alarm_description   = "Iceberg Split Error: https://eu-west-2.console.aws.amazon.com/cloudwatch/home?region=eu-west-2#logsV2:log-groups/log-group/$252Fecs$252Fcreate-a-derived-table"
   comparison_operator = "GreaterThanOrEqualToThreshold"
   evaluation_periods  = 1
   metric_name         = "IcebergSplitTableError"
+  namespace           = "EMDS/ECS"
+  period              = 300
+  statistic           = "Sum"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions = [
+    aws_sns_topic.emds_alerts.arn,
+  ]
+}
+
+resource "aws_cloudwatch_log_metric_filter" "iceberg_filesystem_error" {
+  name           = "iceberg-filesystem-error"
+  log_group_name = aws_cloudwatch_log_group.ecs_cadt.name
+  pattern        = "ICEBERG_FILESYSTEM_ERROR"
+
+  metric_transformation {
+    name      = "IcebergFilesystemError"
+    namespace = "EMDS/ECS"
+    value     = "1"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "iceberg_filesystem_error" {
+  alarm_name          = "iceberg-filesystem-error"
+  alarm_description   = "Iceberg Filesystem Error Error: https://eu-west-2.console.aws.amazon.com/cloudwatch/home?region=eu-west-2#logsV2:log-groups/log-group/$252Fecs$252Fcreate-a-derived-table"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "IcebergFilesystemError"
   namespace           = "EMDS/ECS"
   period              = 300
   statistic           = "Sum"
