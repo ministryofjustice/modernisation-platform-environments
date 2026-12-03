@@ -102,7 +102,7 @@ resource "aws_vpc_security_group_ingress_rule" "ebsdb_plsql_workspace" {
   security_group_id = aws_security_group.ebsdb.id
   description       = "PLSQL from AWS Workspaces"
   ip_protocol       = "tcp"
-  from_port         = 1522
+  from_port         = 1521
   to_port           = 1522
   cidr_ipv4         = local.application_data.accounts[local.environment].lz_aws_workspace_nonprod_prod
 }
