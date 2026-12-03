@@ -39,6 +39,33 @@ resource "aws_iam_role_policy_attachment" "ecs_task_execution_role" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
 
+# ECS CloudWatch KMS Key Policy
+resource "aws_iam_policy" "ecs_cloudwatch_kms_policy" {
+  name   = "${local.application_name}-ecs_cloudwatch_kms_policy"
+  policy = <<EOF
+  {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Action": [
+          "kms:Encrypt",
+                "kms:Decrypt",
+                "kms:ReEncrypt*",
+                "kms:GenerateDataKey*",
+                "kms:Describe*"
+            ],
+        "Resource": "${aws_kms_key.cloudwatch_logs.arn}",
+        "Condition": {
+          "StringEquals": {
+            "kms:ViaService": "logs.eu-west-2.amazonaws.com",
+            "kms:CallerAccount": "${data.aws_caller_identity.current.account_id}"
+          }
+        }
+  }
+EOF
+}
+
 # ECS Secrets Manager Policy
 resource "aws_iam_policy" "ecs_secrets_policy" {
   name = "${local.application_name}-ecs_secrets_policy"
@@ -58,7 +85,6 @@ EOF
 }
 
 # ECS secrets role policy attachment
-
 resource "aws_iam_role_policy_attachment" "ecs_secrets_policy_attachment" {
   role       = aws_iam_role.ecs_task_execution_role.name
   policy_arn = aws_iam_policy.ecs_secrets_policy.arn
