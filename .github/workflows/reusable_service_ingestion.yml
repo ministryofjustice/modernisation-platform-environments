@@ -310,6 +310,14 @@ jobs:
           role-session-name: ingestionpublication
           aws-region: eu-west-2
 
+      - name: Check out the pinned publication implementation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ministryofjustice/terraform-aws-moj-data-factory-modules
+          ref: "43dfa32132ab337b623cf53b3c4b064d173abeda"
+          path: .ingestion-publication-modules
+          persist-credentials: false
+
       - name: Publish and register deployment references
         run: |
           set -euo pipefail
@@ -318,14 +326,43 @@ jobs:
           terraform output -json deployments \
             > .generated/deployments.json
 
+          terraform output -json raw_history_runtimes \
+            > .generated/raw-history-runtimes.json
+          terraform output -json batch_controllers \
+            > .generated/batch-controllers.json
+
+          jq -e \
+            --slurpfile active ../dms-core/onboarding/generations.json \
+            --slurpfile history .generated/raw-history-runtimes.json \
+            --slurpfile controllers .generated/batch-controllers.json \
+            '
+              to_entries
+              | map(
+                  .value.compiled_artifact as $artifact
+                  | $artifact.runtime_configuration.source as $source
+                  | select($active[0][$source] == $artifact.extraction_generation)
+                  | select($controllers[0] | has($source))
+                  | ($history[0][$source].component_targets // {}) as $targets
+                  | select($targets | length > 0)
+                  | {key, value: {raw_history: $targets}}
+                )
+              | from_entries
+            ' .generated/deployments.json \
+            > .generated/component-targets.json
+
+          publication_modules="${GITHUB_WORKSPACE}/.ingestion-publication-modules/modules/database-migration-service"
+          export PYTHONPATH="${publication_modules}/configuration/src:${publication_modules}/ingestion-registry/src"
+
           "${RUNNER_TEMP}/ingestion-deployment-venv/bin/python" \
             -m ingestion_config finalize-deployment \
             --deployments .generated/deployments.json \
+            --component-targets .generated/component-targets.json \
             --account-id "${ACCOUNT_NUMBER}" \
             --bucket-name "$(jq -er '.published_documents.bucket_name' .generated/foundations.json)" \
             --kms-key-arn "$(jq -er '.published_documents.kms_key_arns[0]' .generated/foundations.json)" \
             --registry-table-arn "$(jq -er '.registry.table_arn' .generated/foundations.json)" \
             --output .generated/deployment-receipt.json
 
-          echo "Deployment documents verified and references registered." \
+          catalogue_count="$(jq -er '(.component_catalogs // {}) | length' .generated/deployment-receipt.json)"
+          echo "Deployment documents verified and references registered. Component catalogues published: ${catalogue_count}." \
             >> "${GITHUB_STEP_SUMMARY}"

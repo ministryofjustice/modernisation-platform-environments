@@ -1,7 +1,7 @@
 module "configured_ingestion" {
   count = local.is-development ? 1 : 0
 
-  source = "git::https://github.com/ministryofjustice/terraform-aws-moj-data-factory-modules.git//modules/database-migration-service/modules/configured-ingestion?ref=b5933a6cca325ef6f83f85a01f58e44b6e3332d5"
+  source = "git::https://github.com/ministryofjustice/terraform-aws-moj-data-factory-modules.git//modules/database-migration-service/modules/configured-ingestion?ref=43dfa32132ab337b623cf53b3c4b064d173abeda"
 
   name_prefix = "dfmoj-ingestion"
 
