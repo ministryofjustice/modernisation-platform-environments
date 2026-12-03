@@ -78,7 +78,7 @@ resource "aws_vpc_security_group_ingress_rule" "bcs_win_ec2" {
 }
 
 module "bcs_instance" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=v4.2.0"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=f6c3bf0a96f9391cb8d6a89227b55f05f6bf60a7" # v4.3.0
 
   count = var.bcs_config.instance_count
 
@@ -132,19 +132,17 @@ module "bcs_instance" {
   region            = "eu-west-2"
   availability_zone = "eu-west-2${lookup(local.availability_zone_map, count.index % 3, "a")}"
   subnet_id         = var.account_config.ordered_private_subnet_ids[count.index % 3]
-  tags = merge(local.tags, {
+
+  cloudwatch_metric_alarms = merge(local.cloudwatch_metric_alarms.ec2, lookup(var.bcs_config, "rclone_sync_alarms_enabled", false) ? local.cloudwatch_metric_alarms.rclone_sync : null)
+
+  tags = {
     instance-scheduling = "skip-scheduling"
     server-type         = "delius-bip-cms"
-  })
-
-  cloudwatch_metric_alarms = merge(
-    local.cloudwatch_metric_alarms.ec2,
-    lookup(var.bcs_config, "rclone_sync_alarms_enabled", false) ? local.cloudwatch_metric_alarms.rclone_sync : null,
-  )
+  }
 }
 
 module "bcs_win_instance" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=v4.2.0"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=f6c3bf0a96f9391cb8d6a89227b55f05f6bf60a7" # v4.3.0
 
   count = var.bcs_config_win != null ? var.bcs_config_win.instance_count : 0
 
@@ -191,14 +189,11 @@ module "bcs_win_instance" {
   region            = "eu-west-2"
   availability_zone = "eu-west-2a"
   subnet_id         = var.account_config.private_subnet_ids[count.index]
-  tags = merge(
-    local.tags,
-    {
+  tags = {
       computer-name = "${var.bcs_config_win.computer_name}-${count.index + 1}"
       domain-name   = var.environment_config.ad_domain_name
       server-type   = "DeliusMisBcs"
-    }
-  )
+  }
 
   # cloudwatch_metric_alarms = var.bcs_config_win.cloudwatch_metric_alarms != null ? var.bcs_config_win.cloudwatch_metric_alarms : merge(
   #   local.cloudwatch_metric_alarms.ec2

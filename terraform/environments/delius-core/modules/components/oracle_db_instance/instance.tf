@@ -15,7 +15,6 @@ locals {
       enable_resource_name_dns_a_record    = true
       hostname_type                        = "resource-name"
     }
-    tags = var.tags
   }
 }
 
@@ -60,10 +59,11 @@ module "instance" {
   region            = "eu-west-2"
   availability_zone = var.availability_zone
   subnet_id         = var.subnet_id
-  tags = merge(var.tags,
+  tags = merge(
     { Name = "${var.account_info.application_name}-${var.env_name}-${var.db_suffix}-${local.instance_name_index}" },
     { server-type = var.server_type_tag },
     { database = local.database_tag },
+    { delius-environment = var.env_name },
     var.enable_platform_backups != null ? { "backup" = var.enable_platform_backups ? "true" : "false" } : {}
   )
 

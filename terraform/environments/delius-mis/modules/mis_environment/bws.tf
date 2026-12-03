@@ -47,7 +47,7 @@ resource "aws_vpc_security_group_egress_rule" "bws_ec2" {
 }
 
 module "bws_instance" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=v4.2.0"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=f6c3bf0a96f9391cb8d6a89227b55f05f6bf60a7" # v4.3.0
 
   count = var.bws_config.instance_count
 
