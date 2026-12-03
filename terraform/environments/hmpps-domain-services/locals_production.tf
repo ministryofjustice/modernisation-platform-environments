@@ -19,16 +19,12 @@ locals {
   baseline_production = {
 
     acm_certificates = {
-
-      remote_desktop_wildcard_and_planetfm_cert_v2 = {
+      remote_desktop_wildcard_and_planetfm_cert_v4 = {
         cloudwatch_metric_alarms            = module.baseline_presets.cloudwatch_metric_alarms.acm
-        domain_name                         = "modernisation-platform.service.justice.gov.uk"
+        domain_name                         = "*.hmpps-domain.service.justice.gov.uk"
         external_validation_records_created = true
         subject_alternate_names = [
           "*.hmpps-domain-services.hmpps-production.modernisation-platform.service.justice.gov.uk",
-          "*.hmpps-domain.service.justice.gov.uk",
-          "hmpps-az-gw1.justice.gov.uk",
-          "*.hmpps-az-gw1.justice.gov.uk",
           "*.planetfm.service.justice.gov.uk",
           "cafmtx.az.justice.gov.uk",
         ]
@@ -36,38 +32,6 @@ locals {
           description = "wildcard cert for hmpps domain load balancer"
         }
       }
-
-      remote_desktop_wildcard_and_planetfm_cert_v3 = {
-        certificate_transparency_logging_preference = false # this should have been set to true
-        cloudwatch_metric_alarms                    = module.baseline_presets.cloudwatch_metric_alarms.acm
-        domain_name                                 = "*.hmpps-domain.service.justice.gov.uk"
-        export                                      = true
-        external_validation_records_created         = true
-        subject_alternate_names = [
-          "*.planetfm.service.justice.gov.uk",
-          "cafmtx.az.justice.gov.uk",
-          "hmpps-az-gw1.justice.gov.uk",
-        ]
-        tags = {
-          description = "wildcard cert for hmpps remote desktop services"
-        }
-      }
-
-      # TM-2057: Oct 2026, use below to replace above 2 certs
-      # remote_desktop_wildcard_and_planetfm_cert_v4 = {
-      #   cloudwatch_metric_alarms            = module.baseline_presets.cloudwatch_metric_alarms.acm
-      #   domain_name                         = "*.hmpps-domain.service.justice.gov.uk"
-      #   export                              = true
-      #   external_validation_records_created = true
-      #   subject_alternate_names = [
-      #     "*.planetfm.service.justice.gov.uk",
-      #     "cafmtx.az.justice.gov.uk",
-      #     "hmpps-az-gw1.justice.gov.uk",
-      #   ]
-      #   tags = {
-      #     description = "wildcard cert for hmpps remote desktop services"
-      #   }
-      # }
     }
 
     cloudwatch_dashboards = {
@@ -100,9 +64,6 @@ locals {
         }
         instance = merge(local.ec2_instances.jumpserver.instance, {
           instance_type = "r6i.large"
-          tags = {
-            patch-manager = "group1"
-          }
         })
         tags = merge(local.ec2_instances.jumpserver.tags, {
           domain-name              = "azure.hmpp.root"
@@ -114,15 +75,11 @@ locals {
         config = merge(local.ec2_instances.rdgw.config, {
           availability_zone = "eu-west-2a"
         })
-        instance = merge(local.ec2_instances.rdgw.instance, {
-          tags = {
-            patch-manager = "group1"
-          }
-        })
         tags = merge(local.ec2_instances.rdgw.tags, {
           description              = "Remote Desktop Gateway for azure.hmpp.root domain"
           domain-name              = "azure.hmpp.root"
           gha-jumpserver-startstop = "production"
+          "Patch Group"            = "patchgroup1"
           update-ssm-agent         = "patchgroup1"
         })
       })
@@ -131,15 +88,11 @@ locals {
         config = merge(local.ec2_instances.rdgw.config, {
           availability_zone = "eu-west-2b"
         })
-        instance = merge(local.ec2_instances.rdgw.instance, {
-          tags = {
-            patch-manager = "group2"
-          }
-        })
         tags = merge(local.ec2_instances.rdgw.tags, {
           description              = "Remote Desktop Gateway for azure.hmpp.root domain"
           domain-name              = "azure.hmpp.root"
           gha-jumpserver-startstop = "production"
+          "Patch Group"            = "patchgroup2"
           update-ssm-agent         = "patchgroup2"
         })
       })
@@ -147,12 +100,6 @@ locals {
       pd-rds-1-a = merge(local.ec2_instances.rds, {
         config = merge(local.ec2_instances.rds.config, {
           availability_zone = "eu-west-2a"
-        })
-        instance = merge(local.ec2_instances.rds.instance, {
-          instance_type = "t3.large"
-          tags = {
-            patch-manager = "group2"
-          }
         })
         tags = merge(local.ec2_instances.rds.tags, {
           description              = "Remote Desktop Services for azure.hmpp.root domain"
@@ -197,7 +144,7 @@ locals {
         }
         listeners = merge(local.lbs.public.listeners, {
           https = merge(local.lbs.public.listeners.https, {
-            certificate_names_or_arns = ["remote_desktop_wildcard_and_planetfm_cert_v2"]
+            certificate_names_or_arns = ["remote_desktop_wildcard_and_planetfm_cert_v4"]
 
             alarm_target_group_names = [
               "pd-rdgw-1-http",
