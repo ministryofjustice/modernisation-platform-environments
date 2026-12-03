@@ -17,8 +17,6 @@ resource "aws_directory_service_directory" "mis_ad" {
     subnet_ids = slice(var.account_config.private_subnet_ids, 0, 2)
   }
 
-  tags = local.tags
-
   lifecycle {
     ignore_changes = [
       password
@@ -31,12 +29,7 @@ resource "aws_secretsmanager_secret" "ad_admin_password" {
   name                    = "${var.app_name}-${var.env_name}-ad-admin-password"
   recovery_window_in_days = 0
 
-  tags = merge(
-    local.tags,
-    {
-      Name = "${var.app_name}-${var.env_name}-ad-admin-password"
-    }
-  )
+  tags = { Name = "${var.app_name}-${var.env_name}-ad-admin-password" }
 }
 
 data "aws_secretsmanager_secret_version" "ad_admin_password" {
@@ -234,9 +227,7 @@ resource "aws_security_group" "mis_ad_join" {
   description = "Security Group allowing Computers to join domain"
   vpc_id      = var.account_info.vpc_id
 
-  tags = merge(local.tags, {
-    Name = "${var.env_name}-mis-ad-join-sg"
-  })
+  tags = { Name = "${var.env_name}-mis-ad-join-sg" }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "mis_ad_join" {
@@ -253,8 +244,6 @@ resource "aws_vpc_security_group_ingress_rule" "mis_ad_join" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = aws_directory_service_directory.mis_ad.security_group_id
-
-  tags = local.tags
 }
 
 resource "aws_vpc_security_group_egress_rule" "mis_ad_join" {
@@ -263,8 +252,6 @@ resource "aws_vpc_security_group_egress_rule" "mis_ad_join" {
 
   ip_protocol                  = "-1"
   referenced_security_group_id = aws_directory_service_directory.mis_ad.security_group_id
-
-  tags = local.tags
 }
 
 locals {
@@ -306,8 +293,6 @@ resource "aws_vpc_security_group_ingress_rule" "mis_ad_sg_inbound" {
   ip_protocol       = each.value.ip_protocol
   from_port         = each.value.from_port
   to_port           = each.value.to_port
-
-  tags = local.tags
 }
 
 resource "aws_secretsmanager_secret" "ad_hmpp_trust_password" {
