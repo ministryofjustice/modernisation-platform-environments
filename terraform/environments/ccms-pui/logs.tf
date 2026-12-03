@@ -2,7 +2,7 @@
 resource "aws_cloudwatch_log_group" "log_group_pui" {
   name              = "${local.application_name}-ecs"
   retention_in_days = 90
-  # kms_key_id        = aws_kms_key.cloudwatch_logs.arn
+  kms_key_id        = aws_kms_key.cloudwatch_logs.arn
 
   tags = merge(local.tags,
     { Name = lower(format("%s-%s-logs", local.application_name, local.environment)) }
