@@ -872,7 +872,7 @@ module "ec2_bastion_host" {
   env     = local.env
 
   # S3 bucket for SSM Patch Manager operation logs (uses an existing bucket with
-  # an isolated prefix so no additional bucket resource is needed).
+  # an isolated prefix so no additional bucket resource is needed). 
   patch_logs_s3_bucket = module.s3_working_bucket.bucket_id
 
   ec2_sec_rules_source_sec_group = {
