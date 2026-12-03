@@ -182,25 +182,6 @@ locals {
                   }
                 }]
               }
-              eol = {
-                priority = 300
-                actions = [{
-                  type = "fixed-response"
-                  fixed_response = {
-                    content_type = "text/html"
-                    message_body = file("templates/eol.html")
-                    status_code  = "200"
-                  }
-                }]
-                conditions = [{
-                  host_header = {
-                    values = [
-                      "eol.hmpps-domain.service.justice.gov.uk",
-                      "hmpps-az-gw1.justice.gov.uk",
-                    ]
-                  }
-                }]
-              }
               maintenance = {
                 priority = 999
                 actions = [{
@@ -276,7 +257,6 @@ locals {
         ]
 
         lb_alias_records = [
-          { name = "eol", type = "A", lbs_map_key = "public" },
           { name = "maintenance", type = "A", lbs_map_key = "public" },
           { name = "rdgateway1", type = "A", lbs_map_key = "public" },
           { name = "rdweb1", type = "A", lbs_map_key = "public" },
