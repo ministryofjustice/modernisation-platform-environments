@@ -40,8 +40,6 @@ resource "aws_iam_policy" "secrets_manager" {
   path        = "/"
   description = "Allow ec2 instance to read secrets"
   policy      = data.aws_iam_policy_document.secrets_manager.json
-
-  # tags = local.tags
 }
 
 data "aws_iam_policy_document" "ec2_automation" {
@@ -85,8 +83,6 @@ resource "aws_iam_policy" "ec2_automation" {
   path        = "/"
   description = "Allow ec2 instance to run automation"
   policy      = data.aws_iam_policy_document.ec2_automation.json
-
-  # tags = local.tags
 }
 
 locals {

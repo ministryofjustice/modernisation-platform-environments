@@ -105,12 +105,12 @@ module "bps_instance" {
   region            = "eu-west-2"
   availability_zone = "eu-west-2${lookup(local.availability_zone_map, count.index % 3, "a")}"
   subnet_id         = var.account_config.ordered_private_subnet_ids[count.index % 3]
-  tags = merge(local.tags, {
+
+  cloudwatch_metric_alarms = merge(local.cloudwatch_metric_alarms.ec2)
+
+  tags = {
+    delius-environment  = var.env_name
     instance-scheduling = "skip-scheduling"
     server-type         = "delius-bip-app"
-  })
-
-  cloudwatch_metric_alarms = merge(
-    local.cloudwatch_metric_alarms.ec2
-  )
+  }
 }

@@ -103,16 +103,13 @@ module "dis_instance" {
   region            = "eu-west-2"
   availability_zone = "eu-west-2a"
   subnet_id         = var.account_config.private_subnet_ids[count.index]
-  tags = merge(
-    local.tags,
-    {
-      computer-name = "${var.dis_config.computer_name}-${count.index + 1}"
-      domain-name   = var.environment_config.ad_domain_name
-      server-type   = "DeliusMisDis"
-    }
-  )
 
-  cloudwatch_metric_alarms = var.dis_config.cloudwatch_metric_alarms != null ? var.dis_config.cloudwatch_metric_alarms : merge(
-    local.cloudwatch_metric_alarms.ec2
-  )
+  cloudwatch_metric_alarms = var.dis_config.cloudwatch_metric_alarms != null ? var.dis_config.cloudwatch_metric_alarms : merge(local.cloudwatch_metric_alarms.ec2)
+
+  tags = {
+    delius-environment  = var.env_name
+    computer-name = "${var.dis_config.computer_name}-${count.index + 1}"
+    domain-name   = var.environment_config.ad_domain_name
+    server-type   = "DeliusMisDis"
+  }
 }
