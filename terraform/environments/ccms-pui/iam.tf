@@ -339,3 +339,54 @@ data "aws_iam_policy_document" "cloudwatch_sns_encryption" {
   }
 
 }
+
+# CloudWatch Logs KMS Key
+resource "aws_kms_key" "cloudwatch_logs" {
+  description             = "KMS Key for CloudWatch Logs Encryption"
+  deletion_window_in_days = 30
+  enable_key_rotation     = true
+  tags = merge(local.tags,
+    { Name = lower(format("%s-%s-cloudwatch-logs-kms-key", local.application_name, local.environment)) }
+  )
+}
+
+resource "aws_kms_alias" "cloudwatch_logs" {
+  name          = "alias/cloudwatch-logs-key"
+  target_key_id = aws_kms_key.cloudwatch_logs.id
+}
+
+resource "aws_kms_key_policy" "cloudwatch_logs_policy" {
+  key_id = aws_kms_key.cloudwatch_logs.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Id      = "key-default-1"
+    Statement = [
+      {
+        Action = "kms:*"
+        Effect = "Allow"
+        Principal = {
+          AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"
+        }
+
+        Resource = "*"
+        Sid      = "Enable IAM User Permissions"
+      },
+      {
+        Action = [
+          "kms:Encrypt*",
+          "kms:Decrypt*",
+          "kms:ReEncrypt*",
+          "kms:GenerateDataKey*",
+          "kms:Describe*"
+        ]
+        Effect = "Allow"
+        Principal = {
+          Service = "logs.eu-west-2.amazonaws.com"
+        }
+        Resource = "*"
+        Sid      = "Enable log service Permissions"
+      }
+    ]
+
+  })
+}
