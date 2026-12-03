@@ -101,7 +101,6 @@ module "bcs_instance" {
   ebs_volumes_copy_all_from_ami = false
   ebs_volumes                   = var.bcs_config.ebs_volumes
   ebs_volume_config             = var.bcs_config.ebs_volumes_config
-  ebs_volume_tags               = local.tags
   route53_records = {
     create_internal_record = false
     create_external_record = false
@@ -165,7 +164,6 @@ module "bcs_win_instance" {
   ebs_volumes_copy_all_from_ami = false
   ebs_volumes                   = var.bcs_config_win.ebs_volumes
   ebs_volume_config             = var.bcs_config_win.ebs_volumes_config
-  ebs_volume_tags               = local.tags
   route53_records = {
     create_internal_record = false
     create_external_record = false

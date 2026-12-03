@@ -80,7 +80,6 @@ module "dis_instance" {
   ebs_volumes_copy_all_from_ami = false
   ebs_volumes                   = var.dis_config.ebs_volumes
   ebs_volume_config             = var.dis_config.ebs_volumes_config
-  ebs_volume_tags               = local.tags
   route53_records = {
     create_internal_record = false
     create_external_record = false
