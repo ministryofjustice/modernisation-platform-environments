@@ -18,8 +18,7 @@ resource "aws_secretsmanager_secret" "ad_password" {
 }
 
 resource "aws_secretsmanager_secret" "boe_config" {
-  name = "${var.app_name}-${var.env_name}-sap-boe-config"
-
+  name        = "${var.app_name}-${var.env_name}-sap-boe-config"
   description = "Config secrets for SAP BIP reporting system"
   kms_key_id  = var.account_config.kms_keys["general_shared"]
 
@@ -27,8 +26,7 @@ resource "aws_secretsmanager_secret" "boe_config" {
 }
 
 resource "aws_secretsmanager_secret" "boe_passwords" {
-  name = "${var.app_name}-${var.env_name}-sap-boe-passwords"
-
+  name        = "${var.app_name}-${var.env_name}-sap-boe-passwords"
   description = "Passwords for SAP BIP reporting system"
   kms_key_id  = var.account_config.kms_keys["general_shared"]
 
@@ -36,8 +34,7 @@ resource "aws_secretsmanager_secret" "boe_passwords" {
 }
 
 resource "aws_secretsmanager_secret" "dis_config" {
-  name = "${var.app_name}-${var.env_name}-sap-dis-config"
-
+  name        = "${var.app_name}-${var.env_name}-sap-dis-config"
   description = "Config secrets for SAP BODS DIS ETL system"
   kms_key_id  = var.account_config.kms_keys["general_shared"]
 
@@ -45,8 +42,7 @@ resource "aws_secretsmanager_secret" "dis_config" {
 }
 
 resource "aws_secretsmanager_secret" "dis_passwords" {
-  name = "${var.app_name}-${var.env_name}-sap-dis-passwords"
-
+  name        = "${var.app_name}-${var.env_name}-sap-dis-passwords"
   description = "Passwords for SAP BODS DIS ETL system"
   kms_key_id  = var.account_config.kms_keys["general_shared"]
 
@@ -54,29 +50,20 @@ resource "aws_secretsmanager_secret" "dis_passwords" {
 }
 
 resource "aws_secretsmanager_secret" "sharepoint_appregistration" {
-  name = "${var.app_name}-${var.env_name}-sharepoint-app-registration"
-
+  name        = "${var.app_name}-${var.env_name}-sharepoint-app-registration"
   description = "Credentials for AppRegistration used for sharepoint uploads"
   kms_key_id  = var.account_config.kms_keys["general_shared"]
-
-  tags = local.tags
 }
 
 resource "aws_secretsmanager_secret" "sharepoint_driveids" {
-  name = "${var.app_name}-${var.env_name}-sharepoint-drive-ids"
-
+  name        = "${var.app_name}-${var.env_name}-sharepoint-drive-ids"
   description = "Sharepoint drive ids"
   kms_key_id  = var.account_config.kms_keys["general_shared"]
-
-  tags = local.tags
 }
 
 # original private key appears to be lost
 resource "aws_secretsmanager_secret" "ec2_user_app_private_key" {
-  name = "${var.app_name}-${var.env_name}-app-ec2-user-ssh-private-key"
-
+  name        = "${var.app_name}-${var.env_name}-app-ec2-user-ssh-private-key"
   description = "Additional private key for ec2-user added to application servers via ansible. The original AWS keypair has been lost"
   kms_key_id  = var.account_config.kms_keys["general_shared"]
-
-  tags = local.tags
 }
