@@ -273,9 +273,10 @@ locals {
     }
 
     secretsmanager_secrets = {
-      "/microsoft/AD/azure.hmpp.root" = local.secretsmanager_secrets.domain
-      "/GFSL"                         = local.secretsmanager_secrets.gfsl
-      "/DSO"                          = local.secretsmanager_secrets.dso
+      "/azure-backup/dso-passwords-prod" = local.secretsmanager_secrets.azure_dso_passwords
+      "/microsoft/AD/azure.hmpp.root"    = local.secretsmanager_secrets.domain
+      "/GFSL"                            = local.secretsmanager_secrets.gfsl
+      "/DSO"                             = local.secretsmanager_secrets.dso
     }
   }
 }
