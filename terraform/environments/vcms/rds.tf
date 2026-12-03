@@ -8,7 +8,7 @@ resource "aws_db_instance" "mariadb" {
   instance_class         = local.app_config.db_instance_class
   username               = local.app_config.db_root_user
   password               = random_id.db_password.b64_url
-  parameter_group_name   = aws_db_parameter_group.vcms-10-5.name
+  parameter_group_name   = aws_db_parameter_group.vcms.name
   db_subnet_group_name   = aws_db_subnet_group.mariadb.name
   vpc_security_group_ids = [aws_security_group.mariadb.id]
   skip_final_snapshot    = true
@@ -34,9 +34,10 @@ resource "aws_ssm_parameter" "db_password" {
   overwrite   = true
 }
 
-resource "aws_db_parameter_group" "vcms-10-5" {
-  name    = "${local.app_config.db_name}-10-5"
-  family  = "mariadb10.5"
+resource "aws_db_parameter_group" "vcms" {
+  name   = "${local.app_config.db_name}-${join("-", slice(split(".", local.app_config.db_engine_version), 0, 2))}"
+  family = "mariadb${join(".", slice(split(".", local.app_config.db_engine_version), 0, 2))}"
+
   parameter {
     name  = "slow_query_log"
     value = "1"
