@@ -70,7 +70,6 @@ module "oracle_db_dsd" {
   subnet_id          = var.account_config.ordered_private_subnet_ids[count.index % 3]
   availability_zone  = "eu-west-2${lookup(local.availability_zone_map, count.index % 3, "a")}"
 
-  tags = local.tags
   user_data = templatefile(
     "${path.module}/templates/userdata.sh.tftpl",
     var.dsd_db_config.ansible_user_data_config
