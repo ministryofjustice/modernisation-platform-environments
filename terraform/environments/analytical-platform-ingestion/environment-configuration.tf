@@ -20,9 +20,9 @@ locals {
       ]
 
       /* Image Versions */
-      scan_image_version     = "0.2.6"
-      transfer_image_version = "0.0.28"
-      notify_image_version   = "0.0.29"
+      scan_image_version     = "0.2.8"
+      transfer_image_version = "0.0.30"
+      notify_image_version   = "0.0.31"
 
       /* Target Buckets */
       target_buckets = [
@@ -89,9 +89,9 @@ locals {
       ]
 
       /* Image Versions */
-      scan_image_version     = "0.2.6"
-      transfer_image_version = "0.0.28"
-      notify_image_version   = "0.0.29"
+      scan_image_version     = "0.2.8"
+      transfer_image_version = "0.0.30"
+      notify_image_version   = "0.0.31"
 
       /* Target Buckets */
       target_buckets = [
