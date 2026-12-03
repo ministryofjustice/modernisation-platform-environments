@@ -115,8 +115,8 @@ module "dfi_instance" {
   cloudwatch_metric_alarms = var.dfi_config.cloudwatch_metric_alarms != null ? var.dfi_config.cloudwatch_metric_alarms : merge(local.cloudwatch_metric_alarms.ec2)
 
   tags = {
-    delius-environment  = var.env_name
-    domain-name = var.environment_config.ad_domain_name
-    server-type = "MISDis"
+    delius-environment = var.env_name
+    domain-name        = var.environment_config.ad_domain_name
+    server-type        = "MISDis"
   }
 }

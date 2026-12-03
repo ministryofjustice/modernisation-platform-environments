@@ -187,7 +187,7 @@ module "bcs_win_instance" {
   region            = "eu-west-2"
   availability_zone = "eu-west-2a"
   subnet_id         = var.account_config.private_subnet_ids[count.index]
-  
+
   tags = {
     delius-environment = var.env_name
     computer-name      = "${var.bcs_config_win.computer_name}-${count.index + 1}"
