@@ -314,7 +314,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ministryofjustice/terraform-aws-moj-data-factory-modules
-          ref: "9f5e272e1a2d2adc5cf0f8a3a0918634fe8f0d19"
+          ref: "eb48118c079444ffcdbaa84451420da8e43ba10e"
           path: .ingestion-publication-modules
           persist-credentials: false
 
