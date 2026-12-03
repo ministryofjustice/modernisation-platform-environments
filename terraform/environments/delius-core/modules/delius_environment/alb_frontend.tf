@@ -5,7 +5,7 @@ resource "aws_security_group" "delius_frontend_alb_security_group" {
   lifecycle {
     create_before_destroy = true
   }
-  tags = merge(local.tags, { Name = "weblogic-${var.env_name}-frontend-alb" })
+  tags = { Name = "weblogic-${var.env_name}-frontend-alb" }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "delius_core_frontend_alb_ingress_https_allowlist" {
@@ -15,7 +15,7 @@ resource "aws_vpc_security_group_ingress_rule" "delius_core_frontend_alb_ingress
   to_port           = "443"
   ip_protocol       = "tcp"
   cidr_ipv4         = "81.134.202.29/32" # MoJ Digital VPN
-  tags              = merge(local.tags, { Name = "moj-vpn-443" })
+  tags              = { Name = "moj-vpn-443" }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "delius_core_frontend_alb_ingress_https_global_protect_allowlist" {
@@ -26,7 +26,7 @@ resource "aws_vpc_security_group_ingress_rule" "delius_core_frontend_alb_ingress
   to_port           = "443"
   ip_protocol       = "tcp"
   cidr_ipv4         = each.key # Global Protect VPN
-  tags              = merge(local.tags, { Name = "global-protect-443" })
+  tags              = { Name = "global-protect-443" }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "delius_core_frontend_alb_ingress_http_mp_allowlist" {
@@ -37,7 +37,7 @@ resource "aws_vpc_security_group_ingress_rule" "delius_core_frontend_alb_ingress
   to_port           = "80"
   ip_protocol       = "tcp"
   cidr_ipv4         = each.key
-  tags              = merge(local.tags, { Name = "mp-natgw-80" })
+  tags              = { Name = "mp-natgw-80" }
 }
 
 # Neccessary for Codebuild UI Automation Tests
@@ -52,7 +52,7 @@ resource "aws_vpc_security_group_ingress_rule" "test_alb_legacy_natgw_ing" {
   from_port         = "443"
   to_port           = "443"
   ip_protocol       = "tcp"
-  tags              = merge(local.tags, { Name = "legacy-natgw-443" })
+  tags              = { Name = "legacy-natgw-443" }
 }
 
 # temporary rule to allow traffic from legacy preprod nat gateway for testing
@@ -68,7 +68,7 @@ resource "aws_vpc_security_group_ingress_rule" "preprod_alb_legacy_natgw_ing" {
   from_port         = "443"
   to_port           = "443"
   ip_protocol       = "tcp"
-  tags              = merge(local.tags, { Name = "legacy-natgw-443" })
+  tags              = { Name = "legacy-natgw-443" }
 }
 
 # temporary rule to allow legacy environments to access ECS services for migration purposes
@@ -82,7 +82,7 @@ resource "aws_vpc_security_group_ingress_rule" "delius_core_frontend_alb_ingress
   to_port           = "443"
   ip_protocol       = "tcp"
   cidr_ipv4         = var.environment_config.migration_environment_vpc_cidr
-  tags              = merge(local.tags, { Name = "legacy-env-443" })
+  tags              = { Name = "legacy-env-443" }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "prod_alb_legacy_natgw_ing" {
@@ -96,7 +96,7 @@ resource "aws_vpc_security_group_ingress_rule" "prod_alb_legacy_natgw_ing" {
   from_port         = "443"
   to_port           = "443"
   ip_protocol       = "tcp"
-  tags              = merge(local.tags, { Name = "legacy-natgw-443" })
+  tags              = { Name = "legacy-natgw-443" }
 }
 
 # Rule for uservision access in test
@@ -109,7 +109,7 @@ resource "aws_vpc_security_group_ingress_rule" "test_alb_uservision_ingress" {
   from_port         = "443"
   to_port           = "443"
   ip_protocol       = "tcp"
-  tags              = merge(local.tags, { Name = "uservision-443" })
+  tags              = { Name = "uservision-443" }
 }
 
 resource "aws_vpc_security_group_egress_rule" "delius_core_frontend_alb_egress_to_ecs_cluster" {
@@ -117,7 +117,7 @@ resource "aws_vpc_security_group_egress_rule" "delius_core_frontend_alb_egress_t
   description                  = "egress from delius core frontend alb to ecs cluster"
   ip_protocol                  = "-1"
   referenced_security_group_id = aws_security_group.cluster.id
-  tags                         = merge(local.tags, { Name = "uservision-443" })
+  tags                         = { Name = "uservision-443" }
 }
 
 locals {
@@ -155,7 +155,7 @@ resource "aws_lb" "delius_core_frontend" {
     enabled = true
   }
 
-  tags = merge(local.tags, { Name = local.alb_name })
+  tags = { Name = local.alb_name }
 }
 
 resource "aws_lb_listener" "listener_https" {

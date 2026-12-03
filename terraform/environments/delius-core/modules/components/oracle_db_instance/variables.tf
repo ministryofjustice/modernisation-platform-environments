@@ -101,7 +101,6 @@ variable "db_ami" {
     owner         = string
     pinned_ami_id = optional(string)
   })
-
 }
 
 variable "tags" {
