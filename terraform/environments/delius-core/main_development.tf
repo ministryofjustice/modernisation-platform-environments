@@ -35,6 +35,8 @@ module "environment_dev" {
   delius_microservice_configs = local.delius_microservices_configs_dev
   enable_autoscaling_schedule = true
 
+  tags = local.tags
+
   pagerduty_integration_key = local.pagerduty_integration_key
 
   dms_config = local.dms_config_dev
@@ -75,6 +77,8 @@ module "environment_poc" {
   create_ecs_lambda            = false
 
   delius_microservice_configs = local.delius_microservices_configs_poc
+
+  tags = local.tags
 
   pagerduty_integration_key = local.pagerduty_integration_key
 

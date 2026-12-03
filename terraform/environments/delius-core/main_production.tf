@@ -36,6 +36,8 @@ module "environment_prod" {
 
   delius_microservice_configs = local.delius_microservices_configs_prod
 
+  tags = local.tags
+
   pagerduty_integration_key = local.pagerduty_integration_key
 
   dms_config = local.dms_config_prod

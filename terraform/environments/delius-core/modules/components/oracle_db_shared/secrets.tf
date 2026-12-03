@@ -5,6 +5,7 @@ resource "aws_secretsmanager_secret" "database_dba_passwords" {
   name        = local.dba_secret_name
   description = "DBA Users Credentials"
   kms_key_id  = var.account_config.kms_keys.general_shared
+  tags        = var.tags
 }
 
 data "aws_iam_policy_document" "database_dba_passwords" {
@@ -33,6 +34,7 @@ resource "aws_secretsmanager_secret" "database_application_passwords" {
   name        = local.application_secret_name
   description = "Application Users Credentials"
   kms_key_id  = var.account_config.kms_keys.general_shared
+  tags        = var.tags
 }
 
 # Probation Integration Secrets
@@ -42,4 +44,5 @@ resource "aws_secretsmanager_secret" "probation_integration_passwords" {
   name        = "${var.account_info.application_name}-${var.env_name}-probation-integration"
   description = "Probation Integration Secrets"
   kms_key_id  = var.account_config.kms_keys.general_shared
+  tags        = var.tags
 }

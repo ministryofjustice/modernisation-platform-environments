@@ -35,6 +35,8 @@ module "environment_stage" {
 
   delius_microservice_configs = local.delius_microservices_configs_stage
 
+  tags = local.tags
+
   pagerduty_integration_key = local.pagerduty_integration_key
 
   dms_config = local.dms_config_stage
@@ -75,6 +77,8 @@ module "environment_preprod" {
   create_ecs_lambda            = true
 
   delius_microservice_configs = local.delius_microservices_configs_preprod
+
+  tags = local.tags
 
   pagerduty_integration_key = local.pagerduty_integration_key
 
