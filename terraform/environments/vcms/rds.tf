@@ -53,7 +53,7 @@ resource "aws_db_parameter_group" "vcms" {
       name  = parameter.key
       value = parameter.value
 
-      apply_method = parameter.key == "log_output" && startswith(local.app_config.db_engine_version, "10.11") ? "immediate" : null
+      apply_method = parameter.key == "log_output" && startswith(local.app_config.db_engine_version, "10.11") ? "pending-reboot" : null
     }
   }
 
