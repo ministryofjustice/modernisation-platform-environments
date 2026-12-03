@@ -153,7 +153,7 @@ resource "aws_wafv2_web_acl" "pui_web_acl" {
 resource "aws_cloudwatch_log_group" "pui_waf_logs" {
   name              = "aws-waf-logs-${local.application_name}"
   retention_in_days = 30
-  kms_key_id        = aws_kms_key.cloudwatch_logs.arn
+  # kms_key_id        = aws_kms_key.cloudwatch_logs.arn
 
   tags = merge(local.tags,
     { Name = lower(format("%s-%s-waf-logs", local.application_name, local.environment)) }
