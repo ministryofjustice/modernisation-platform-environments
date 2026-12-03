@@ -78,8 +78,9 @@ locals {
     }
 
     emdi_position = {
-      lambda_name = module.merge_emdi_position[0].lambda_function_name
-      threshold   = local.is-production || local.is-preproduction ? 20000000000 : 1000000000
+      lambda_name    = module.merge_emdi_position[0].lambda_function_name
+      dlq_queue_name = aws_sqs_queue.merge_emdi_position_dlq.name
+      threshold      = local.is-production || local.is-preproduction ? 20000000000 : 1000000000
     }
   }
 }
@@ -290,7 +291,10 @@ resource "aws_cloudwatch_metric_alarm" "merge_lambda_dlq_has_messages" {
   namespace   = "AWS/SQS"
 
   dimensions = {
-    QueueName = "${each.value.lambda_name}-dlq"
+    QueueName = try(
+      each.value.dlq_queue_name,
+      "${each.value.lambda_name}-dlq"
+    )
   }
 
   alarm_actions = [

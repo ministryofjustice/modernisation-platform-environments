@@ -515,34 +515,99 @@ resource "aws_lambda_permission" "allow_eventbridge_acquisitive_crime_position" 
   source_arn    = aws_cloudwatch_event_rule.merge_load_schedule[0].arn
 }
 
-# target merge_emdi_position
+# target merge_emdi_position through a single FIFO writer queue
+resource "aws_sqs_queue" "merge_emdi_position_dlq" {
+  name = "merge_emdi_position-dlq.fifo"
+
+  fifo_queue                  = true
+  content_based_deduplication = true
+  message_retention_seconds   = 1209600
+  sqs_managed_sse_enabled     = true
+}
+
+resource "aws_sqs_queue" "merge_emdi_position" {
+  name = "merge_emdi_position.fifo"
+
+  fifo_queue                  = true
+  content_based_deduplication = true
+  visibility_timeout_seconds  = 5400
+  message_retention_seconds   = 1209600
+  sqs_managed_sse_enabled     = true
+
+  redrive_policy = jsonencode({
+    deadLetterTargetArn = aws_sqs_queue.merge_emdi_position_dlq.arn
+    maxReceiveCount     = 5
+  })
+}
+
+resource "aws_sqs_queue_redrive_allow_policy" "merge_emdi_position" {
+  queue_url = aws_sqs_queue.merge_emdi_position_dlq.id
+
+  redrive_allow_policy = jsonencode({
+    redrivePermission = "byQueue"
+    sourceQueueArns = [
+      aws_sqs_queue.merge_emdi_position.arn,
+    ]
+  })
+}
+
+data "aws_iam_policy_document" "merge_emdi_position_eventbridge" {
+  statement {
+    sid    = "SendScheduledEmdiMerge"
+    effect = "Allow"
+
+    principals {
+      type        = "Service"
+      identifiers = ["events.amazonaws.com"]
+    }
+
+    actions   = ["sqs:SendMessage"]
+    resources = [aws_sqs_queue.merge_emdi_position.arn]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:SourceArn"
+      values   = [aws_cloudwatch_event_rule.merge_load_schedule[0].arn]
+    }
+  }
+}
+
+resource "aws_sqs_queue_policy" "merge_emdi_position" {
+  queue_url = aws_sqs_queue.merge_emdi_position.id
+  policy    = data.aws_iam_policy_document.merge_emdi_position_eventbridge.json
+}
+
 resource "aws_cloudwatch_event_target" "merge_emdi_position" {
   count = 1
   rule  = aws_cloudwatch_event_rule.merge_load_schedule[0].name
-  arn   = module.merge_emdi_position[0].lambda_function_arn
+  arn   = aws_sqs_queue.merge_emdi_position.arn
+
+  sqs_target {
+    message_group_id = "EMDI_POSITION"
+  }
+
+  depends_on = [
+    aws_sqs_queue_policy.merge_emdi_position,
+  ]
 }
 
-resource "aws_lambda_permission" "allow_eventbridge_emdi_position" {
-  count         = 1
-  statement_id  = "AllowExecutionFromEventBridgeEmdiPosition"
-  action        = "lambda:InvokeFunction"
-  function_name = module.merge_emdi_position[0].lambda_function_name
-  principal     = "events.amazonaws.com"
-  source_arn    = aws_cloudwatch_event_rule.merge_load_schedule[0].arn
+resource "aws_lambda_event_source_mapping" "merge_emdi_position" {
+  event_source_arn = aws_sqs_queue.merge_emdi_position.arn
+  function_name    = module.merge_emdi_position[0].lambda_function_name
+  batch_size       = 1
+
+  depends_on = [
+    aws_iam_role_policy_attachment.merge_load_emdi_queue_attach,
+  ]
 }
 
-# Keep scheduled AC and EMDI merge events from building an async backlog.
+# Keep scheduled AC merge events from building an async backlog.
 resource "aws_lambda_function_event_invoke_config" "merge_ac_position" {
   function_name                = module.merge_ac_position[0].lambda_function_name
   maximum_event_age_in_seconds = 300
   maximum_retry_attempts       = 2
 }
 
-resource "aws_lambda_function_event_invoke_config" "merge_emdi_position" {
-  function_name                = module.merge_emdi_position[0].lambda_function_name
-  maximum_event_age_in_seconds = 300
-  maximum_retry_attempts       = 2
-}
 
 # --------------------------------------------------------
 # update_p1_export
