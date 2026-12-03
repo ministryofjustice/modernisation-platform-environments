@@ -29,6 +29,4 @@ resource "aws_lambda_function" "task_retirement_lambda" {
       SLACK_CHANNEL = "internal-platform-operations"
     }
   }
-
-  tags = var.tags
 }

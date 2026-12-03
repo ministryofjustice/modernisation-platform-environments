@@ -59,6 +59,7 @@ module "instance" {
   availability_zone = var.availability_zone
   subnet_id         = var.subnet_id
   tags = merge(
+    var.tags,
     { Name = "${var.account_info.application_name}-${var.env_name}-${var.db_suffix}-${local.instance_name_index}" },
     { server-type = var.server_type_tag },
     { database = local.database_tag },
@@ -66,7 +67,5 @@ module "instance" {
     var.enable_platform_backups != null ? { "backup" = var.enable_platform_backups ? "true" : "false" } : {}
   )
 
-  cloudwatch_metric_alarms = var.enable_cloudwatch_alarms ? merge(
-    local.cloudwatch_metric_alarms.ec2
-  ) : {}
+  cloudwatch_metric_alarms = var.enable_cloudwatch_alarms ? merge(local.cloudwatch_metric_alarms.ec2) : {}
 }

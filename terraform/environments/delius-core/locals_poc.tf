@@ -3,7 +3,6 @@
 # Sample data
 # tags demonstrate inheritance due to merges in the module
 locals {
-
   environment_config_poc = {
     migration_environment_private_cidr     = ["10.162.32.0/22", "10.162.36.0/22", "10.162.40.0/22"]
     migration_environment_vpc_cidr         = "10.162.32.0/20"
