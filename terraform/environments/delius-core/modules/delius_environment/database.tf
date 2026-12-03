@@ -16,6 +16,7 @@ module "oracle_db_shared" {
   account_info       = var.account_info
   platform_vars      = var.platform_vars
   env_name           = var.env_name
+  tags               = local.tags
   public_keys        = local.db_public_key_data.keys[var.env_name]
 
   # The following variables are required for setting up the Data Guard Observer as a Microservice
