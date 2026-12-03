@@ -7,11 +7,12 @@ locals {
   #-----------------------------------------------------------------------------
   # Amazon Managed Grafana (AMG) host designation (ADR-005)
   #
-  # The centralised AMG workspace is deployed only in these workspaces:
-  #   - cloud-platform-live: the production central AMG serving all BUs and
-  #     both live and non-live environments (single workspace).
+  # An AMG workspace is deployed only in these workspaces, one per tier
+  # (cloud-platform#8560):
+  #   - cloud-platform-live: serves all BUs' live AMP workspaces.
   #   - cloud-platform-development: a test AMG in the development account so
   #     ephemeral clusters' dashboards and data sources can be validated.
+  #   - cloud-platform-nonlive: serves all BUs' non-live AMP workspaces.
   # Any other workspace plans no AMG. Deployment intent is declared here.
   #-----------------------------------------------------------------------------
   amg_host_workspaces = [

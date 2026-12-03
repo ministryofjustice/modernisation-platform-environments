@@ -1,8 +1,8 @@
 #------------------------------------------------------------------------------
-# Amazon CloudWatch Observability — EKS Add-on (Option D)
+# Amazon CloudWatch Observability — optional EKS add-on
 #
 # Deploys the amazon-cloudwatch-observability add-on with OTel Container
-# Insights enabled. This provides:
+# Insights enabled. It provides:
 #   - Infrastructure metrics (node, pod, container) with original Prometheus names
 #   - Container logs to CloudWatch Logs
 #   - PromQL queryable metrics in CloudWatch
@@ -10,8 +10,8 @@
 # The add-on deploys a DaemonSet in the 'amazon-cloudwatch' namespace. It uses
 # EKS Pod Identity for IAM credentials.
 #
-# Key difference from Option A: no separate AMP workspace or ADOT collector.
-# Metrics go directly to CloudWatch; AMG queries CloudWatch as a data source.
+# This pipeline is independently gated and can run alongside AMP/ADOT. Metrics
+# are exported to CloudWatch, which AMG can query as a data source.
 #------------------------------------------------------------------------------
 
 #------------------------------------------------------------------------------

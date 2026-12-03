@@ -13,8 +13,8 @@
 # Folder permissions alone would not achieve this; they gate dashboard
 # visibility, not querying.
 #
-# All resources are gated by local.enable_amg, so workspaces that do not host
-# AMG create nothing here.
+# All resources are keyed on local.grafana_bus, which is empty unless the
+# workspace hosts AMG and has at least one BU with grafana_enabled for its tier.
 #------------------------------------------------------------------------------
 
 locals {
@@ -69,8 +69,8 @@ locals {
   grafana_simulated_bus_dev = {}
 
   # Per-workspace BU map. Live and non-live each carry the real BUs for their
-  # own tier only (gated OFF until #8517, see above); development carries only
-  # the dev simulated BUs.
+  # own tier only (gated per BU by grafana_enabled, see above); development
+  # carries only the dev simulated BUs.
   bus_by_workspace = {
     "cloud-platform-live"        = local.grafana_bus_real["live"]
     "cloud-platform-nonlive"     = local.grafana_bus_real["nonlive"]

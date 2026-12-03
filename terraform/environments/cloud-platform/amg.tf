@@ -1,16 +1,17 @@
 #------------------------------------------------------------------------------
-# Amazon Managed Grafana (AMG) — centralised dashboard and alerting layer
+# Amazon Managed Grafana (AMG) — dashboard and alerting layer
 #
-# A single AMG workspace serves the whole platform (ADR-005, updated
-# 2026-09-07): it is deployed in the cloud-platform-live account in production
-# (and in cloud-platform-development for testing), and queries per-cluster
-# metrics backends (AMP workspaces and CloudWatch) as data sources. Metric data
-# stays in the source accounts; AMG is a query and visualisation layer only.
+# One AMG workspace per tier (cloud-platform#8560): cloud-platform-live serves
+# the BUs' live AMP workspaces, cloud-platform-nonlive their non-live AMP
+# workspaces, and cloud-platform-development is a test workspace for ephemeral
+# clusters. Hosts are set by local.amg_host_workspaces. Each workspace queries
+# AMP and CloudWatch as data sources; metric data stays in the source accounts
+# and AMG is a query and visualisation layer only.
 #
-# BU app engineers receive read-only (Viewer) access scoped to their BU's
-# folder. Logical separation of metrics between BUs is provided by folder
-# permissions and curated data sources, per the security team's requirement
-# for default-deny visibility across BUs.
+# BU users get the workspace Viewer role, plus View (live) or Edit (non-live)
+# on their BU's folder. Metric separation between BUs is enforced by per-BU
+# data-source Query permissions (grafana-objects.tf), per the security team's
+# requirement for default-deny visibility across BUs.
 #
 # Authentication: IAM Identity Center (SSO) — aligned with ADR-004.
 #------------------------------------------------------------------------------
@@ -50,13 +51,13 @@ resource "aws_iam_role" "amg" {
 #------------------------------------------------------------------------------
 # AMG data source permissions — AMP read + CloudWatch read
 #
-# Both are granted unconditionally: the central AMG must be able to query
+# Both are granted unconditionally: each AMG workspace must be able to query
 # whichever metrics backend a cluster runs (AMP for Option A, CloudWatch for
 # Option D), and both remain in play until the ADR-005 decision gate.
 #------------------------------------------------------------------------------
 
 resource "aws_iam_role_policy" "amg_amp_read" {
-  # checkov:skip=CKV_AWS_355:AMG must query multiple AMP workspaces across BU accounts, and aps:ListWorkspaces is not resource-scopable. Per-BU resource scoping via dedicated data-source assume-roles is tracked in cloud-platform#8509 (BU metric isolation).
+  # checkov:skip=CKV_AWS_355:AMG must query multiple AMP workspaces, and aps:ListWorkspaces is not resource-scopable. Cross-account BU AMP access is scoped per BU via the amg-amp-query assume-roles (amg_bu_amp_assume, cloud-platform#8509).
   count = local.enable_amg ? 1 : 0
 
   name = "amp-query"
@@ -206,14 +207,15 @@ resource "aws_grafana_role_association" "platform_admin" {
   workspace_id = aws_grafana_workspace.this[0].id
 }
 
-# Octo nonlive users need a workspace role before AMG permits SSO sign-in. Their
+# Octo users need a workspace role before AMG permits SSO sign-in (live and
+# non-live only). Their
 # Grafana team membership and BU-scoped data permissions are managed separately
 # in grafana-objects.tf.
 resource "aws_grafana_role_association" "octo_nonlive_viewer" {
-  count = local.enable_amg && terraform.workspace == "cloud-platform-nonlive" ? 1 : 0
+  count = local.enable_amg && contains(["cloud-platform-nonlive", "cloud-platform-live"], terraform.workspace) ? 1 : 0
 
   role         = "VIEWER"
-  group_ids    = local.enable_amg && terraform.workspace == "cloud-platform-nonlive" ? [local.idc_group_id_by_name[local.business_units.octo.parent_group]] : []
+  group_ids    = local.enable_amg && contains(["cloud-platform-nonlive", "cloud-platform-live"], terraform.workspace) ? [local.idc_group_id_by_name[local.business_units.octo.parent_group]] : []
   workspace_id = aws_grafana_workspace.this[0].id
 }
 
