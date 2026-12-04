@@ -199,7 +199,6 @@ locals {
   lambda_redshift_table_expiry_policies = [
     "arn:aws:iam::${local.account_id}:policy/${local.s3_read_access_policy}",
     "arn:aws:iam::${local.account_id}:policy/${local.kms_read_access_policy}",
-    aws_iam_policy.redshift_dataapi_cross_policy.arn,
   ]
   lambda_redshift_table_expiry_secret_arn          = module.datamart.credential_secret_arn
   lambda_redshift_table_expiry_cluster_id          = module.datamart.cluster_id

@@ -1,13 +1,18 @@
 module "redshift_table_expiry_lambda" {
-  source = "./modules/lambdas/generic"
+  for_each = local.reporting_apps
+  source   = "./modules/lambdas/generic"
 
-  enable_lambda  = local.lambda_redshift_table_expiry_enabled
-  name           = local.lambda_redshift_table_expiry_name
-  s3_bucket      = local.lambda_redshift_table_expiry_code_s3_bucket
-  s3_key         = local.lambda_redshift_table_expiry_code_s3_key
-  handler        = local.lambda_redshift_table_expiry_handler
-  runtime        = local.lambda_redshift_table_expiry_runtime
-  policies       = local.lambda_redshift_table_expiry_policies
+  enable_lambda = local.lambda_redshift_table_expiry_enabled
+  name          = "${local.lambda_redshift_table_expiry_name}-${each.key}"
+  s3_bucket     = local.lambda_redshift_table_expiry_code_s3_bucket
+  s3_key        = local.lambda_redshift_table_expiry_code_s3_key
+  handler       = local.lambda_redshift_table_expiry_handler
+  runtime       = local.lambda_redshift_table_expiry_runtime
+  policies = concat(
+    local.lambda_redshift_table_expiry_policies,
+    each.value.access_policy_arn,
+    aws_iam_policy.redshift_secret[each.key]
+  )
   tracing        = local.lambda_redshift_table_expiry_tracing
   timeout        = local.lambda_redshift_table_expiry_timeout_seconds
   memory_size    = local.lambda_redshift_table_expiry_memory_size
@@ -18,6 +23,7 @@ module "redshift_table_expiry_lambda" {
   env_vars = {
     "CLUSTER_ID"            = local.lambda_redshift_table_expiry_cluster_id
     "DB_NAME"               = local.lambda_redshift_table_expiry_database_name
+    "DB_SCHEMA"             = each.value.results_database
     "CREDENTIAL_SECRET_ARN" = local.lambda_redshift_table_expiry_secret_arn
     "EXPIRY_SECONDS"        = local.lambda_redshift_table_expiry_seconds
   }
@@ -36,7 +42,33 @@ module "redshift_table_expiry_lambda" {
       dpr-resource-type  = "lambda"
     }
   )
+}
 
+resource "aws_iam_policy" "redshift_expiry_lambda_dataapi_access" {
+  name        = "${local.lambda_redshift_table_expiry_name}-redshift-dataapi-access"
+  description = "Specific redshift dataapi access needed for redshift expiry lambda"
+  policy      = data.aws_iam_policy_document.redshift_expiry_lambda_dataapi_access
+}
+
+data "aws_iam_policy_document" "redshift_expiry_lambda_dataapi_access" {
+  statement {
+    actions = [
+      "redshift-data:ExecuteStatement",
+    ]
+    resources = [
+      "arn:aws:redshift:${local.account_region}:${local.account_id}:cluster:${local.redshift_cluster_name}"
+    ]
+  }
+
+  statement {
+    actions = [
+      "redshift-data:GetStatementResult",
+      "redshift-data:DescribeStatement",
+    ]
+    resources = [
+      "*"
+    ]
+  }
 }
 
 module "step_function_notification_lambda_trigger" {

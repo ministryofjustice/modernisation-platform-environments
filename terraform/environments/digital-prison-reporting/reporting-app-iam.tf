@@ -14,6 +14,7 @@ locals {
       results_database     = "reports_prisons"
       athena_workgroup_arn = module.athena_workgroup_reporting_app["prisons"].arn
       athena_output_path   = local.reporting_app_athena_output_paths["prisons"]
+      secret_version       = aws_secretsmanager_secret_version.redshift_app_user["prisons"]
     }
     probation = {
       irsa_role_name       = local.application_data.accounts[local.environment].reporting_app_irsa_role_names.probation
@@ -21,6 +22,7 @@ locals {
       results_database     = "reports_probation"
       athena_workgroup_arn = module.athena_workgroup_reporting_app["probation"].arn
       athena_output_path   = local.reporting_app_athena_output_paths["probation"]
+      secret_version       = aws_secretsmanager_secret_version.redshift_app_user["probation"]
     }
   }
 
