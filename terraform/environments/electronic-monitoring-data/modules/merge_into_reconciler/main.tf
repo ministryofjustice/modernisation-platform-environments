@@ -7,12 +7,10 @@ module "merge_into_this" {
   iam_policies = tomap({ "merge_into_${local.name}_step_function_policy" = aws_iam_policy.merge_into_this })
   variable_dictionary = tomap(
     {
-      "merge_function_name"          = var.function_to_iterate.lambda_function_arn,
-      "merge_queue_url"              = try(var.merge_queue.url, ""),
-      "merge_queue_message_group_id" = try(var.merge_queue.message_group_id, ""),
-      "table_name"                   = local.camel_name,
-      "planner_function_name"        = var.planner_function_arn,
-      "reconciliation_consumer"      = var.reconciliation_consumer
+      "merge_function_name"     = var.function_to_iterate.lambda_function_arn,
+      "table_name"              = local.camel_name,
+      "planner_function_name"   = var.planner_function_arn,
+      "reconciliation_consumer" = var.reconciliation_consumer
     }
   )
   type = "STANDARD"
@@ -23,22 +21,9 @@ data "aws_iam_policy_document" "merge_into_this" {
     effect  = "Allow"
     actions = ["lambda:InvokeFunction"]
     resources = compact([
-      var.merge_queue == null ? var.function_to_iterate.lambda_function_arn : "",
+      var.function_to_iterate.lambda_function_arn,
       var.planner_function_arn,
     ])
-  }
-
-  dynamic "statement" {
-    for_each = var.merge_queue != null ? [var.merge_queue] : []
-    iterator = queue
-
-    content {
-      effect  = "Allow"
-      actions = ["sqs:SendMessage"]
-      resources = [
-        queue.value.arn,
-      ]
-    }
   }
 
   dynamic "statement" {
