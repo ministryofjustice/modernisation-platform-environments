@@ -52,7 +52,7 @@ resource "aws_vpc_security_group_egress_rule" "bps_ec2" {
 }
 
 module "bps_instance" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=f6c3bf0a96f9391cb8d6a89227b55f05f6bf60a7" # v4.3.0
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=feature/add-ami-filter-for-production-tag"
 
   count = var.bps_config.instance_count
 
