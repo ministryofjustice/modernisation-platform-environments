@@ -13,8 +13,8 @@
 # Folder permissions alone would not achieve this; they gate dashboard
 # visibility, not querying.
 #
-# All resources are gated by local.enable_amg, so workspaces that do not host
-# AMG create nothing here.
+# All resources are keyed on local.grafana_bus, which is empty unless the
+# workspace hosts AMG and has at least one BU with grafana_enabled for its tier.
 #------------------------------------------------------------------------------
 
 locals {
@@ -35,59 +35,54 @@ locals {
   #
   # Shared BU -> parent IdC group mapping, sourced from the single
   # business-units.json consumed by this component, cluster/ and cluster-core/
-  # (cloud-platform#8558). Real production BUs ONLY — simulated BUs for the
-  # #8509 ephemeral-cluster PoC are kept out of this file (see
-  # grafana_simulated_bus_dev below) so the ArgoCD components, which read the
-  # same file, never see them.
+  # (cloud-platform#8558).
   business_units = jsondecode(file("${path.module}/business-units.json")).business_units
 
-  # Real-BU Grafana map for cloud-platform-live, derived from the shared file.
-  # idc_group_names stays a LIST (a BU has many delivery teams); here it holds
-  # the BU's single parent group. Gated OFF on live by grafana_objects_enabled
-  # (see environment-configuration.tf) until per-BU AMP workspaces exist (#8517).
+  # Real-BU Grafana maps per tier, derived from the shared file. Each AMG
+  # workspace carries only its own tier's AMP workspaces (cloud-platform#8560),
+  # so there is one data source per BU per workspace. idc_group_names stays a
+  # LIST (a BU has many delivery teams); here it holds the BU's single parent
+  # group.
+  #
+  # A BU is only included for a tier once its grafana_enabled.<tier> flag in
+  # business-units.json is true, i.e. its AMP workspace exists (#8517). Missing
+  # flags default to false, so a new BU cannot break the plan for existing BUs.
   grafana_bus_real = {
-    for k, bu in local.business_units : k => {
-      amp_workspace_alias = bu.amp_workspace_alias
-      idc_group_names     = [bu.parent_group]
+    for tier in ["live", "nonlive"] : tier => {
+      for k, bu in local.business_units : k => {
+        amp_workspace_alias = bu.amp_workspace_aliases[tier]
+        idc_group_names     = [bu.parent_group]
+      } if try(bu.grafana_enabled[tier], false)
     }
   }
 
-  # Dev-only simulated BUs for the #8509 ephemeral-cluster isolation PoC. Merged
-  # into bus_by_workspace ONLY on cloud-platform-development, and NEVER read by
-  # the ArgoCD components (they consume business-units.json, which this map is
-  # deliberately not part of). To run the PoC, paste the ephemeral cluster's AMP
-  # workspace alias and the real IdC group names here, e.g.:
-  #   "bu1" = { amp_workspace_alias = "cp-DDMM-HHMM-bu1-metrics", idc_group_names = ["cloud-platform-engineers"] }
-  # Left empty on commit so no stale alias can fail a plan.
-  grafana_simulated_bus_dev = {}
-
-  # Per-workspace BU map. Live carries the real BUs (but is gated OFF, see
-  # above); development carries only the dev simulated BUs.
+  # Per-workspace BU map: each workspace carries its own tier's BUs only.
   bus_by_workspace = {
-    "cloud-platform-live"        = local.grafana_bus_real
-    "cloud-platform-development" = local.grafana_simulated_bus_dev
+    "cloud-platform-live"    = local.grafana_bus_real["live"]
+    "cloud-platform-nonlive" = local.grafana_bus_real["nonlive"]
   }
 
-  # Phase-2 gate. The Grafana provider authenticates with a token minted from
-  # the iac-grafana-objects service account (amg.tf). On the first apply of a
-  # fresh AMG host workspace that service account does not exist yet, so the
-  # mint no-ops and the provider is unauthenticated — creating any grafana_*
-  # resource in that same apply is the bootstrap cycle. We therefore only manage
-  # Grafana objects once AMG exists AND the operator has opted this workspace
-  # into phase 2 (local.grafana_objects_enabled, set per workspace in
-  # environment-configuration.tf), by which point the service account exists and
-  # the token can be minted.
-  manage_grafana_objects = local.enable_amg && local.grafana_objects_enabled
+  # The Grafana provider authenticates with a token minted from the
+  # iac-grafana-objects service account (amg.tf). On the first apply of a fresh
+  # AMG host workspace that service account does not exist yet, so the provider
+  # is unauthenticated and creating any grafana_* resource in that same apply
+  # fails. Objects are only planned once a BU is enabled, so enable the first BU
+  # in a later apply than the one that creates the workspace and service account.
+  grafana_bus            = local.enable_amg ? lookup(local.bus_by_workspace, terraform.workspace, {}) : {}
+  manage_grafana_objects = length(local.grafana_bus) > 0
+  load_idc_group_ids     = local.manage_grafana_objects || (local.enable_amg && terraform.workspace == "cloud-platform-nonlive")
 
-  # Only create Grafana objects in phase 2, where BUs are defined.
-  grafana_bus = local.manage_grafana_objects ? lookup(local.bus_by_workspace, terraform.workspace, {}) : {}
+  # Name of the per-BU query role created in each BU account by cluster-components.
+  bu_amp_query_role_name = "amg-amp-query"
+
+  bu_permission = terraform.workspace == "cloud-platform-nonlive" ? "Edit" : "View"
 
   # Map of IdC group display name -> group ID, resolved via the read-only
   # Identity Center provider. Uses the plural aws_identitystore_groups data
   # source (ListGroups API); the singular data source's GetGroupId /
   # alternate_identifier path is denied for this role, and its filter{} block
   # was removed in AWS provider v6. Verified via spike (cloud-platform#8509).
-  idc_group_id_by_name = local.manage_grafana_objects ? {
+  idc_group_id_by_name = local.load_idc_group_ids ? {
     for g in data.aws_identitystore_groups.all[0].groups : g.display_name => g.group_id
   } : {}
 }
@@ -97,31 +92,32 @@ locals {
 #------------------------------------------------------------------------------
 
 data "aws_ssoadmin_instances" "this" {
-  count    = local.manage_grafana_objects ? 1 : 0
+  count    = local.load_idc_group_ids ? 1 : 0
   provider = aws.sso-readonly
 }
 
 data "aws_identitystore_groups" "all" {
-  count    = local.manage_grafana_objects ? 1 : 0
+  count    = local.load_idc_group_ids ? 1 : 0
   provider = aws.sso-readonly
 
   identity_store_id = tolist(data.aws_ssoadmin_instances.this[0].identity_store_ids)[0]
 }
 
 #------------------------------------------------------------------------------
-# Per-BU AMP workspace lookup (by alias) to obtain the query endpoint
+# Per-BU AMP workspace ID
+#
+# The AMP workspace lives in the BU's own account, which the hub cannot list, so
+# the ID is read from an SSM parameter published by the BU's cluster-components
+# in core-shared-services-production (via the shared-configuration-access role).
+# cluster-components must therefore be applied on the BU's workspace before its
+# grafana_enabled flag is set.
 #------------------------------------------------------------------------------
 
-data "aws_prometheus_workspaces" "bu" {
+data "aws_ssm_parameter" "bu_amp_workspace_id" {
   for_each = local.grafana_bus
+  provider = aws.shared-configuration-access
 
-  alias_prefix = each.value.amp_workspace_alias
-}
-
-data "aws_prometheus_workspace" "bu" {
-  for_each = local.grafana_bus
-
-  workspace_id = one(data.aws_prometheus_workspaces.bu[each.key].workspace_ids)
+  name = "/${lower(local.vpc_name)}/cloud-platform/amp/${each.value.amp_workspace_alias}/workspace-id"
 }
 
 #------------------------------------------------------------------------------
@@ -149,11 +145,31 @@ resource "grafana_team_external_group" "bu" {
 }
 
 #------------------------------------------------------------------------------
+# Workspace login — IdC groups must hold a workspace role to sign in at all
+#
+# Team sync does not grant login, so BU groups need a workspace role. Viewer is
+# enough: non-live authoring comes from the folder Edit permission.
+#------------------------------------------------------------------------------
+
+resource "aws_grafana_role_association" "bu" {
+  count = local.manage_grafana_objects ? 1 : 0
+
+  role = "VIEWER"
+  group_ids = distinct(flatten([
+    for bu in values(local.grafana_bus) : [
+      for name in bu.idc_group_names : local.idc_group_id_by_name[name]
+    ]
+  ]))
+  workspace_id = aws_grafana_workspace.this[0].id
+}
+
+#------------------------------------------------------------------------------
 # Per-BU AMP data source
 #
 # AMG v12+ uses the dedicated Amazon Managed Service for Prometheus plugin;
-# SigV4 is built in and signed with the AMG workspace's own IAM role, so no
-# credentials are configured here.
+# SigV4 is built in. The AMP workspace lives in the BU's own account, so the AMG
+# workspace role assumes that account's amg-amp-query role (created by
+# cluster-components) to query it.
 #------------------------------------------------------------------------------
 
 resource "grafana_data_source" "bu_amp" {
@@ -161,13 +177,15 @@ resource "grafana_data_source" "bu_amp" {
 
   type = "grafana-amazonprometheus-datasource"
   name = "amp-${each.key}"
-  url  = data.aws_prometheus_workspace.bu[each.key].prometheus_endpoint
+  url  = "https://aps-workspaces.${data.aws_region.current.region}.amazonaws.com/workspaces/${data.aws_ssm_parameter.bu_amp_workspace_id[each.key].value}"
 
   json_data_encoded = jsonencode({
     httpMethod    = "POST"
     sigV4Auth     = true
     sigV4AuthType = "ec2_iam_role"
     sigV4Region   = data.aws_region.current.region
+
+    sigV4AssumeRoleArn = "arn:aws:iam::${local.environment_management.account_ids[each.value.amp_workspace_alias]}:role/${local.bu_amp_query_role_name}"
   })
 }
 
@@ -205,7 +223,7 @@ resource "grafana_folder_permission" "bu" {
 
   permissions {
     team_id    = grafana_team.bu[each.key].id
-    permission = "View"
+    permission = local.bu_permission
   }
 }
 

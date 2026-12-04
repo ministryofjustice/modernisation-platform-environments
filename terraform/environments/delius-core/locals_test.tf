@@ -3,7 +3,6 @@
 # Sample data
 # tags demonstrate inheritance due to merges in the module
 locals {
-
   environment_config_test = {
     migration_environment_private_cidr     = ["10.162.8.0/22", "10.162.4.0/22", "10.162.0.0/22"]
     migration_environment_vpc_cidr         = "10.162.0.0/20"
@@ -110,7 +109,7 @@ locals {
     }
 
     ldap = {
-      image_tag        = "6.2.4-latest"
+      image_tag        = "6.10.1-44522887123-1"
       container_port   = 389
       slapd_log_level  = "conns,config,stats,stats2"
       container_cpu    = 2048

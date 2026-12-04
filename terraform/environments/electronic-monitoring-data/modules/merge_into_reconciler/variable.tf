@@ -10,6 +10,15 @@ variable "planner_function_arn" {
   default = ""
 }
 
+variable "merge_queue" {
+  type = object({
+    arn              = string
+    url              = string
+    message_group_id = string
+  })
+  default = null
+}
+
 variable "reconciliation_state_prefix_arn" {
   type    = string
   default = ""

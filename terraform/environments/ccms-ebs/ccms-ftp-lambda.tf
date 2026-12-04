@@ -265,7 +265,7 @@ data "aws_iam_policy_document" "inbound_bucket_policy" {
 
   #--Cash office. Transfer family. Production only.
   dynamic "statement" {
-    for_each = (local.is-preproduction || local.is-production) ? [1] : []
+    for_each = local.cash_office_enabled ? [1] : []
     content {
       sid     = "Access_for_s3_transfer_family_list"
       effect  = "Allow"
@@ -282,7 +282,7 @@ data "aws_iam_policy_document" "inbound_bucket_policy" {
 
   #--Cash office. Transfer family. Production only.
   dynamic "statement" {
-    for_each = (local.is-preproduction || local.is-production) ? [1] : []
+    for_each = local.cash_office_enabled ? [1] : []
     content {
       sid    = "Access_for_s3_transfer_family_contents"
       effect = "Allow"
@@ -334,7 +334,7 @@ resource "aws_s3_bucket_policy" "inbound_bucket_policy" {
 
 #--Cash office. Transfer family CORS. Production only
 resource "aws_s3_bucket_cors_configuration" "inbound_bucket_cors_policy" {
-  count  = (local.is-preproduction || local.is-production) ? 1 : 0
+  count  = local.cash_office_enabled ? 1 : 0
   bucket = aws_s3_bucket.buckets["laa-ccms-inbound-${local.environment}-mp"].bucket
   cors_rule {
     allowed_headers = ["*"]
@@ -412,7 +412,7 @@ resource "aws_s3_object" "ftp_client" {
   source = "lambda/ftp-client-v3.1.zip"
 }
 
-#Layer is manually uploaded to S3 bucket "ccms-ebs-shared" at path  "lambda_delivery/ftp_lambda_layer/ftp_lambda_layer.zip
+#Layer is manually uploaded to S3 bucket "ccms-ebs-shared" at path  "lambda_delivery/ftp_lambda_layer/ftp_lambda_layerv2.zip
 # #LAA-ftp-allpay-outbound-ccms
 module "allpay_ftp_lambda_outbound" {
   source                       = "./modules/ftp-lambda"
@@ -428,7 +428,7 @@ module "allpay_ftp_lambda_outbound" {
   secret_arn                   = aws_secretsmanager_secret.secrets["LAA-ftp-allpay-inbound-ccms"].arn
   s3_bucket_ftp                = aws_s3_bucket.buckets["laa-ccms-ftp-lambda-${local.environment}-mp"].bucket
   s3_bucket_layer_ftp          = aws_s3_bucket.ccms_ebs_shared.bucket
-  s3_object_ftp_clientlibs     = "lambda_delivery/ftp_lambda_layer/ftp_lambda_layer.zip"
+  s3_object_ftp_clientlibs     = "lambda_delivery/ftp_lambda_layer/ftp_lambda_layerv2.zip"
   s3_object_ftp_client         = aws_s3_object.ftp_client.key
   ftp_cron                     = lower(local.environment) == "production" ? "cron(0 10 * * ? *)" : "cron(0 10 ? * MON-FRI *)"
   enabled_cron_in_environments = local.enable_cron_in_environments
@@ -450,7 +450,7 @@ module "allpay_ftp_lambda_inbound" {
   secret_arn                   = aws_secretsmanager_secret.secrets["LAA-ftp-allpay-inbound-ccms"].arn
   s3_bucket_ftp                = aws_s3_bucket.buckets["laa-ccms-ftp-lambda-${local.environment}-mp"].bucket
   s3_bucket_layer_ftp          = aws_s3_bucket.ccms_ebs_shared.bucket
-  s3_object_ftp_clientlibs     = "lambda_delivery/ftp_lambda_layer/ftp_lambda_layer.zip"
+  s3_object_ftp_clientlibs     = "lambda_delivery/ftp_lambda_layer/ftp_lambda_layerv2.zip"
   s3_object_ftp_client         = aws_s3_object.ftp_client.key
   ftp_cron                     = lower(local.environment) == "production" ? "cron(0 10 * * ? *)" : "cron(0 10 ? * MON-FRI *)"
   enabled_cron_in_environments = local.enable_cron_in_environments
@@ -472,7 +472,7 @@ module "LAA-ftp-xerox-ccms-outbound" {
   secret_arn                   = aws_secretsmanager_secret.secrets["LAA-ftp-xerox-outbound"].arn
   s3_bucket_ftp                = aws_s3_bucket.buckets["laa-ccms-ftp-lambda-${local.environment}-mp"].bucket
   s3_bucket_layer_ftp          = aws_s3_bucket.ccms_ebs_shared.bucket
-  s3_object_ftp_clientlibs     = "lambda_delivery/ftp_lambda_layer/ftp_lambda_layer.zip"
+  s3_object_ftp_clientlibs     = "lambda_delivery/ftp_lambda_layer/ftp_lambda_layerv2.zip"
   s3_object_ftp_client         = aws_s3_object.ftp_client.key
   ftp_cron                     = lower(local.environment) == "production" ? "cron(5 5 * * ? *)" : "cron(0 10 ? * MON-FRI *)"
   enabled_cron_in_environments = local.enable_xerox_outbound_cron_in_environments
@@ -493,7 +493,7 @@ module "LAA-ftp-xerox-ccms-outbound-peterborough" {
   secret_arn                   = aws_secretsmanager_secret.secrets["LAA-ftp-xerox-outbound"].arn
   s3_bucket_ftp                = aws_s3_bucket.buckets["laa-ccms-ftp-lambda-${local.environment}-mp"].bucket
   s3_bucket_layer_ftp          = aws_s3_bucket.ccms_ebs_shared.bucket
-  s3_object_ftp_clientlibs     = "lambda_delivery/ftp_lambda_layer/ftp_lambda_layer.zip"
+  s3_object_ftp_clientlibs     = "lambda_delivery/ftp_lambda_layer/ftp_lambda_layerv2.zip"
   s3_object_ftp_client         = aws_s3_object.ftp_client.key
   ftp_cron                     = lower(local.environment) == "production" ? "cron(0 10 * * ? *)" : "cron(0 10 ? * MON-FRI *)"
   enabled_cron_in_environments = local.enable_cron_in_environments
@@ -514,7 +514,7 @@ module "LAA-ftp-eckoh-outbound-ccms" {
   secret_arn                   = aws_secretsmanager_secret.secrets["LAA-ftp-eckoh-inbound-ccms"].arn
   s3_bucket_ftp                = aws_s3_bucket.buckets["laa-ccms-ftp-lambda-${local.environment}-mp"].bucket
   s3_bucket_layer_ftp          = aws_s3_bucket.ccms_ebs_shared.bucket
-  s3_object_ftp_clientlibs     = "lambda_delivery/ftp_lambda_layer/ftp_lambda_layer.zip"
+  s3_object_ftp_clientlibs     = "lambda_delivery/ftp_lambda_layer/ftp_lambda_layerv2.zip"
   s3_object_ftp_client         = aws_s3_object.ftp_client.key
   ftp_cron                     = lower(local.environment) == "production" ? "cron(0 10 * * ? *)" : "cron(0 10 ? * MON-FRI *)"
   enabled_cron_in_environments = local.enable_cron_in_environments
@@ -536,7 +536,7 @@ module "LAA-ftp-eckoh-inbound-ccms" {
   secret_arn                   = aws_secretsmanager_secret.secrets["LAA-ftp-eckoh-inbound-ccms"].arn
   s3_bucket_ftp                = aws_s3_bucket.buckets["laa-ccms-ftp-lambda-${local.environment}-mp"].bucket
   s3_bucket_layer_ftp          = aws_s3_bucket.ccms_ebs_shared.bucket
-  s3_object_ftp_clientlibs     = "lambda_delivery/ftp_lambda_layer/ftp_lambda_layer.zip"
+  s3_object_ftp_clientlibs     = "lambda_delivery/ftp_lambda_layer/ftp_lambda_layerv2.zip"
   s3_object_ftp_client         = aws_s3_object.ftp_client.key
   ftp_cron                     = lower(local.environment) == "production" ? "cron(0 10 * * ? *)" : "cron(0 10 ? * MON-FRI *)"
   enabled_cron_in_environments = local.enable_cron_in_environments
@@ -557,7 +557,7 @@ module "LAA-ftp-rossendales-ccms-inbound" {
   secret_arn                   = aws_secretsmanager_secret.secrets["LAA-ftp-rossendales-ccms-inbound"].arn
   s3_bucket_ftp                = aws_s3_bucket.buckets["laa-ccms-ftp-lambda-${local.environment}-mp"].bucket
   s3_bucket_layer_ftp          = aws_s3_bucket.ccms_ebs_shared.bucket
-  s3_object_ftp_clientlibs     = "lambda_delivery/ftp_lambda_layer/ftp_lambda_layer.zip"
+  s3_object_ftp_clientlibs     = "lambda_delivery/ftp_lambda_layer/ftp_lambda_layerv2.zip"
   s3_object_ftp_client         = aws_s3_object.ftp_client.key
   ftp_cron                     = lower(local.environment) == "production" ? "cron(0 10 * * ? *)" : "cron(0 10 ? * MON-FRI *)"
   enabled_cron_in_environments = local.enable_cron_in_environments
@@ -579,7 +579,7 @@ module "LAA-ftp-1stlocate-ccms-inbound" {
   secret_arn                   = aws_secretsmanager_secret.secrets["LAA-ftp-1stlocate-ccms-inbound"].arn
   s3_bucket_ftp                = aws_s3_bucket.buckets["laa-ccms-ftp-lambda-${local.environment}-mp"].bucket
   s3_bucket_layer_ftp          = aws_s3_bucket.ccms_ebs_shared.bucket
-  s3_object_ftp_clientlibs     = "lambda_delivery/ftp_lambda_layer/ftp_lambda_layer.zip"
+  s3_object_ftp_clientlibs     = "lambda_delivery/ftp_lambda_layer/ftp_lambda_layerv2.zip"
   s3_object_ftp_client         = aws_s3_object.ftp_client.key
   ftp_cron                     = lower(local.environment) == "production" ? "cron(0 10 * * ? *)" : "cron(0 10 ? * MON-FRI *)"
   enabled_cron_in_environments = local.enable_cron_in_environments

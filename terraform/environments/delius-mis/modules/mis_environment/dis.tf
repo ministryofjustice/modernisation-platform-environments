@@ -4,13 +4,13 @@ resource "aws_security_group" "dis_ec2" {
   description = "Security group for DIS EC2"
   vpc_id      = var.account_info.vpc_id
 
-  tags = merge(local.tags, {
-    Name = "${var.app_name}-${var.env_name}-dis-ec2-instance-sg"
-  })
+  tags = { Name = "${var.app_name}-${var.env_name}-dis-ec2-instance-sg" }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "dis_ec2" {
   for_each = {
+    smb-from-bcs      = { ip_protocol = "TCP", port = 445, referenced_security_group_id = aws_security_group.bcs_ec2.id }
+    smb-from-bps      = { ip_protocol = "TCP", port = 445, referenced_security_group_id = aws_security_group.bps_ec2.id }
     http8080-from-alb = { referenced_security_group_id = aws_security_group.mis_alb.id, ip_protocol = "tcp", port = 8080 }
   }
 
@@ -22,8 +22,6 @@ resource "aws_vpc_security_group_ingress_rule" "dis_ec2" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 resource "aws_vpc_security_group_egress_rule" "dis_ec2" {
@@ -45,8 +43,6 @@ resource "aws_vpc_security_group_egress_rule" "dis_ec2" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 resource "aws_vpc_security_group_egress_rule" "dis_ec2_to_dc" {
@@ -57,12 +53,10 @@ resource "aws_vpc_security_group_egress_rule" "dis_ec2_to_dc" {
 
   cidr_ipv4   = each.value
   ip_protocol = "-1"
-
-  tags = local.tags
 }
 
 module "dis_instance" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=v4.2.0"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=f6c3bf0a96f9391cb8d6a89227b55f05f6bf60a7" # v4.3.0
 
   # allow environment not to have this var set and still work
   count = var.dis_config != null ? var.dis_config.instance_count : 0
@@ -86,7 +80,6 @@ module "dis_instance" {
   ebs_volumes_copy_all_from_ami = false
   ebs_volumes                   = var.dis_config.ebs_volumes
   ebs_volume_config             = var.dis_config.ebs_volumes_config
-  ebs_volume_tags               = local.tags
   route53_records = {
     create_internal_record = false
     create_external_record = false
@@ -110,16 +103,13 @@ module "dis_instance" {
   region            = "eu-west-2"
   availability_zone = "eu-west-2a"
   subnet_id         = var.account_config.private_subnet_ids[count.index]
-  tags = merge(
-    local.tags,
-    {
-      computer-name = "${var.dis_config.computer_name}-${count.index + 1}"
-      domain-name   = var.environment_config.ad_domain_name
-      server-type   = "DeliusMisDis"
-    }
-  )
 
-  cloudwatch_metric_alarms = var.dis_config.cloudwatch_metric_alarms != null ? var.dis_config.cloudwatch_metric_alarms : merge(
-    local.cloudwatch_metric_alarms.ec2
-  )
+  cloudwatch_metric_alarms = var.dis_config.cloudwatch_metric_alarms != null ? var.dis_config.cloudwatch_metric_alarms : merge(local.cloudwatch_metric_alarms.ec2)
+
+  tags = {
+    delius-environment = var.env_name
+    computer-name      = "${var.dis_config.computer_name}-${count.index + 1}"
+    domain-name        = var.environment_config.ad_domain_name
+    server-type        = "DeliusMisDis"
+  }
 }

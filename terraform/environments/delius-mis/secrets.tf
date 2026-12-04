@@ -9,7 +9,5 @@ resource "aws_ssm_parameter" "account_ids" {
     key => value if contains(["hmpps-oem-${local.environment}"], key)
   })
 
-  tags = merge(local.tags, {
-    Name = "account_ids"
-  })
+  tags = { Name = "account_ids" }
 }

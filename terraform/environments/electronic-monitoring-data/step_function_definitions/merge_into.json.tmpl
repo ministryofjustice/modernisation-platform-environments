@@ -188,6 +188,11 @@
         },
         {
           "Variable": "$.status",
+          "StringEquals": "dependency_unavailable",
+          "Next": "PlanningComplete"
+        },
+        {
+          "Variable": "$.status",
           "StringEquals": "recovery_complete",
           "Next": "RollingComplete"
         },
@@ -243,6 +248,11 @@
           "Variable": "$.status",
           "StringEquals": "iteration_clean",
           "Next": "CheckEmptyRollingPlan"
+        },
+        {
+          "Variable": "$.status",
+          "StringEquals": "dependency_unavailable",
+          "Next": "PlanningComplete"
         }
       ],
       "Default": "UnexpectedPlanningResult"
@@ -816,12 +826,22 @@
     },
     "ReplayHistoricalPosition": {
       "Type": "Task",
+%{ if merge_queue_url != "" }
+      "Resource": "arn:aws:states:::sqs:sendMessage.waitForTaskToken",
+      "Parameters": {
+        "QueueUrl": "${merge_queue_url}",
+        "MessageGroupId": "${merge_queue_message_group_id}",
+        "MessageBody": {
+          "event.$": "$.chunk_result.Payload.replay_input",
+          "task_token.$": "$$.Task.Token"
+        }
+      },
+%{ else }
       "Resource": "arn:aws:states:::lambda:invoke",
       "Parameters": {
         "FunctionName": "${merge_function_name}",
         "Payload.$": "$.chunk_result.Payload.replay_input"
       },
-      "ResultPath": null,
       "Retry": [
         {
           "ErrorEquals": [
@@ -829,7 +849,9 @@
           ],
           "IntervalSeconds": 15,
           "BackoffRate": 2,
-          "MaxAttempts": 6
+          "MaxAttempts": 12,
+          "MaxDelaySeconds": 300,
+          "JitterStrategy": "FULL"
         },
         {
           "ErrorEquals": [
@@ -850,6 +872,8 @@
           "MaxAttempts": 2
         }
       ],
+%{ endif }
+      "ResultPath": null,
       "Catch": [
         {
           "ErrorEquals": [
@@ -1194,6 +1218,18 @@
           },
           "MergePlanned${table_name}": {
             "Type": "Task",
+%{ if merge_queue_url != "" }
+            "Resource": "arn:aws:states:::sqs:sendMessage.waitForTaskToken",
+            "ResultPath": "$.merge_result",
+            "Parameters": {
+              "QueueUrl": "${merge_queue_url}",
+              "MessageGroupId": "${merge_queue_message_group_id}",
+              "MessageBody": {
+                "event.$": "$.filter_date.replay_input",
+                "task_token.$": "$$.Task.Token"
+              }
+            },
+%{ else }
             "Resource": "arn:aws:states:::lambda:invoke",
             "ResultPath": "$.merge_result",
             "Parameters": {
@@ -1207,7 +1243,9 @@
                 ],
                 "IntervalSeconds": 15,
                 "BackoffRate": 2,
-                "MaxAttempts": 6
+                "MaxAttempts": 12,
+                "MaxDelaySeconds": 300,
+                "JitterStrategy": "FULL"
               },
               {
                 "ErrorEquals": [
@@ -1218,6 +1256,7 @@
                 "MaxAttempts": 2
               }
             ],
+%{ endif }
             "Catch": [
               {
                 "ErrorEquals": [
@@ -1322,6 +1361,37 @@
 %{ endif }
           "MergeInto${table_name}": {
             "Type": "Task",
+%{ if merge_queue_url != "" }
+            "Resource": "arn:aws:states:::sqs:sendMessage.waitForTaskToken",
+            "ResultPath": "$.merge_result",
+            "Parameters": {
+              "QueueUrl": "${merge_queue_url}",
+              "MessageGroupId": "${merge_queue_message_group_id}",
+              "MessageBody": {
+                "event": {
+                  "resource": "/request/",
+                  "path": "/request/",
+                  "httpMethod": "POST",
+                  "headers": {
+                    "Content-Type": "application/json"
+                  },
+                  "multiValueHeaders": {},
+                  "queryStringParameters": null,
+                  "requestContext": {
+                    "resourcePath": "/request/",
+                    "httpMethod": "POST",
+                    "path": "/request/",
+                    "identity": {
+                      "sourceIp": "127.0.0.1"
+                    }
+                  },
+                  "isBase64Encoded": false,
+                  "body.$": "States.JsonToString($)"
+                },
+                "task_token.$": "$$.Task.Token"
+              }
+            },
+%{ else }
             "Resource": "arn:aws:states:::lambda:invoke",
             "ResultPath": "$.merge_result",
             "Parameters": {
@@ -1357,6 +1427,7 @@
                 "MaxAttempts": 2
               }
             ],
+%{ endif }
             "Catch": [
               {
                 "ErrorEquals": [
@@ -1373,7 +1444,11 @@
             "Parameters": {
               "filter_date.$": "$.filter_date",
               "status": "SUCCEEDED",
+%{ if merge_queue_url != "" }
+              "result.$": "$.merge_result"
+%{ else }
               "result.$": "$.merge_result.Payload"
+%{ endif }
             },
             "End": true
           },
@@ -1457,6 +1532,11 @@
           "Variable": "$.status",
           "StringEquals": "completed",
           "Next": "RollingComplete"
+        },
+        {
+          "Variable": "$.status",
+          "StringEquals": "dependency_unavailable",
+          "Next": "PlanningComplete"
         },
         {
           "Variable": "$.status",

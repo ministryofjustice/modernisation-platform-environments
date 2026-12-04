@@ -38,7 +38,7 @@ resource "aws_cloudwatch_metric_alarm" "alb_client_tls_negotiation_error_warning
     LoadBalancer = aws_lb.delius_core_frontend.arn_suffix
   }
 
-  tags = merge(var.tags, { "Name" = local.alb_name })
+  tags = { "Name" = local.alb_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "alb_4xx_warning" {
@@ -59,7 +59,7 @@ resource "aws_cloudwatch_metric_alarm" "alb_4xx_warning" {
     LoadBalancer = aws_lb.delius_core_frontend.arn_suffix
   }
 
-  tags = merge(var.tags, { "Name" = local.alb_name })
+  tags = { "Name" = local.alb_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "alb_5xx_warning" {
@@ -80,7 +80,7 @@ resource "aws_cloudwatch_metric_alarm" "alb_5xx_warning" {
     LoadBalancer = aws_lb.delius_core_frontend.arn_suffix
   }
 
-  tags = merge(var.tags, { "Name" = local.alb_name })
+  tags = { "Name" = local.alb_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "alb_rejected_connections_warning" {
@@ -101,7 +101,7 @@ resource "aws_cloudwatch_metric_alarm" "alb_rejected_connections_warning" {
     LoadBalancer = aws_lb.delius_core_frontend.arn_suffix
   }
 
-  tags = merge(var.tags, { "Name" = local.alb_name })
+  tags = { "Name" = local.alb_name }
 }
 
 resource "aws_cloudwatch_alarm_mute_rule" "weeknight_mute" {

@@ -40,6 +40,10 @@ locals {
       queue_name = local.live_feed_dlq_names.process_landing_bucket_files_mdss_specials
     }
 
+    process_landing_bucket_files_gems_general_dlq = {
+      queue_name = local.live_feed_dlq_names.process_landing_bucket_files_gems_general
+    }
+
     scan_dlq = {
       queue_name = local.live_feed_dlq_names.scan
     }
@@ -74,8 +78,9 @@ locals {
     }
 
     emdi_position = {
-      lambda_name = module.merge_emdi_position[0].lambda_function_name
-      threshold   = local.is-production || local.is-preproduction ? 20000000000 : 1000000000
+      lambda_name    = module.merge_emdi_position[0].lambda_function_name
+      dlq_queue_name = aws_sqs_queue.merge_emdi_position_dlq.name
+      threshold      = local.is-production || local.is-preproduction ? 20000000000 : 1000000000
     }
   }
 }
@@ -194,6 +199,52 @@ resource "aws_cloudwatch_metric_alarm" "mdss_reconciler_errors_alarm" {
   ]
 }
 
+resource "aws_cloudwatch_metric_alarm" "mdss_received_files_reconciler_errors" {
+  alarm_name        = "mdss_received_files_reconciler_errors"
+  alarm_description = "Triggered when the MDSS received-files reconciler records errors"
+
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 1
+  threshold           = 0
+  treat_missing_data  = "notBreaching"
+
+  actions_enabled = false
+
+  metric_name = "Errors"
+  namespace   = "AWS/Lambda"
+  period      = 60
+  statistic   = "Sum"
+
+  dimensions = {
+    FunctionName = module.mdss_received_files_reconciler.lambda_function_name
+  }
+
+  alarm_actions = [
+    aws_sns_topic.emds_alerts.arn
+  ]
+}
+
+resource "aws_cloudwatch_metric_alarm" "mdss_received_files_reconcile_exhausted" {
+  alarm_name        = "mdss_received_files_reconcile_exhausted"
+  alarm_description = "Triggered when stale MDSS received files reach the automatic redrive limit"
+
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 1
+  threshold           = 0
+  treat_missing_data  = "notBreaching"
+
+  actions_enabled = false
+
+  metric_name = "MdssReceivedReconcilerSkippedMaxRedrivesCount"
+  namespace   = "EMDS/MDSS"
+  period      = 300
+  statistic   = "Maximum"
+
+  alarm_actions = [
+    aws_sns_topic.emds_alerts.arn
+  ]
+}
+
 resource "aws_cloudwatch_metric_alarm" "glue_database_count_high" {
   alarm_name          = "glue_database_count_high"
   alarm_description   = "Triggered when Glue database count is above 8000 (approaching 10k limit)"
@@ -240,7 +291,10 @@ resource "aws_cloudwatch_metric_alarm" "merge_lambda_dlq_has_messages" {
   namespace   = "AWS/SQS"
 
   dimensions = {
-    QueueName = "${each.value.lambda_name}-dlq"
+    QueueName = try(
+      each.value.dlq_queue_name,
+      "${each.value.lambda_name}-dlq"
+    )
   }
 
   alarm_actions = [
@@ -546,6 +600,45 @@ resource "aws_cloudwatch_metric_alarm" "specials_guard_lambda_errors" {
 }
 
 # ------------------------------------------------------------------------------
+# Downstream reconciliation Lake Formation permission repair
+# Alert only when automatic permission repair fails.
+# ------------------------------------------------------------------------------
+
+resource "aws_cloudwatch_metric_alarm" "downstream_reconciliation_lf_permission_repair_failed" {
+  count = (
+    local.is-preproduction || local.is-production ? 1 : 0
+  )
+
+  alarm_name = "downstream_reconciliation_lf_permission_repair_failed"
+
+  alarm_description = (
+    "Triggered when automatic Lake Formation permission repair fails"
+  )
+
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 1
+  threshold           = 0
+  treat_missing_data  = "notBreaching"
+
+  # Use EventBridge -> cloudwatch_alarm_threader -> incident automation.
+  # Disable direct alarm actions to avoid duplicate Slack messages.
+  actions_enabled = false
+
+  metric_name = "PermissionRepairFailed"
+  namespace   = "EM/LakeFormationPermissions"
+  period      = 300
+  statistic   = "Sum"
+
+  dimensions = {
+    Environment = local.environment_shorthand
+  }
+
+  alarm_actions = [
+    aws_sns_topic.emds_alerts.arn,
+  ]
+}
+
+# ------------------------------------------------------------------------------
 # Downstream reconciliation workflow failures
 # Surface planner, replay, verification and dependency failures in Slack.
 # ------------------------------------------------------------------------------
@@ -763,3 +856,32 @@ resource "aws_cloudwatch_metric_alarm" "downstream_reconciliation_audit_executio
   ]
 }
 
+
+resource "aws_cloudwatch_log_metric_filter" "cadt_task_failed" {
+  name           = "cadt-task-failed"
+  log_group_name = aws_cloudwatch_log_group.ecs_cadt.name
+  pattern        = "Dataset Check Failed"
+
+  metric_transformation {
+    name      = "CadtTaskFailureCount"
+    namespace = "EMDS/ECS"
+    value     = "1"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "cadt_task_failed" {
+  alarm_name          = "cadt-ecs-task-failed"
+  alarm_description   = "ECS task for create-a-derived-table (CADT) has failed. Check logs at https://eu-west-2.console.aws.amazon.com/cloudwatch/home?region=eu-west-2#logsV2:log-groups/log-group/$252Fecs$252Fcreate-a-derived-table"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "CadtTaskFailureCount"
+  namespace           = "EMDS/ECS"
+  period              = 300
+  statistic           = "Sum"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions = [
+    aws_sns_topic.emds_alerts.arn,
+  ]
+}

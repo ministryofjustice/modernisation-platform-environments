@@ -39,7 +39,13 @@ resource "aws_s3_bucket_notification" "data_bucket_triggers" {
     filter_prefix = "allied/mdss"
   }
   queue {
-    queue_arn     = module.process_fms_metadata_sqs.sqs_queue.arn
+    queue_arn     = module.copy_gems_data_sqs.sqs_queue.arn
+    events        = ["s3:ObjectCreated:*"]
+    filter_suffix = ".jsonl"
+    filter_prefix = "allied/gems"
+  }
+  queue {
+    queue_arn     = module.fms_raw_file_formatter_sqs.sqs_queue.arn
     events        = ["s3:ObjectCreated:*"]
     filter_suffix = ".JSON"
     filter_prefix = "serco/fms"
@@ -58,10 +64,10 @@ resource "aws_s3_bucket_notification" "data_bucket_triggers" {
   }
 }
 
-module "process_fms_metadata_sqs" {
+module "fms_raw_file_formatter_sqs" {
   source               = "./modules/sqs_s3_lambda_trigger"
   bucket               = module.s3-data-bucket.bucket
-  lambda_function_name = module.fms_expected_file_processor.lambda_function_name
+  lambda_function_name = module.fms_raw_file_formatter.lambda_function_name
   bucket_prefix        = local.bucket_prefix
 }
 
@@ -69,6 +75,13 @@ module "copy_mdss_data_sqs" {
   source               = "./modules/sqs_s3_lambda_trigger"
   bucket               = module.s3-data-bucket.bucket
   lambda_function_name = module.mdss_raw_file_stager.lambda_function_name
+  bucket_prefix        = local.bucket_prefix
+}
+
+module "copy_gems_data_sqs" {
+  source               = "./modules/sqs_s3_lambda_trigger"
+  bucket               = module.s3-data-bucket.bucket
+  lambda_function_name = module.gems_raw_file_stager.lambda_function_name
   bucket_prefix        = local.bucket_prefix
 }
 
@@ -196,6 +209,15 @@ module "load_mdss_event_queue" {
   max_receive_count    = local.load_mdss_sqs_max_receive_count
 }
 
+module "load_gems_event_queue" {
+  source               = "./modules/sqs_s3_lambda_trigger"
+  bucket               = module.s3-raw-formatted-data-bucket.bucket
+  lambda_function_name = module.load_gems_lambda.lambda_function_name
+  bucket_prefix        = local.bucket_prefix
+  maximum_concurrency  = 100
+  max_receive_count    = local.load_sqs_max_receive_count
+}
+
 module "load_fms_event_queue" {
   source               = "./modules/sqs_s3_lambda_trigger"
   bucket               = module.s3-raw-formatted-data-bucket.bucket
@@ -218,7 +240,7 @@ module "fms_fan_out_event_queue" {
 # Do not create the Register Athena trigger in production.
 # ----------------------------------------------
 module "register_athena_event_queue" {
-  count = local.is-production ? 0 : 1
+  count = 1
 
   source               = "./modules/sqs_s3_lambda_trigger"
   bucket               = module.s3-raw-formatted-data-bucket.bucket
@@ -239,6 +261,13 @@ resource "aws_s3_bucket_notification" "load_mdss_event" {
   }
 
   queue {
+    queue_arn     = module.load_gems_event_queue.sqs_queue.arn
+    events        = ["s3:ObjectCreated:*"]
+    filter_prefix = "allied/gems/"
+    filter_suffix = ".jsonl"
+  }
+
+  queue {
     queue_arn     = module.load_fms_event_queue.sqs_queue.arn
     events        = ["s3:ObjectCreated:*"]
     filter_prefix = "serco/fms"
@@ -251,7 +280,7 @@ resource "aws_s3_bucket_notification" "load_mdss_event" {
   }
 
   dynamic "queue" {
-    for_each = local.is-production ? {} : {
+    for_each = {
       person_record = "person_record/"
       cemo          = "cemo/"
     }
@@ -331,6 +360,29 @@ resource "aws_lambda_permission" "mdss_reconciler_allow_eventbridge" {
   function_name = module.mdss_load_redrive_controller[0].lambda_function_name
   principal     = "events.amazonaws.com"
   source_arn    = aws_cloudwatch_event_rule.mdss_reconciler_schedule[0].arn
+}
+
+#-----------------------------------------------------------------------------------
+# Schedule MDSS received-files reconciler (every 5 minutes)
+#-----------------------------------------------------------------------------------
+
+resource "aws_cloudwatch_event_rule" "mdss_received_files_reconciler_schedule" {
+  name                = "mdss_received_files_reconciler_schedule"
+  description         = "Runs the MDSS received-files reconciler to backstop missed scan events"
+  schedule_expression = "rate(5 minutes)"
+}
+
+resource "aws_cloudwatch_event_target" "mdss_received_files_reconciler_target" {
+  rule = aws_cloudwatch_event_rule.mdss_received_files_reconciler_schedule.name
+  arn  = module.mdss_received_files_reconciler.lambda_function_arn
+}
+
+resource "aws_lambda_permission" "mdss_received_files_reconciler_eventbridge" {
+  statement_id  = "AllowExecutionFromEventBridgeMdssReceivedFilesReconciler"
+  action        = "lambda:InvokeFunction"
+  function_name = module.mdss_received_files_reconciler.lambda_function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.mdss_received_files_reconciler_schedule.arn
 }
 
 #-----------------------------------------------------------------------------------
@@ -463,21 +515,99 @@ resource "aws_lambda_permission" "allow_eventbridge_acquisitive_crime_position" 
   source_arn    = aws_cloudwatch_event_rule.merge_load_schedule[0].arn
 }
 
-# target merge_emdi_position
+# target merge_emdi_position through a single FIFO writer queue
+resource "aws_sqs_queue" "merge_emdi_position_dlq" {
+  name = "merge_emdi_position-dlq.fifo"
+
+  fifo_queue                  = true
+  content_based_deduplication = true
+  message_retention_seconds   = 1209600
+  sqs_managed_sse_enabled     = true
+}
+
+resource "aws_sqs_queue" "merge_emdi_position" {
+  name = "merge_emdi_position.fifo"
+
+  fifo_queue                  = true
+  content_based_deduplication = true
+  visibility_timeout_seconds  = 5400
+  message_retention_seconds   = 1209600
+  sqs_managed_sse_enabled     = true
+
+  redrive_policy = jsonencode({
+    deadLetterTargetArn = aws_sqs_queue.merge_emdi_position_dlq.arn
+    maxReceiveCount     = 5
+  })
+}
+
+resource "aws_sqs_queue_redrive_allow_policy" "merge_emdi_position" {
+  queue_url = aws_sqs_queue.merge_emdi_position_dlq.id
+
+  redrive_allow_policy = jsonencode({
+    redrivePermission = "byQueue"
+    sourceQueueArns = [
+      aws_sqs_queue.merge_emdi_position.arn,
+    ]
+  })
+}
+
+data "aws_iam_policy_document" "merge_emdi_position_eventbridge" {
+  statement {
+    sid    = "SendScheduledEmdiMerge"
+    effect = "Allow"
+
+    principals {
+      type        = "Service"
+      identifiers = ["events.amazonaws.com"]
+    }
+
+    actions   = ["sqs:SendMessage"]
+    resources = [aws_sqs_queue.merge_emdi_position.arn]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:SourceArn"
+      values   = [aws_cloudwatch_event_rule.merge_load_schedule[0].arn]
+    }
+  }
+}
+
+resource "aws_sqs_queue_policy" "merge_emdi_position" {
+  queue_url = aws_sqs_queue.merge_emdi_position.id
+  policy    = data.aws_iam_policy_document.merge_emdi_position_eventbridge.json
+}
+
 resource "aws_cloudwatch_event_target" "merge_emdi_position" {
   count = 1
   rule  = aws_cloudwatch_event_rule.merge_load_schedule[0].name
-  arn   = module.merge_emdi_position[0].lambda_function_arn
+  arn   = aws_sqs_queue.merge_emdi_position.arn
+
+  sqs_target {
+    message_group_id = "EMDI_POSITION"
+  }
+
+  depends_on = [
+    aws_sqs_queue_policy.merge_emdi_position,
+  ]
 }
 
-resource "aws_lambda_permission" "allow_eventbridge_emdi_position" {
-  count         = 1
-  statement_id  = "AllowExecutionFromEventBridgeEmdiPosition"
-  action        = "lambda:InvokeFunction"
-  function_name = module.merge_emdi_position[0].lambda_function_name
-  principal     = "events.amazonaws.com"
-  source_arn    = aws_cloudwatch_event_rule.merge_load_schedule[0].arn
+resource "aws_lambda_event_source_mapping" "merge_emdi_position" {
+  event_source_arn = aws_sqs_queue.merge_emdi_position.arn
+  function_name    = module.merge_emdi_position[0].lambda_function_name
+  batch_size       = 1
+
+  depends_on = [
+    aws_iam_role_policy_attachment.merge_load_emdi_queue_attach,
+  ]
 }
+
+# Keep scheduled AC merge events from building an async backlog.
+resource "aws_lambda_function_event_invoke_config" "merge_ac_position" {
+  function_name                = module.merge_ac_position[0].lambda_function_name
+  maximum_event_age_in_seconds = 300
+  maximum_retry_attempts       = 2
+}
+
 
 # --------------------------------------------------------
 # update_p1_export
@@ -705,6 +835,103 @@ resource "aws_lambda_permission" "allow_eventbridge_specials_remediation" {
 }
 
 # ------------------------------------------------------------------------------
+# AC morning readiness
+# Track CADT completion and evaluate readiness every five minutes each morning.
+# ------------------------------------------------------------------------------
+
+resource "aws_cloudwatch_event_rule" "ac_readiness_cadt_completion" {
+  count = (
+    local.is-preproduction || local.is-production ? 1 : 0
+  )
+
+  name = "ac_readiness_cadt_completion"
+
+  description = (
+    "Records successful or failed CADT completion for AC morning readiness"
+  )
+
+  event_pattern = jsonencode({
+    source        = ["aws.ecs"]
+    "detail-type" = ["ECS Task State Change"]
+
+    detail = {
+      clusterArn = [aws_ecs_cluster.cadt.arn]
+      lastStatus = ["STOPPED"]
+      taskDefinitionArn = [
+        {
+          prefix = (
+            "arn:aws:ecs:${data.aws_region.current.name}:${local.env_account_id}:task-definition/${aws_ecs_task_definition.create_a_derived_table.family}:"
+          )
+        },
+      ]
+    }
+  })
+}
+
+resource "aws_cloudwatch_event_target" "ac_readiness_cadt_completion" {
+  count = (
+    local.is-preproduction || local.is-production ? 1 : 0
+  )
+
+  rule = aws_cloudwatch_event_rule.ac_readiness_cadt_completion[0].name
+  arn  = module.merge_redrive_planner.lambda_function_arn
+
+  input_transformer {
+    input_paths = {
+      task_arn = "$.detail.taskArn"
+    }
+
+    input_template = <<-EOT
+      {"action":"record_cadt_completion","task_arn":<task_arn>}
+    EOT
+  }
+}
+
+resource "aws_lambda_permission" "allow_eventbridge_ac_readiness_cadt_completion" {
+  count = (
+    local.is-preproduction || local.is-production ? 1 : 0
+  )
+
+  statement_id  = "AllowEventBridgeAcReadinessCadtCompletion"
+  action        = "lambda:InvokeFunction"
+  function_name = module.merge_redrive_planner.lambda_function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.ac_readiness_cadt_completion[0].arn
+}
+
+resource "aws_scheduler_schedule" "ac_morning_readiness" {
+  count = (
+    local.is-preproduction || local.is-production ? 1 : 0
+  )
+
+  name = "ac_morning_readiness"
+
+  description = (
+    "Checks AC morning readiness every five minutes from 03:00 to 11:55"
+  )
+
+  flexible_time_window {
+    mode = "OFF"
+  }
+
+  schedule_expression          = "cron(0/5 3-11 * * ? *)"
+  schedule_expression_timezone = "Europe/London"
+
+  target {
+    arn      = module.merge_redrive_planner.lambda_function_arn
+    role_arn = aws_iam_role.downstream_reconciliation_scheduler[0].arn
+
+    input = jsonencode({
+      action = "run_ac_morning_readiness"
+    })
+  }
+
+  depends_on = [
+    aws_iam_role_policy_attachment.merge_redrive_planner,
+  ]
+}
+
+# ------------------------------------------------------------------------------
 # Rolling downstream position reconciliation
 # Run each consumer every four hours through its existing merge orchestration.
 # ------------------------------------------------------------------------------
@@ -759,6 +986,75 @@ resource "aws_scheduler_schedule" "downstream_reconciliation_rolling" {
     aws_lakeformation_permissions.merge_redrive_planner_database_access,
     aws_lakeformation_permissions.merge_redrive_planner_table_access,
     aws_iam_role_policy_attachment.merge_redrive_planner,
+  ]
+}
+
+# ------------------------------------------------------------------------------
+# Downstream reconciliation Lake Formation permission repair
+# Temporarily reapply grants on a schedule until CADT runs through ECS.
+# ------------------------------------------------------------------------------
+
+locals {
+  downstream_reconciliation_lf_grants = [
+    {
+      database             = "acquisitive_crime${local.dbt_suffix}"
+      principal_arn        = aws_iam_role.merge_redrive_planner.arn
+      database_permissions = ["DESCRIBE"]
+      tables = [
+        "position",
+        "device_activations",
+      ]
+      table_permissions = [
+        "SELECT",
+        "DESCRIBE",
+      ]
+    },
+    {
+      database             = "data_insights${local.dbt_suffix}"
+      principal_arn        = aws_iam_role.merge_redrive_planner.arn
+      database_permissions = ["DESCRIBE"]
+      tables = [
+        "position",
+        "device_activations",
+      ]
+      table_permissions = [
+        "SELECT",
+        "DESCRIBE",
+      ]
+    },
+  ]
+}
+
+resource "aws_scheduler_schedule" "downstream_reconciliation_lf_permissions" {
+  count = (
+    local.is-preproduction || local.is-production ? 1 : 0
+  )
+
+  name = "downstream_reconciliation_lf_permissions"
+
+  description = (
+    "Temporarily reapplies reconciliation Lake Formation permissions each morning"
+  )
+
+  flexible_time_window {
+    mode = "OFF"
+  }
+
+  schedule_expression          = "cron(0/15 6-7 * * ? *)"
+  schedule_expression_timezone = "Europe/London"
+
+  target {
+    arn      = module.lake_formation_permission_granter.lambda_function_arn
+    role_arn = aws_iam_role.downstream_reconciliation_scheduler[0].arn
+
+    input = jsonencode({
+      fail_on_missing = false
+      grants          = local.downstream_reconciliation_lf_grants
+    })
+  }
+
+  depends_on = [
+    aws_lakeformation_data_lake_settings.settings,
   ]
 }
 
@@ -922,3 +1218,37 @@ resource "aws_cloudwatch_event_target" "dlt_iceberg_maintenance" {
 
   depends_on = [aws_iam_role_policy.dlt_iceberg_maintenance_start]
 }
+
+# daily trigger for cadt
+
+module "daily_cadt_eventbridge" {
+  source = "terraform-aws-modules/eventbridge/aws"
+
+  create_bus = false
+
+  rules = {
+    crons = {
+      description         = "Every morning at 3am"
+      schedule_expression = "cron(0 3 * * ? *)"
+    }
+  }
+
+  targets = {
+    crons = [
+      {
+        name  = "trigger-cadt-lambda"
+        arn   = module.trigger_cadt_daily_run.lambda_function_arn
+        input = jsonencode({ "job" : "cron-by-rate" })
+      }
+    ]
+  }
+}
+
+resource "aws_lambda_permission" "allow_cadt_trigger_eventbridge" {
+  statement_id  = "AllowcadtExecutionFromEventBridge"
+  action        = "lambda:InvokeFunction"
+  function_name = module.trigger_cadt_daily_run.lambda_function_arn
+  principal     = "events.amazonaws.com"
+  source_arn    = module.daily_cadt_eventbridge.eventbridge_rule_arns.crons
+}
+

@@ -53,10 +53,19 @@ models:
       region: eu-west-2
       generally_available: true
     # Anthropic
+    # Batch inference is explicitly enabled per model for the configured batch Region.
     claude-haiku-4-5:
       model_id: "eu.anthropic.claude-haiku-4-5-20251001-v1:0"
       model_family: "Anthropic Claude"
       model_name: "Anthropic Claude Haiku 4.5"
+      model_location: "United Kingdom"
+      region: eu-west-2
+      generally_available: true
+      batch_available: true
+    claude-haiku-5-5:
+      model_id: "eu.anthropic.claude-haiku-5-5"
+      model_family: "Anthropic Claude"
+      model_name: "Anthropic Claude Haiku 5.5"
       model_location: "United Kingdom"
       region: eu-west-2
       generally_available: true
@@ -116,6 +125,7 @@ models:
       model_location: "United Kingdom"
       region: eu-west-2
       generally_available: true
+      batch_available: true
     claude-sonnet-5:
       model_id: eu.anthropic.claude-sonnet-5
       model_family: "Anthropic Claude"
@@ -242,7 +252,8 @@ models:
       model_location: "United Kingdom"
       region: eu-west-2
       generally_available: false
-      environments_available: ["development"]
+      batch_available: true
+      environments_available: ["development", "production"]
     # Justice Engineering AI Enablement
     jeaie-claude-haiku-4-5:
       model_id: "eu.anthropic.claude-haiku-4-5-20251001-v1:0"
@@ -488,6 +499,23 @@ models:
       location: "global"
       generally_available: false
       environments_available: ["development", "production"]
+    gemini-3-5-transcribe:
+      model_id: "gemini-3.5-transcribe"
+      model_family: "Google Gemini"
+      model_name: "Google Gemini 3.5 Transcribe"
+      model_location: "European Union"
+      location: "eu"
+      generally_available: false
+      environments_available: ["development", "production"]
+    gemini-3-5-transcribe-live:
+      model_id: "gemini-3.5-transcribe-live"
+      model_family: "Google Gemini"
+      model_name: "Google Gemini 3.5 Transcribe Live"
+      model_location: "European Union"
+      location: "eu"
+      mode: "realtime"
+      generally_available: false
+      environments_available: ["development", "production"]
     gemini-3-6-flash:
       model_id: "gemini-3.6-flash"
       model_family: "Google Gemini"
@@ -512,6 +540,41 @@ models:
       location: "eu"
       generally_available: false
       environments_available: ["development", "production"]
+    gemini-4-neon:
+      model_id: "gemini-4-neon"
+      model_family: "Google Gemini"
+      model_name: "Google Gemini 4 Neon"
+      model_location: "European Union"
+      location: "eu"
+      force_vertex_location: true
+      generally_available: false
+      environments_available: ["development"]
+    gemini-4-carbon:
+      model_id: "gemini-4-carbon"
+      model_family: "Google Gemini"
+      model_name: "Google Gemini 4 Carbon"
+      model_location: "European Union"
+      location: "eu"
+      force_vertex_location: true
+      generally_available: false
+      environments_available: ["development"]
+    gemini-4-argon:
+      model_id: "gemini-4-argon"
+      model_family: "Google Gemini"
+      model_name: "Google Gemini 4 Argon"
+      model_location: "United Kingdom"
+      location: "europe-west2"
+      generally_available: false
+      environments_available: ["development"]
+    gemini-4-hydrogen:
+      model_id: "gemini-4-hydrogen"
+      model_family: "Google Gemini"
+      model_name: "Google Gemini 4 Hydrogen"
+      model_location: "European Union"
+      location: "eu"
+      force_vertex_location: true
+      generally_available: false
+      environments_available: ["development"]
   microsoft_foundry:
     # OpenAI
     gpt-5-4:
@@ -562,3 +625,67 @@ models:
       model_provider: "azure"
       generally_available: false
       environments_available: ["development", "test", "preproduction", "production"]
+  openai:
+    gpt-5-6-cyber:
+      model_id: "gpt-5.6-cyber"
+      model_family: "OpenAI GPT"
+      model_name: "OpenAI GPT 5.6 Cyber"
+      model_location: "Global"
+      model_provider: "OpenAI"
+      generally_available: false
+      environments_available: ["development", "production"]
+      health_check_mode: "responses"
+    gpt-5-6-sol:
+      model_id: "gpt-5.6-sol"
+      model_family: "OpenAI GPT"
+      model_name: "OpenAI GPT 5.6 Sol"
+      model_location: "Global"
+      model_provider: "OpenAI"
+      generally_available: false
+      environments_available: ["development", "production"]
+      health_check_mode: "responses"
+    gpt-6-sol:
+      model_id: "gpt-6-sol"
+      model_family: "OpenAI GPT"
+      model_name: "OpenAI GPT 6 Sol"
+      model_location: "Global"
+      model_provider: "OpenAI"
+      generally_available: false
+      environments_available: ["development", "production"]
+      health_check_mode: "responses"
+    gpt-6-1-sol:
+      model_id: "gpt-6.1-sol"
+      model_family: "OpenAI GPT"
+      model_name: "OpenAI GPT 6.1 Sol"
+      model_location: "Global"
+      model_provider: "OpenAI"
+      generally_available: false
+      environments_available: ["development", "production"]
+      health_check_mode: "responses"
+    gpt-6-luna:
+      model_id: "gpt-6-luna"
+      model_family: "OpenAI GPT"
+      model_name: "OpenAI GPT 6 Luna"
+      model_location: "Global"
+      model_provider: "OpenAI"
+      generally_available: false
+      environments_available: ["development", "production"]
+      health_check_mode: "responses"
+    gpt-6-1-terra:
+      model_id: "gpt-6.1-terra"
+      model_family: "OpenAI GPT"
+      model_name: "OpenAI GPT 6.1 Terra"
+      model_location: "Global"
+      model_provider: "OpenAI"
+      generally_available: false
+      environments_available: ["development", "production"]
+      health_check_mode: "responses"
+    gpt-6-astra:
+      model_id: "gpt-6-astra"
+      model_family: "OpenAI GPT"
+      model_name: "OpenAI GPT 6 Astra"
+      model_location: "Global"
+      model_provider: "OpenAI"
+      generally_available: false
+      environments_available: ["development", "production"]
+      health_check_mode: "responses"

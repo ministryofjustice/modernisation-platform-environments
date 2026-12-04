@@ -14,7 +14,7 @@ locals {
     ad_trust_dc_cidrs                      = module.ip_addresses.active_directory_cidrs.hmpp.domain_controllers
     ad_trust_dns_ip_addrs                  = module.ip_addresses.mp_ips.ad_fixngo_hmpp_domain_controllers
     core_shared_services_vpc_cidr          = module.ip_addresses.mp_cidr["core-shared-services-live-data-additional"]
-    ec2_user_ssh_key                       = file("${path.module}/files/.ssh/${terraform.workspace}/ec2-user.pub")
+    ec2_user_ssh_key                       = file("${path.module}/files/.ssh/${terraform.workspace}/ec2-user.pub.lostprivatekey")
     lb_additional_allowed_public_cidrs     = module.ip_addresses.mp_cidrs.live_eu_west_nat
     migration_environment_full_name        = "del-stage"
     migration_environment_abbreviated_name = "del"
@@ -68,10 +68,7 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = merge(
-        local.tags,
-        { backup = true }
-      )
+      tags = { backup = true }
     }
   }
 
@@ -99,10 +96,7 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = merge(
-        local.tags,
-        { backup = true }
-      )
+      tags = { backup = true }
     }
   }
 
@@ -130,10 +124,7 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = merge(
-        local.tags,
-        { backup = true }
-      )
+      tags = { backup = true }
     }
   }
 
@@ -178,10 +169,7 @@ locals {
         hostname_type                        = "resource-name"
       }
 
-      tags = merge(
-        local.tags,
-        { backup = true }
-      )
+      tags = { backup = true }
     }
   }
 
@@ -222,11 +210,7 @@ locals {
         hostname_type                        = "resource-name"
       }
 
-      tags = merge(
-        local.tags,
-        { backup = true
-        }
-      )
+      tags = { backup = true }
     }
   }
 

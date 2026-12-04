@@ -101,12 +101,12 @@ variable "db_ami" {
     owner         = string
     pinned_ami_id = optional(string)
   })
-
 }
 
 variable "tags" {
   description = "Tags to apply to the instance"
   type        = map(string)
+  default     = {}
 }
 
 variable "ebs_volumes" {

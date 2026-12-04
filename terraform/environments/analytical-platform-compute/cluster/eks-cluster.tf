@@ -6,13 +6,14 @@ module "eks" {
   #checkov:skip=CKV_TF_2:Module registry does not support tags for versions
 
   source  = "terraform-aws-modules/eks/aws"
-  version = "21.22.0"
+  version = "21.30.2"
 
   name               = local.eks_cluster_name
   kubernetes_version = local.environment_configuration.eks_cluster_version
 
-  endpoint_private_access = true
-  endpoint_public_access  = true
+  endpoint_private_access      = true
+  endpoint_public_access       = true
+  endpoint_public_access_cidrs = try(local.environment_configuration.eks_public_access_cidrs, ["0.0.0.0/0"])
 
   vpc_id                   = data.aws_vpc.apc.id
   control_plane_subnet_ids = data.aws_subnets.apc_intra.ids
@@ -286,7 +287,7 @@ module "karpenter" {
   #checkov:skip=CKV_TF_2:Module registry does not support tags for versions
 
   source  = "terraform-aws-modules/eks/aws//modules/karpenter"
-  version = "21.22.0"
+  version = "21.30.2"
 
   cluster_name = module.eks.cluster_name
 

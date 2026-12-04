@@ -16,12 +16,7 @@ resource "aws_security_group" "database_security_group_sandbox" {
     ]
   }
 
-  tags = merge(
-    local.tags,
-    {
-      Name = "${local.application_name}-sandbox-database_security_group-security-group"
-    }
-  )
+  tags = { Name = "${local.application_name}-sandbox-database_security_group-security-group" }
 }
 
 resource "aws_db_instance" "jitbit_sandbox" {
@@ -69,10 +64,5 @@ resource "aws_db_instance" "jitbit_sandbox" {
   storage_encrypted     = true
   copy_tags_to_snapshot = true
 
-  tags = merge(
-    local.tags,
-    {
-      Name = lower(format("%s-%s-database", local.application_name, "sandbox"))
-    }
-  )
+  tags = { Name = lower(format("%s-%s-database", local.application_name, "sandbox")) }
 }
