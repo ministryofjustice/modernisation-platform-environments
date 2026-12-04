@@ -3,6 +3,10 @@ variable "identity_provider_arn" {
   description = "Identity provider used to trust AP Compute account"
 }
 
+variable "kms_key_arn" {
+  type = string
+}
+
 variable "athena_workgroup_arn" {
   type        = string
   description = "Athena workgroup to be used by CaDeT"

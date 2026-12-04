@@ -110,6 +110,22 @@ data "aws_iam_policy_document" "cadet_policy" {
       "arn:aws:s3:::${var.athena_results_bucket}/*"
     ]
   }
+
+  statement {
+    effect = "Allow"
+
+    actions = [
+      "kms:Decrypt",
+      "kms:DescribeKey",
+      "kms:Encrypt",
+      "kms:GenerateDataKey*",
+      "kms:ReEncrypt*"
+    ]
+
+    resources = [
+      var.kms_key_arn
+    ]
+  }
 }
 
 resource "aws_iam_role_policy" "cadet_policy" {

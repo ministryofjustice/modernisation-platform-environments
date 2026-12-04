@@ -12,4 +12,5 @@ module "cadet_role" {
     if k != "aws-athena-query-results"
   ]
   athena_results_bucket = module.data_lake_buckets["aws-athena-query-results"].bucket.id
+  kms_key_arn           = aws_kms_key.data_lake_kms_key.arn
 }
