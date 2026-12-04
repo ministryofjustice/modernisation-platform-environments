@@ -73,6 +73,15 @@ resource "aws_vpc_security_group_ingress_rule" "nlb_managed_https_private" {
   cidr_ipv4         = each.value
 }
 
+resource "aws_vpc_security_group_ingress_rule" "nlb_managed_https_ebsdb" {
+  security_group_id            = aws_security_group.nlb_managed.id
+  description                  = "HTTPS from the ccms-ebs DB tier"
+  ip_protocol                  = "tcp"
+  from_port                    = 443
+  to_port                      = 443
+  referenced_security_group_id = data.aws_security_group.ebsdb.id
+}
+
 resource "aws_vpc_security_group_ingress_rule" "nlb_managed_ssl_port_private" {
   for_each = toset(local.private_subnets_cidr_blocks)
 
@@ -267,4 +276,10 @@ resource "aws_vpc_security_group_egress_rule" "efs_egress_all" {
   description       = "Allow all outbound traffic"
   ip_protocol       = "-1"
   cidr_ipv4         = "0.0.0.0/0"
+}
+
+# EBS DB tier SG, managed in the ccms-feasibility/ccms-ebs stack
+data "aws_security_group" "ebsdb" {
+  vpc_id = data.aws_vpc.shared.id
+  name   = "ccms-ebs-${local.env_label}-ebsdb-sg"
 }
