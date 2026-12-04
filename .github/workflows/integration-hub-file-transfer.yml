@@ -49,6 +49,7 @@ jobs:
   test-candidate:
     name: Identify a test deployment
     needs: strategy
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -98,6 +99,7 @@ jobs:
     name: File-transfer integration tests
     needs: [test-candidate, terraform]
     if: >-
+      github.event_name != 'push' &&
       needs.terraform.result == 'success' &&
       needs.test-candidate.outputs.run-tests == 'true' &&
       (github.event_name != 'pull_request' ||
