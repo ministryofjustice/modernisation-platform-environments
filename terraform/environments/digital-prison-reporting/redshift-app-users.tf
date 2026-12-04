@@ -61,7 +61,7 @@ resource "aws_iam_policy" "redshift_secret" {
   policy      = data.aws_iam_policy_statement.redshift_secret.json
 }
 
-data "aws_iam_policy_statement" "redshift_secret" {
+data "aws_iam_policy_document" "redshift_secret" {
   for_each = aws_secretsmanager_secret_version.redshift_app_user
 
   statement {
