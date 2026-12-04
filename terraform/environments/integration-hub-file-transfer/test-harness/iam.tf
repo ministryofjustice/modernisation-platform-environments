@@ -68,7 +68,7 @@ data "aws_iam_policy_document" "test_harness_trust" {
 module "iam_role_test_harness" {
   #checkov:skip=CKV_TF_1:Module registry does not support commit hashes for versions
   source  = "terraform-aws-modules/iam/aws//modules/iam-role"
-  version = "6.8.2"
+  version = "6.11.3"
 
   create          = local.create_test_harness
   use_name_prefix = false
@@ -276,7 +276,7 @@ data "aws_iam_policy_document" "test_harness_permissions" {
 module "iam_policy_test_harness" {
   #checkov:skip=CKV_TF_1:Module registry does not support commit hashes for versions
   source  = "terraform-aws-modules/iam/aws//modules/iam-policy"
-  version = "6.8.2"
+  version = "6.11.3"
 
   create      = local.create_test_harness
   name        = local.test_harness_iam_name
