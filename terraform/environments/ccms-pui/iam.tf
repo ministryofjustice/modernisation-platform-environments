@@ -62,6 +62,8 @@ resource "aws_iam_policy" "ecs_cloudwatch_kms_policy" {
             "kms:CallerAccount": "${data.aws_caller_identity.current.account_id}"
           }
         }
+      }
+    ]
   }
 EOF
 }
