@@ -8,8 +8,6 @@ resource "aws_lb" "this" {
   subnets                    = var.subnet_ids
   drop_invalid_header_fields = var.drop_invalid_header_fields
   enable_deletion_protection = var.enable_deletion_protection
-
-  tags = var.tags
 }
 
 resource "aws_lb_listener" "ldap" {
@@ -22,12 +20,7 @@ resource "aws_lb_listener" "ldap" {
     target_group_arn = aws_lb_target_group.this.arn
   }
 
-  tags = merge(
-    var.tags,
-    {
-      Name = var.app_name
-    }
-  )
+  tags = { Name = var.app_name }
 }
 
 resource "aws_lb_listener" "ldaps" {
@@ -45,12 +38,7 @@ resource "aws_lb_listener" "ldaps" {
 
   certificate_arn = var.certificate_arn
 
-  tags = merge(
-    var.tags,
-    {
-      Name = var.app_name
-    }
-  )
+  tags = { Name = var.app_name }
 }
 
 resource "aws_lb_target_group" "this" {
@@ -80,12 +68,7 @@ resource "aws_lb_target_group" "this" {
     protocol            = "TCP"
   }
 
-  tags = merge(
-    var.tags,
-    {
-      Name = var.app_name
-    }
-  )
+  tags = { Name = var.app_name }
 }
 
 # Internal DNS name for LDAP load balancer - Internal LDAP consumers will use this

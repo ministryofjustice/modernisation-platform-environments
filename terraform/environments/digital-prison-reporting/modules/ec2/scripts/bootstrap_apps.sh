@@ -72,19 +72,26 @@ fi
 sudo yum -y install wget unzip jq
 
 # Setup Oracle Client Tools
-sudo yum install https://yum.oracle.com/repo/OracleLinux/OL7/oracle/instantclient21/x86_64/getPackage/oracle-instantclient-basic-21.8.0.0.0-1.x86_64.rpm
-sudo yum install https://yum.oracle.com/repo/OracleLinux/OL7/oracle/instantclient21/x86_64/getPackage/oracle-instantclient-tools-21.8.0.0.0-1.x86_64.rpm
-sudo yum install https://yum.oracle.com/repo/OracleLinux/OL7/oracle/instantclient21/x86_64/getPackage/oracle-instantclient-devel-21.8.0.0.0-1.x86_64.rpm
-sudo yum install https://yum.oracle.com/repo/OracleLinux/OL7/oracle/instantclient21/x86_64/getPackage/oracle-instantclient-sqlplus-21.8.0.0.0-1.x86_64.rpm
+# Using || true so a failure here (e.g. OL7 RPMs unavailable on AL2023)
+# does not abort the script before the port-forwarder scripts are written.
+sudo yum install -y https://yum.oracle.com/repo/OracleLinux/OL7/oracle/instantclient21/x86_64/getPackage/oracle-instantclient-basic-21.8.0.0.0-1.x86_64.rpm || true
+sudo yum install -y https://yum.oracle.com/repo/OracleLinux/OL7/oracle/instantclient21/x86_64/getPackage/oracle-instantclient-tools-21.8.0.0.0-1.x86_64.rpm || true
+sudo yum install -y https://yum.oracle.com/repo/OracleLinux/OL7/oracle/instantclient21/x86_64/getPackage/oracle-instantclient-devel-21.8.0.0.0-1.x86_64.rpm || true
+sudo yum install -y https://yum.oracle.com/repo/OracleLinux/OL7/oracle/instantclient21/x86_64/getPackage/oracle-instantclient-sqlplus-21.8.0.0.0-1.x86_64.rpm || true
 echo "Oracle Client Libs Installed okay !"
 
 # Install SSM Agent, if it is not installed already
 cd /tmp
-rpm -qa | grep amazon-ssm-agent || yum install -y https://s3.amazonaws.com/ec2-downloads-windows/SSMAgent/latest/linux_amd64/amazon-ssm-agent.rpm
+rpm -qa | grep amazon-ssm-agent || yum install -y https://s3.amazonaws.com/ec2-downloads-windows/SSMAgent/latest/linux_amd64/amazon-ssm-agent.rpm || true
 echo "SSM Agent Libs Installed okay !"
 
 # Install Postgresql
-sudo amazon-linux-extras install postgresql10
+# amazon-linux-extras is only available on AL2; guard against AL2023 where it does not exist.
+if command -v amazon-linux-extras &> /dev/null; then
+  sudo amazon-linux-extras install -y postgresql10 || true
+else
+  echo "amazon-linux-extras not available (AL2023 detected), skipping postgresql10 install"
+fi
 
 # CLI Install
 echo "Seup AWSCLI V2....."

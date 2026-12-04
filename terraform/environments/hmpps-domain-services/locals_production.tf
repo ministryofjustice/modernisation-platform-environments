@@ -19,26 +19,10 @@ locals {
   baseline_production = {
 
     acm_certificates = {
-      remote_desktop_wildcard_and_planetfm_cert_v2 = {
-        cloudwatch_metric_alarms            = module.baseline_presets.cloudwatch_metric_alarms.acm
-        domain_name                         = "modernisation-platform.service.justice.gov.uk"
-        external_validation_records_created = true
-        subject_alternate_names = [
-          "*.hmpps-domain-services.hmpps-production.modernisation-platform.service.justice.gov.uk",
-          "*.hmpps-domain.service.justice.gov.uk",
-          "hmpps-az-gw1.justice.gov.uk",
-          "*.hmpps-az-gw1.justice.gov.uk",
-          "*.planetfm.service.justice.gov.uk",
-          "cafmtx.az.justice.gov.uk",
-        ]
-        tags = {
-          description = "wildcard cert for hmpps domain load balancer"
-        }
-      }
       remote_desktop_wildcard_and_planetfm_cert_v4 = {
         cloudwatch_metric_alarms            = module.baseline_presets.cloudwatch_metric_alarms.acm
         domain_name                         = "*.hmpps-domain.service.justice.gov.uk"
-        external_validation_records_created = false
+        external_validation_records_created = true
         subject_alternate_names = [
           "*.hmpps-domain-services.hmpps-production.modernisation-platform.service.justice.gov.uk",
           "*.planetfm.service.justice.gov.uk",
@@ -160,7 +144,7 @@ locals {
         }
         listeners = merge(local.lbs.public.listeners, {
           https = merge(local.lbs.public.listeners.https, {
-            certificate_names_or_arns = ["remote_desktop_wildcard_and_planetfm_cert_v2"]
+            certificate_names_or_arns = ["remote_desktop_wildcard_and_planetfm_cert_v4"]
 
             alarm_target_group_names = [
               "pd-rdgw-1-http",
@@ -194,25 +178,6 @@ locals {
                       "rdweb1.hmpps-domain.service.justice.gov.uk",
                       "cafmtx.planetfm.service.justice.gov.uk",
                       "cafmtx.az.justice.gov.uk",
-                    ]
-                  }
-                }]
-              }
-              eol = {
-                priority = 300
-                actions = [{
-                  type = "fixed-response"
-                  fixed_response = {
-                    content_type = "text/html"
-                    message_body = file("templates/eol.html")
-                    status_code  = "200"
-                  }
-                }]
-                conditions = [{
-                  host_header = {
-                    values = [
-                      "eol.hmpps-domain.service.justice.gov.uk",
-                      "hmpps-az-gw1.justice.gov.uk",
                     ]
                   }
                 }]
@@ -292,7 +257,6 @@ locals {
         ]
 
         lb_alias_records = [
-          { name = "eol", type = "A", lbs_map_key = "public" },
           { name = "maintenance", type = "A", lbs_map_key = "public" },
           { name = "rdgateway1", type = "A", lbs_map_key = "public" },
           { name = "rdweb1", type = "A", lbs_map_key = "public" },
@@ -309,9 +273,10 @@ locals {
     }
 
     secretsmanager_secrets = {
-      "/microsoft/AD/azure.hmpp.root" = local.secretsmanager_secrets.domain
-      "/GFSL"                         = local.secretsmanager_secrets.gfsl
-      "/DSO"                          = local.secretsmanager_secrets.dso
+      "/azure-backup/dso-passwords-prod" = local.secretsmanager_secrets.azure_dso_passwords
+      "/microsoft/AD/azure.hmpp.root"    = local.secretsmanager_secrets.domain
+      "/GFSL"                            = local.secretsmanager_secrets.gfsl
+      "/DSO"                             = local.secretsmanager_secrets.dso
     }
   }
 }

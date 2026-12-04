@@ -90,7 +90,7 @@ resource "aws_vpc_security_group_ingress_rule" "ppud_db_ingress" {
 module "ppud_rds_export" {
   count = local.is-test ? 0 : 1
 
-  source = "git::https://github.com/ministryofjustice/terraform-rds-export?ref=72e4efe0d64d88b3e457af1439a991c9d780f218"
+  source = "git::https://github.com/ministryofjustice/terraform-rds-export?ref=e028bd174a9f59c5aceeeeb86e19b307f92cc88c"
 
   providers = {
     aws = aws
