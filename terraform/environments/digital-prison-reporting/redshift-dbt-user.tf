@@ -1,13 +1,26 @@
 # TEMPORARY — delete once dbt uses one Redshift user per domain.
 # Dev only. Passwordless: GitHub Actions gets temporary credentials with
 # redshift:GetClusterCredentials. No static password is stored or set.
-# Source-schema SELECT grants still belong with the transfer-component migrations.
+# Read grants on the source schemas are applied here only because the user is temporary.
+# For the permanent per-domain users they belong in the transfer-component migrations,
+# which own the tables (and can set default privileges for tables added later).
 
 locals {
   # Keyed so a second temporary user can be added without rewriting the resources.
   redshift_dbt_users = local.environment == "development" ? {
     datahub = "dbt_datahub"
   } : {}
+
+  # Source schemas the dbt models read from. TEMPORARY, removed with the user.
+  redshift_dbt_source_schemas = ["prisons", "probation"]
+
+  # One entry per user and schema, e.g. "datahub-prisons".
+  redshift_dbt_read_grants = merge([
+    for key, user in local.redshift_dbt_users : {
+      for schema in local.redshift_dbt_source_schemas :
+      "${key}-${schema}" => { user = user, schema = schema }
+    }
+  ]...)
 }
 
 resource "aws_secretsmanager_secret" "redshift_dbt_user" {
@@ -66,4 +79,30 @@ resource "aws_redshiftdata_statement" "grant_dbt_user_create" {
   sql                = "GRANT CREATE ON DATABASE datamart TO ${each.value};"
 
   depends_on = [aws_redshiftdata_statement.create_dbt_user]
+}
+
+# USAGE lets the user see the schema; SELECT lets it read the tables that exist today.
+# Tables created later are not covered (needs ALTER DEFAULT PRIVILEGES by the schema owner).
+resource "aws_redshiftdata_statement" "grant_dbt_user_schema_usage" {
+  for_each = local.redshift_dbt_read_grants
+
+  cluster_identifier = module.datamart.cluster_identifier
+  database           = "datamart"
+  db_user            = "dpruser"
+  statement_name     = "grant-${each.key}-dbt-usage-${local.environment}"
+  sql                = "GRANT USAGE ON SCHEMA ${each.value.schema} TO ${each.value.user};"
+
+  depends_on = [aws_redshiftdata_statement.create_dbt_user]
+}
+
+resource "aws_redshiftdata_statement" "grant_dbt_user_schema_select" {
+  for_each = local.redshift_dbt_read_grants
+
+  cluster_identifier = module.datamart.cluster_identifier
+  database           = "datamart"
+  db_user            = "dpruser"
+  statement_name     = "grant-${each.key}-dbt-select-${local.environment}"
+  sql                = "GRANT SELECT ON ALL TABLES IN SCHEMA ${each.value.schema} TO ${each.value.user};"
+
+  depends_on = [aws_redshiftdata_statement.grant_dbt_user_schema_usage]
 }
