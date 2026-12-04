@@ -1,4 +1,5 @@
 locals {
+  environment = ["test"]
   business_unit       = var.networking[0].business-unit
   region              = "eu-west-2"
   availability_zone_1 = "eu-west-2b"
@@ -139,16 +140,16 @@ module "ec2_test_instance" {
   source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance"
 
   providers = {
-    aws.core-vpc = aws.core-vpc # core-vpc-(environment) holds the networking for all accounts
+    aws.core-vpc = is-test # core-vpc-(environment) holds the networking for all accounts
   }
-  count = local.is-test ? 1 : 0
+
   for_each = try(local.ec2_test.ec2_test_instances, {})
 
   name = each.key
 
   ami_name                      = each.value.ami_name
   ami_owner                     = try(each.value.ami_owner, "laa-data-factory-test")
-  instance                      = merge(local.ec2_test.ec2_test_instances, lookup(each.value, "instance", {}))
+  instance                      = merge(local.ec2_test.instance, lookup(each.value, "instance", {}))
   ebs_volumes_copy_all_from_ami = try(each.value.ebs_volumes_copy_all_from_ami, true)
   //ebs_kms_key_id                = module.environment.kms_keys["ebs"].arn
   ebs_volume_config             = lookup(each.value, "ebs_volume_config", {})
