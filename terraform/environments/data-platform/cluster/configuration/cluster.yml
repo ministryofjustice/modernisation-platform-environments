@@ -31,6 +31,7 @@ environment:
       kube_prometheus_stack: "93.4.0"
       kyverno: "3.9.0"
       metrics_server: "3.14.0"
+      tetragon: "1.8.0"
     kyverno_policies:
       validation_action: "Audit"
       excluded_namespaces:
