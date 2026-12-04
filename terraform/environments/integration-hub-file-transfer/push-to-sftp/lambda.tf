@@ -9,7 +9,7 @@ data "aws_kms_key" "logs" {
 module "lambda_file_mover" {
   #checkov:skip=CKV_TF_1:Module registry does not support commit hashes for versions
   source  = "terraform-aws-modules/lambda/aws"
-  version = "8.9.0"
+  version = "8.13.3"
 
   architectures                     = ["arm64"]
   attach_tracing_policy             = true
@@ -99,7 +99,7 @@ module "lambda_file_mover" {
 module "lambda_dlq_reporter" {
   #checkov:skip=CKV_TF_1:Module registry does not support commit hashes for versions
   source  = "terraform-aws-modules/lambda/aws"
-  version = "8.9.0"
+  version = "8.13.3"
 
   architectures                     = ["arm64"]
   attach_tracing_policy             = true

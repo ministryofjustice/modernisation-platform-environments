@@ -8,8 +8,6 @@ data "aws_ami" "oracle_db" {
     name   = "name"
     values = ["delius_core_ol_8_5_oracle_db_19c_patch*"]
   }
-
-  depends_on = [local.iam_role_dependency]
 }
 
 # this is the code to find the pinned AMI if the environment is configured to use pinned AMIs.

@@ -53,13 +53,7 @@ resource "aws_s3_object" "user_public_keys" {
   content    = each.value
   kms_key_id = var.account_config.kms_keys.general_shared
 
-  tags = merge(
-    var.tags,
-    {
-      Name = "${var.account_info.application_name}-${var.env_name}-${each.key}-${var.db_suffix}-publickey"
-    }
-  )
-
+  tags = { Name = "${var.account_info.application_name}-${var.env_name}-${each.key}-${var.db_suffix}-publickey" }
 }
 
 data "aws_iam_policy_document" "db_ssh_keys_s3_policy_document" {

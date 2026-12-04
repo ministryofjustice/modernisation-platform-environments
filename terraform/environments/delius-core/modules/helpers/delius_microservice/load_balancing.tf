@@ -22,7 +22,6 @@ resource "aws_lb_target_group" "frontend" {
   target_type                   = "ip"
   deregistration_delay          = 30
   load_balancing_algorithm_type = "round_robin"
-  tags                          = var.tags
 
   stickiness {
     enabled = var.alb_stickiness_enabled
@@ -113,14 +112,12 @@ resource "aws_lb" "delius_microservices" {
   subnets                    = var.account_config.private_subnet_ids
   enable_deletion_protection = false
   drop_invalid_header_fields = true
-  tags                       = var.tags
 }
 
 resource "aws_security_group" "delius_microservices_service_nlb" {
   name        = "${var.name}-${var.env_name}-service-nlb"
   description = "Security group for delius microservices service load balancer"
   vpc_id      = var.account_info.vpc_id
-  tags        = var.tags
   lifecycle {
     create_before_destroy = true
   }
@@ -152,7 +149,6 @@ resource "aws_lb_target_group" "service" {
   protocol             = "TCP"
   vpc_id               = var.account_info.vpc_id
   deregistration_delay = var.deregistration_delay
-  tags                 = var.tags
 }
 
 resource "aws_lb_listener" "services" {

@@ -36,7 +36,8 @@ variable "deregistration_delay" {
 }
 
 variable "tags" {
-  type = any
+  type    = any
+  default = {}
 }
 
 variable "vpc_id" {

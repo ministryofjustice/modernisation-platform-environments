@@ -38,18 +38,25 @@ resource "aws_db_parameter_group" "vcms" {
   name   = "${local.app_config.db_name}-${join("-", slice(split(".", local.app_config.db_engine_version), 0, 2))}"
   family = "mariadb${join(".", slice(split(".", local.app_config.db_engine_version), 0, 2))}"
 
-  parameter {
-    name  = "slow_query_log"
-    value = "1"
+  # TODO: Review engine version
+  dynamic "parameter" {
+    for_each = startswith(local.app_config.db_engine_version, "10.11") ? {
+      general_log = "1"
+      log_output  = "TABLE"
+      } : startswith(local.app_config.db_engine_version, "10.5") ? {
+      slow_query_log = "1"
+      general_log    = "1"
+      log_output     = "FILE"
+    } : {}
+
+    content {
+      name  = parameter.key
+      value = parameter.value
+
+      apply_method = parameter.key == "log_output" && startswith(local.app_config.db_engine_version, "10.11") ? "pending-reboot" : null
+    }
   }
-  parameter {
-    name  = "general_log"
-    value = "1"
-  }
-  parameter {
-    name  = "log_output"
-    value = "FILE"
-  }
+
   tags = local.tags
 }
 

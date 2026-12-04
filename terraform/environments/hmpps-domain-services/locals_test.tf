@@ -250,7 +250,8 @@ locals {
     }
 
     secretsmanager_secrets = {
-      "/microsoft/AD/azure.noms.root" = local.secretsmanager_secrets.domain
+      "/azure-backup/dso-passwords-devtest" = local.secretsmanager_secrets.azure_dso_passwords
+      "/microsoft/AD/azure.noms.root"       = local.secretsmanager_secrets.domain
     }
   }
 }

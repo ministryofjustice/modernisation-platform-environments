@@ -3,7 +3,6 @@ resource "aws_cloudwatch_log_group" "ecs" {
   #checkov:skip=CKV_AWS_338: "Log retention varies by env"
   name              = "${var.env_name}-${var.name}"
   retention_in_days = var.log_retention
-  tags              = var.tags
 }
 
 resource "aws_cloudwatch_dashboard" "ecs_rds" {
