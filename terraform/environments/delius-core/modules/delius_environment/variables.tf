@@ -67,7 +67,7 @@ variable "db_backup_config" {
 }
 
 variable "tags" {
-  type    = any
+  type = any
 }
 
 variable "platform_vars" {
