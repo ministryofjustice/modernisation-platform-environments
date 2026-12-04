@@ -1,0 +1,65 @@
+---
+# Security agent: schedule ahead of workloads and avoid eviction under node pressure
+priorityClassName: system-node-critical
+
+# The chart's default "operator: Exists" toleration is kept so the agent runs on every node pool
+
+tetragon:
+  clusterName: ${cluster_name}
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  # Required by the policy library's SUID, file capability, fileless and deleted binary detections
+  enableProcessCred: true
+  # Rotated export files stay on the node's /var/run tmpfs until removed
+  exportFileCompress: true
+  # Narrower than the chart default, which also drops host and kube-system kprobe events (kernel module, BPF).
+  # Host runc raises privileges on every container start and exec; Cilium loads BPF for every pod.
+  exportDenyList: |-
+    {"health_check":true}
+    {"namespace":["", "kube-system"],"event_set":["PROCESS_EXEC","PROCESS_EXIT"]}
+    {"namespace":[""],"binary_regex":["(?:^|/)runc$"]}
+    {"namespace":["kube-system"],"binary_regex":["(?:^|/)cilium-agent$"],"event_set":["PROCESS_KPROBE"]}
+  # Keeps events within the 200 fields Logs Insights discovers; a parent's pod is always the process's pod.
+  # Exit events repeat their exec event, so only the fields needed to correlate them are kept.
+  fieldFilters: |-
+    {"fields":"parent.cap,parent.pod","action":"EXCLUDE"}
+    {"event_set":["PROCESS_EXIT"],"fields":"process.exec_id,process.pid,process.binary,process.arguments,process.pod.namespace,process.pod.name,signal,status","action":"INCLUDE"}
+  # Capture groups are replaced with "*****" before events leave the node
+  redactionFilters: |-
+    {"redact":["(?i)--?(?:password|passwd|pwd|secret|token|api[-_]?key|access[-_]?key|secret[-_]?key|client[-_]?secret|private[-_]?key)(?:\\s+|=)(\\S+)"]}
+    {"redact":["[a-zA-Z][a-zA-Z0-9+.-]*://[^\\s:/@]+:([^\\s@/]+)@"]}
+    {"redact":["(?i)authorization:\\s*(?:bearer|basic)\\s+(\\S+)"]}
+  prometheus:
+    # pod and binary labels create unbounded series in Amazon Managed Prometheus
+    metricsLabelFilter: "namespace,workload"
+    serviceMonitor:
+      enabled: true
+  # Unauthenticated debug endpoint on the host network
+  gops:
+    enabled: false
+
+# Helm installs the CRDs so TracingPolicies can be applied in the same run, leaving the operator with nothing to do
+crds:
+  installMethod: helm
+
+tetragonOperator:
+  enabled: false
+
+export:
+  # Runs as root to read the 0600 export file, which needs no capabilities as its owner
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
