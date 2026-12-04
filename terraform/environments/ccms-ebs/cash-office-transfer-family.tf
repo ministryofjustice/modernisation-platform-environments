@@ -237,7 +237,7 @@ data "aws_identitystore_group" "transfer_users" {
   alternate_identifier {
     unique_attribute {
       attribute_path  = "DisplayName"
-      attribute_value = "azure-aws-sso-laa-ccms-ebs-s3-cashoffice-testers"
+      attribute_value = "azure-aws-sso-laa-ccms-ebs-s3-testers-cashoffice"
     }
   }
 }
