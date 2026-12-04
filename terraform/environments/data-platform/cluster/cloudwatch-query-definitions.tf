@@ -2,14 +2,14 @@ locals {
   # Fluent Bit's kubernetes filter nests each Tetragon event under `data`
   tetragon_query_definitions = {
     "process-executions" = <<-EOT
-      fields @timestamp, data.node_name, data.process_exec.process.pod.namespace as namespace, data.process_exec.process.pod.name as pod, data.process_exec.process.binary as binary, data.process_exec.process.arguments as arguments
+      fields @timestamp, data.node_name, data.process_exec.process.pod.namespace as namespace, data.process_exec.process.pod.name as pod, data.process_exec.process.binary as binary
       | filter ispresent(data.process_exec.process.binary)
       | sort @timestamp desc
       | limit 1000
     EOT
 
     "execution-from-temporary-paths" = <<-EOT
-      fields @timestamp, data.node_name, data.process_exec.process.pod.namespace as namespace, data.process_exec.process.pod.name as pod, data.process_exec.process.binary as binary, data.process_exec.process.arguments as arguments
+      fields @timestamp, data.node_name, data.process_exec.process.pod.namespace as namespace, data.process_exec.process.pod.name as pod, data.process_exec.process.binary as binary
       | filter data.process_exec.process.binary like /^\/(tmp|var\/tmp|dev\/shm)\//
       | sort @timestamp desc
       | limit 1000
@@ -17,14 +17,14 @@ locals {
 
     # SUID/SGID and file capability executions, plus fileless or deleted binaries
     "privileged-binary-executions" = <<-EOT
-      fields @timestamp, data.node_name, data.process_exec.process.pod.namespace as namespace, data.process_exec.process.pod.name as pod, data.process_exec.process.binary as binary, data.process_exec.process.arguments as arguments, data.process_exec.process.process_credentials.uid as uid, data.process_exec.process.process_credentials.euid as euid
+      fields @timestamp, data.node_name, data.process_exec.process.pod.namespace as namespace, data.process_exec.process.pod.name as pod, data.process_exec.process.binary as binary, data.process_exec.process.process_credentials.uid as uid, data.process_exec.process.process_credentials.euid as euid
       | filter ispresent(data.process_exec.process.binary_properties.setuid) or ispresent(data.process_exec.process.binary_properties.setgid) or ispresent(data.process_exec.process.binary_properties.privileges_changed.0) or data.process_exec.process.binary_properties.file.inode.links = 0
       | sort @timestamp desc
       | limit 1000
     EOT
 
     "shell-executions" = <<-EOT
-      fields @timestamp, data.node_name, data.process_exec.process.pod.namespace as namespace, data.process_exec.process.pod.name as pod, data.process_exec.process.binary as binary, data.process_exec.process.arguments as arguments
+      fields @timestamp, data.node_name, data.process_exec.process.pod.namespace as namespace, data.process_exec.process.pod.name as pod, data.process_exec.process.binary as binary
       | filter data.process_exec.process.binary like /\/(bash|dash|sh|zsh|ksh|ash|fish)$/
       | sort @timestamp desc
       | limit 1000

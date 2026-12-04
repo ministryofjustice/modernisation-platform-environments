@@ -24,15 +24,11 @@ tetragon:
     {"namespace":[""],"binary_regex":["(?:^|/)runc$"]}
     {"namespace":["kube-system"],"binary_regex":["(?:^|/)cilium-agent$"],"event_set":["PROCESS_KPROBE"]}
   # Keeps events within the 200 fields Logs Insights discovers; a parent's pod is always the process's pod.
+  # Omit command lines and ancestor data because arguments can contain secrets that regexes miss.
   # Exit events repeat their exec event, so only the fields needed to correlate them are kept.
   fieldFilters: |-
-    {"fields":"parent.cap,parent.pod","action":"EXCLUDE"}
-    {"event_set":["PROCESS_EXIT"],"fields":"process.exec_id,process.pid,process.binary,process.arguments,process.pod.namespace,process.pod.name,signal,status","action":"INCLUDE"}
-  # Capture groups are replaced with "*****" before events leave the node
-  redactionFilters: |-
-    {"redact":["(?i)--?(?:password|passwd|pwd|secret|token|api[-_]?key|access[-_]?key|secret[-_]?key|client[-_]?secret|private[-_]?key)(?:\\s+|=)(\\S+)"]}
-    {"redact":["[a-zA-Z][a-zA-Z0-9+.-]*://[^\\s:/@]+:([^\\s@/]+)@"]}
-    {"redact":["(?i)authorization:\\s*(?:bearer|basic)\\s+(\\S+)"]}
+    {"fields":"parent.cap,parent.pod,process.arguments,parent.arguments,ancestors","action":"EXCLUDE"}
+    {"event_set":["PROCESS_EXIT"],"fields":"process.exec_id,process.pid,process.binary,process.pod.namespace,process.pod.name,signal,status","action":"INCLUDE"}
   prometheus:
     # pod and binary labels create unbounded series in Amazon Managed Prometheus
     metricsLabelFilter: "namespace,workload"
