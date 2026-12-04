@@ -34,12 +34,39 @@ data "aws_security_group" "sftp_ecs_tasks_security_group" {
   }
 }
 
+data "aws_security_group" "sg_ebsdb_nlb" {
+  vpc_id = data.aws_vpc.shared.id
+  filter {
+    name   = "tag:Name"
+    values = ["sg-${local.application_name}-db-nlb"]
+  }
+}
+
+data "aws_security_group" "ec2_sg_ebsapps" {
+  vpc_id = data.aws_vpc.shared.id
+  filter {
+    name   = "tag:Name"
+    values = ["sg-${local.application_name}-${local.environment}-ebsapps"]
+  }
+}
+
+data "aws_security_group" "ec2_sg_ebsdb" {
+  vpc_id = data.aws_vpc.shared.id
+  filter {
+    name   = "tag:Name"
+    values = ["sg-${local.application_name}-${local.environment}-ebsdb"]
+  }
+}
+
 locals {
   excluded_sgs = [
     data.aws_security_group.sftp_process_file_from_bucket_lambda_sg.id,
     data.aws_security_group.sftp_load_balancer.id,
     data.aws_security_group.sftp_cluster_ec2.id,
     data.aws_security_group.sftp_ecs_tasks_security_group.id,
+    data.aws_security_group.sg_ebsdb_nlb.id,
+    data.aws_security_group.ec2_sg_ebsapps.id,
+    data.aws_security_group.ec2_sg_ebsdb.id,
   ]
 }
 
@@ -88,4 +115,3 @@ resource "aws_security_group_rule" "all_internal_egress_traffic" {
     create_before_destroy = true
   }
 }
-
