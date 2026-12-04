@@ -158,6 +158,15 @@ resource "aws_vpc_security_group_ingress_rule" "ecs_tasks_managed_from_nlb_manag
   referenced_security_group_id = aws_security_group.nlb_managed.id
 }
 
+resource "aws_vpc_security_group_ingress_rule" "ecs_tasks_managed_from_ecs_tasks_admin" {
+  security_group_id            = aws_security_group.ecs_tasks_managed.id
+  description                  = "Managed SSL port from the admin ECS task (WebLogic domain/cluster coordination)"
+  ip_protocol                  = "tcp"
+  from_port                    = local.application_data.accounts[local.environment].managed_ssl_port
+  to_port                      = local.application_data.accounts[local.environment].managed_ssl_port
+  referenced_security_group_id = aws_security_group.ecs_tasks_admin.id
+}
+
 resource "aws_vpc_security_group_egress_rule" "ecs_tasks_managed_egress_all" {
   security_group_id = aws_security_group.ecs_tasks_managed.id
   description       = "Allow all outbound traffic"
