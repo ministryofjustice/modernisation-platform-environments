@@ -19,17 +19,20 @@ resource "aws_mwaa_environment" "main" {
 
   webserver_access_mode = "PRIVATE_ONLY"
 
-  airflow_configuration_options = {
-    "celery.worker_autoscale"            = local.environment_configuration.airflow_celery_worker_autoscale
-    "core.dagbag_import_timeout"         = local.environment_configuration.airflow_dagbag_import_timeout
-    "secrets.backend"                    = "airflow.providers.amazon.aws.secrets.secrets_manager.SecretsManagerBackend"
-    "secrets.backend_kwargs"             = "{\"connections_prefix\": \"airflow/connections\", \"variables_prefix\": \"airflow/variables\"}"
-    "email.email_conn_id"                = "smtp_default"
-    "email.from_email"                   = "noreply@${local.environment_configuration.route53_zone}"
-    "webserver.warn_deployment_exposure" = 0
-    "webserver.base_url"                 = "airflow.${local.environment_configuration.route53_zone}"
-    "webserver.instance_name"            = local.environment_configuration.airflow_webserver_instance_name
-  }
+  airflow_configuration_options = merge(
+    {
+      "celery.worker_autoscale"            = local.environment_configuration.airflow_celery_worker_autoscale
+      "core.dagbag_import_timeout"         = local.environment_configuration.airflow_dagbag_import_timeout
+      "secrets.backend"                    = "airflow.providers.amazon.aws.secrets.secrets_manager.SecretsManagerBackend"
+      "secrets.backend_kwargs"             = "{\"connections_prefix\": \"airflow/connections\", \"variables_prefix\": \"airflow/variables\"}"
+      "email.email_conn_id"                = "smtp_default"
+      "email.from_email"                   = "noreply@${local.environment_configuration.route53_zone}"
+      "webserver.warn_deployment_exposure" = 0
+      "webserver.base_url"                 = "airflow.${local.environment_configuration.route53_zone}"
+     "webserver.instance_name"            = local.environment_configuration.airflow_webserver_instance_name
+    },
+    try(local.environment_configuration.airflow_extra_configuration_options, {})
+  )
 
   network_configuration {
     security_group_ids = [module.mwaa_security_group.security_group_id]
