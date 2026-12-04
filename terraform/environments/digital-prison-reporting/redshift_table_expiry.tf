@@ -72,13 +72,14 @@ data "aws_iam_policy_document" "redshift_expiry_lambda_dataapi_access" {
 }
 
 module "step_function_notification_lambda_trigger" {
-  source = "./modules/lambda_trigger"
+  for_each = module.redshift_table_expiry_lambda
+  source   = "./modules/lambda_trigger"
 
   enable_lambda_trigger = local.lambda_redshift_table_expiry_enabled
 
-  event_name           = local.lambda_redshift_table_expiry_name
-  lambda_function_arn  = module.redshift_table_expiry_lambda.lambda_function
-  lambda_function_name = module.redshift_table_expiry_lambda.lambda_name
+  event_name           = each.value.name
+  lambda_function_arn  = each.value.lambda_function
+  lambda_function_name = each.value.lambda_name
 
   trigger_schedule_expression = local.lambda_redshift_table_expiry_schedule_expression
 }
