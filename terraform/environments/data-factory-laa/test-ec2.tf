@@ -61,26 +61,26 @@ locals {
         ami_name  = "RHEL-7.9_HVM-*"
         ami_owner = "309956199498"
       }
-      example-test-2 = {
-        tags = {
-          server-type = "private"
-          description = "Standalone EC2 for testing RHEL7.9 NDH EMS"
-          monitored   = false
-          os-type     = "Linux"
-          component   = "ndh"
-          environment = "test"
-        }
-        ebs_volumes = {
-          "/dev/sda1" = { kms_key_id = data.aws_kms_key.default_ebs.arn }
-        }
-        ami_name  = "RHEL-7.9_HVM-*"
-        ami_owner = "309956199498"
-      }
+      # example-test-2 = {
+      #   tags = {
+      #     server-type = "private"
+      #     description = "Standalone EC2 for testing RHEL7.9 NDH EMS"
+      #     monitored   = false
+      #     os-type     = "Linux"
+      #     component   = "ndh"
+      #     environment = "test"
+      #   }
+      #   ebs_volumes = {
+      #     "/dev/sda1" = { kms_key_id = data.aws_kms_key.default_ebs.arn }
+      #   }
+      #   ami_name  = "RHEL-7.9_HVM-*"
+      #   ami_owner = "309956199498"
+      # }
     }
     ec2_test_autoscaling_groups = {
       dev-rh-rhel79 = {
         tags = {
-          description = "For testing official RedHat RHEL7.9 image"
+          //description = "For testing official RedHat RHEL7.9 image"
           monitored   = false
           os-type     = "Linux"
           component   = "test"
@@ -147,10 +147,10 @@ module "ec2_test_instance" {
   name = each.key
 
   ami_name                      = each.value.ami_name
-  ami_owner                     = try(each.value.ami_owner, "core-shared-services-production")
+  ami_owner                     = try(each.value.ami_owner, "laa-data-factory-test")
   instance                      = merge(local.ec2_test.instance, lookup(each.value, "instance", {}))
   ebs_volumes_copy_all_from_ami = try(each.value.ebs_volumes_copy_all_from_ami, true)
-  ebs_kms_key_id                = module.environment.kms_keys["ebs"].arn
+  //ebs_kms_key_id                = module.environment.kms_keys["ebs"].arn
   ebs_volume_config             = lookup(each.value, "ebs_volume_config", {})
   ebs_volumes                   = lookup(each.value, "ebs_volumes", {})
   ebs_volume_tags               = lookup(each.value, "ebs_volume_tags", {})
@@ -159,14 +159,14 @@ module "ec2_test_instance" {
   route53_records               = merge(local.ec2_test.route53_records, lookup(each.value, "route53_records", {}))
 
   iam_resource_names_prefix = "ec2-test-instance"
-  instance_profile_policies = local.ec2_common_managed_policies
+  //instance_profile_policies = local.ec2_common_managed_policies
 
   business_unit            = local.business_unit
   application_name         = local.application_name
   environment              = local.environment
   region                   = local.region
   availability_zone        = local.availability_zone_1
-  subnet_id                = module.environment.subnet["private"][local.availability_zone_1].id
+  //subnet_id                = module.environment.subnet["private"][local.availability_zone_1].id
   tags                     = merge(local.tags, local.ec2_test.tags, try(each.value.tags, {}))
   account_ids_lookup       = local.environment_management.account_ids
   cloudwatch_metric_alarms = {}
