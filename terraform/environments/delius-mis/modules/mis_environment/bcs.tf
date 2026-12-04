@@ -78,7 +78,7 @@ resource "aws_vpc_security_group_ingress_rule" "bcs_win_ec2" {
 }
 
 module "bcs_instance" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=feature/add-ami-filter-for-production-tag"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=0275d4d65ca2c88cb773d9be41fe3a77ce85973f" # v4.3.2
 
   count = var.bcs_config.instance_count
 
@@ -141,7 +141,7 @@ module "bcs_instance" {
 }
 
 module "bcs_win_instance" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=feature/add-ami-filter-for-production-tag"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=0275d4d65ca2c88cb773d9be41fe3a77ce85973f" # v4.3.2
 
   count = var.bcs_config_win != null ? var.bcs_config_win.instance_count : 0
 

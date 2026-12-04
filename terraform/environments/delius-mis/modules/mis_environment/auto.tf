@@ -12,7 +12,7 @@ resource "aws_vpc_security_group_egress_rule" "auto_all_outbound" {
 }
 
 module "auto_instance" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=feature/add-ami-filter-for-production-tag" # v4.3.0
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=0275d4d65ca2c88cb773d9be41fe3a77ce85973f" # v4.3.2 # v4.3.0
 
   count = var.auto_config != null ? var.auto_config.instance_count : 0
 

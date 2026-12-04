@@ -57,7 +57,7 @@ resource "aws_vpc_security_group_egress_rule" "dfi_ec2_to_dc" {
 }
 
 module "dfi_instance" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=feature/add-ami-filter-for-production-tag"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=0275d4d65ca2c88cb773d9be41fe3a77ce85973f" # v4.3.2
 
   # allow environment not to have this var set and still work
   count = var.dfi_config != null ? var.dfi_config.instance_count : 0

@@ -47,7 +47,7 @@ resource "aws_vpc_security_group_egress_rule" "bws_ec2" {
 }
 
 module "bws_instance" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=feature/add-ami-filter-for-production-tag"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=0275d4d65ca2c88cb773d9be41fe3a77ce85973f" # v4.3.2
 
   count = var.bws_config.instance_count
 
