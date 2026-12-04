@@ -343,6 +343,25 @@ resource "aws_lakeformation_permissions" "em_data_validation_table" {
   }
 }
 
+resource "aws_lakeformation_permissions" "em_data_metrics_db" {
+  count       = local.is-test || local.is-production ? 1 : 0
+  principal   = module.emd_validation_db_role[0].iam_role_arn
+  permissions = ["DESCRIBE"]
+  database {
+    name = "metrics${local.dbt_suffix}"
+  }
+}
+
+resource "aws_lakeformation_permissions" "em_data_metrics_table" {
+  count       = local.is-test || local.is-production ? 1 : 0
+  principal   = module.emd_validation_db_role[0].iam_role_arn
+  permissions = ["DESCRIBE", "SELECT"]
+  table {
+    database_name = "metrics${local.dbt_suffix}"
+    wildcard      = true
+  }
+}
+
 resource "aws_lakeformation_permissions" "em_data_validation_s3" {
   count       = local.is-test || local.is-production ? 1 : 0
   principal   = module.emd_validation_db_role[0].iam_role_arn
@@ -430,6 +449,7 @@ data "aws_iam_policy_document" "em_data_validation_permissions" {
     ]
     resources = [
       "arn:aws:glue:${data.aws_region.current.name}:${local.env_account_id}:database/validation${local.dbt_suffix}",
+      "arn:aws:glue:${data.aws_region.current.name}:${local.env_account_id}:database/metrics${local.dbt_suffix}",
     ]
   }
   statement {
@@ -442,6 +462,7 @@ data "aws_iam_policy_document" "em_data_validation_permissions" {
     ]
     resources = [
       "arn:aws:glue:${data.aws_region.current.name}:${local.env_account_id}:table/validation${local.dbt_suffix}/*",
+      "arn:aws:glue:${data.aws_region.current.name}:${local.env_account_id}:table/metrics${local.dbt_suffix}/*",
     ]
   }
 }
