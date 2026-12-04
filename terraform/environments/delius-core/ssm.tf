@@ -52,3 +52,19 @@ resource "aws_ssm_parameter" "account_ids" {
 
   tags = { Name = "account_ids" }
 }
+
+resource "aws_ssm_parameter" "xsiam_http_endpoint_url" {
+  count = local.is-preproduction || local.is-production ? 1 : 0
+  
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
+  name        = "/xsiam/http_endpoint_url"
+  description = "XSIAM HTTPS endpoint URL for firehose delivery"
+  type        = "SecureString"
+  value       = "INITIAL_VALUE_OVERRIDDEN"
+
+  lifecycle {
+    ignore_changes = [value]
+  }
+
+  tags = { Name = "xsiam_http_endpoint_url" }
+}
