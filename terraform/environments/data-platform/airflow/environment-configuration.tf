@@ -30,7 +30,9 @@ locals {
           {
             name      = "dags-folder"
             classpath = "airflow.dag_processing.bundles.local.LocalDagBundle"
-            kwargs    = {}
+            kwargs = {
+              path = "/usr/local/airflow/dags"
+            }
           },
           {
             name      = "bundle-test"
