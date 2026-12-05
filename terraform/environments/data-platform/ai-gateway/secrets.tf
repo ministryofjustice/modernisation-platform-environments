@@ -7,9 +7,12 @@ module "litellm_license_secret" {
   ignore_secret_changes = true
 }
 
-module "litellm_enterprise_registry_secret" {
-  count = contains(["development", "test", "preproduction"], local.environment) ? 1 : 0
+moved {
+  from = module.litellm_enterprise_registry_secret[0]
+  to   = module.litellm_enterprise_registry_secret
+}
 
+module "litellm_enterprise_registry_secret" {
   source = "git::https://github.com/terraform-aws-modules/terraform-aws-secrets-manager.git?ref=d03382d3ec9c12b849fbbe35b770eaa047f7bbea" # v2.1.0
 
   name = "${local.component_name}/litellm-enterprise-registry"
@@ -24,9 +27,12 @@ module "litellm_enterprise_registry_secret" {
   ignore_secret_changes = true
 }
 
-module "litellm_enterprise_registry_hostname_secret" {
-  count = contains(["development", "test", "preproduction"], local.environment) ? 1 : 0
+moved {
+  from = module.litellm_enterprise_registry_hostname_secret[0]
+  to   = module.litellm_enterprise_registry_hostname_secret
+}
 
+module "litellm_enterprise_registry_hostname_secret" {
   source = "git::https://github.com/terraform-aws-modules/terraform-aws-secrets-manager.git?ref=d03382d3ec9c12b849fbbe35b770eaa047f7bbea" # v2.1.0
 
   name = "${local.component_name}/litellm-enterprise-registry-hostname"
