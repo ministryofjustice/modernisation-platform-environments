@@ -1,9 +1,9 @@
-module "iam_role" {
+module "lambda_sync_iam_role" {
   count = local.is-development ? 1 : 0
 
   source = "git::https://github.com/terraform-aws-modules/terraform-aws-iam.git//modules/iam-role?ref=ba3fd6ded6911e0454092147fe3704171cc05e00" # v6.8.1
 
-  name            = local.component_name
+  name            = "${local.component_name}-lambda-sync"
   use_name_prefix = false
 
   enable_github_oidc = true
@@ -39,5 +39,29 @@ module "iam_role" {
       ]
       resources = ["${module.s3_bucket[0].s3_bucket_arn}/*"]
     }
+  }
+}
+
+module "ami_builder_instance_iam_role" {
+  count = local.is-development ? 1 : 0
+
+  source                  = "git::https://github.com/terraform-aws-modules/terraform-aws-iam.git//modules/iam-role?ref=ba3fd6ded6911e0454092147fe3704171cc05e00" # v6.8.1
+  name                    = "${local.component_name}-ami-builder"
+  use_name_prefix         = false
+  create_instance_profile = true
+
+  trust_policy_permissions = {
+    TrustRoleAndServiceToAssume = {
+      effect  = "Allow"
+      actions = ["sts:AssumeRole"]
+      principals = [{
+        type        = "Service"
+        identifiers = ["ec2.amazonaws.com"]
+      }]
+    }
+  }
+
+  policies = {
+    AmazonSSMManagedInstanceCore = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
   }
 }
