@@ -53,6 +53,30 @@ resource "aws_secretsmanager_secret_version" "redshift_app_user" {
   })
 }
 
+resource "aws_iam_policy" "redshift_secret" {
+  for_each = aws_secretsmanager_secret_version.redshift_app_user
+
+  name        = "${each.key}-redshift-secret-access-policy"
+  description = "Allows access to the specific ${each.key} redshift secret"
+  policy      = data.aws_iam_policy_statement.redshift_secret.json
+}
+
+data "aws_iam_policy_document" "redshift_secret" {
+  for_each = aws_secretsmanager_secret_version.redshift_app_user
+
+  statement {
+    actions = [
+      "secretsmanager:GetResourcePolicy",
+      "secretsmanager:GetSecretValue",
+      "secretsmanager:DescribeSecret",
+      "secretsmanager:ListSecretVersionIds"
+    ]
+    resources = [
+      each.secret_arn
+    ]
+  }
+}
+
 moved {
   from = aws_secretsmanager_secret.redshift_probation_user
   to   = aws_secretsmanager_secret.redshift_app_user["probation"]
