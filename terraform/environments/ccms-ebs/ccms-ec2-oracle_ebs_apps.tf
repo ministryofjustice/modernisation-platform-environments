@@ -26,6 +26,7 @@ resource "aws_instance" "ec2_ebsapps" {
     ]
   }
   user_data_replace_on_change = false
+
   user_data = base64encode(templatefile("./templates/ec2_user_data_ebs_apps.sh", {
     hostname = "ebs-apps"
   }))
