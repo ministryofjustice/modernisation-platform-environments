@@ -39,7 +39,8 @@ module "runners" {
   enable_runner_bidirectional_label_match = true
   runner_group_name                       = "developer-experience-prototype"
   runner_name_prefix                      = "${local.component_name}-"
-  runner_extra_labels                     = ["developer-experience-prototype"]
+  runner_disable_default_labels           = true
+  runner_extra_labels                     = ["moj-amazon-linux-on-demand-x64"]
   repository_white_list                   = ["ministryofjustice/developer-experience-github-actions-runners"]
 
   instance_target_capacity_type = "on-demand"

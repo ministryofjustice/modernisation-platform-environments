@@ -12,12 +12,10 @@ After CI applies Terraform, configure the GitHub App's webhook with the
 subscribe to `workflow_job` events. The private subnets must have outbound
 access to GitHub and the AWS services needed to bootstrap runners.
 
-Target the prototype with all four labels:
+Target the prototype with its label:
 
 ```yaml
-runs-on:
-  group: developer-experience-prototype
-  labels: [self-hosted, linux, x64, developer-experience-prototype]
+runs-on: moj-amazon-linux-on-demand-x64
 ```
 
 The module and Lambda artefacts are pinned to v8.1.1, including S3 object
