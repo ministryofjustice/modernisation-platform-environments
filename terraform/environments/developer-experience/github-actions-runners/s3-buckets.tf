@@ -12,7 +12,7 @@ data "aws_iam_policy_document" "s3_bucket" {
     resources = ["arn:aws:s3:::${local.bucket_name}"]
     principals {
       type        = "AWS"
-      identifiers = [module.iam_role[0].arn]
+      identifiers = [module.lambda_sync_iam_role[0].arn]
     }
   }
 
@@ -27,7 +27,7 @@ data "aws_iam_policy_document" "s3_bucket" {
     resources = ["arn:aws:s3:::${local.bucket_name}/*"]
     principals {
       type        = "AWS"
-      identifiers = [module.iam_role[0].arn]
+      identifiers = [module.lambda_sync_iam_role[0].arn]
     }
   }
 }
