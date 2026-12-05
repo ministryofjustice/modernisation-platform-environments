@@ -46,7 +46,7 @@ module "ami_builder_instance_iam_role" {
   count = local.is-development ? 1 : 0
 
   source                  = "git::https://github.com/terraform-aws-modules/terraform-aws-iam.git//modules/iam-role?ref=ba3fd6ded6911e0454092147fe3704171cc05e00" # v6.8.1
-  name                    = "${local.component_name}-ami-builder"
+  name                    = "${local.component_name}-ami-builder-instance"
   use_name_prefix         = false
   create_instance_profile = true
 
