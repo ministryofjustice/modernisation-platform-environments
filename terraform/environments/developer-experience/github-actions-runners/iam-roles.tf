@@ -145,11 +145,9 @@ module "ami_builder_iam_role" {
       }]
     }
     SsmStartPortForwardingDocumentPermissions = {
-      effect  = "Allow"
-      actions = ["ssm:StartSession"]
-      resources = [
-        "arn:aws:ssm:eu-west-2:${data.aws_caller_identity.current.account_id}:document/AWS-StartPortForwardingSession"
-      ]
+      effect    = "Allow"
+      actions   = ["ssm:StartSession"]
+      resources = ["arn:aws:ssm:eu-west-2::document/AWS-StartPortForwardingSession"]
     }
     SsmManageOwnSessionsPermissions = {
       effect = "Allow"
