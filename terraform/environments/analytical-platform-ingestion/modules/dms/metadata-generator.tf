@@ -210,7 +210,7 @@ module "metadata_generator" {
     INVALID_BUCKET                       = aws_s3_bucket.invalid.bucket
     RAW_HISTORY_BUCKET                   = data.aws_s3_bucket.raw_history.bucket
     LAMBDA_BUCKET                        = aws_s3_bucket.lambda.bucket
-    DB_OBJECTS                           = jsonencode(jsondecode(file(var.dms_mapping_rules))["objects"])
+    DB_OBJECTS                           = jsonencode(local.source_objects)
     DB_SCHEMA_NAME                       = lookup(jsondecode(file(var.dms_mapping_rules)), "schema", "")
     ENGINE                               = var.dms_source.protocol
     DATABASE_NAME                        = var.dms_source.sid
