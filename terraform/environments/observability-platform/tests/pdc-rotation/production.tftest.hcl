@@ -82,8 +82,10 @@ run "production_cloud_and_container_platform_accounts" {
   assert {
     condition = (
       aws_secretsmanager_secret.gc_pdc_token["cloud-platform-live"].tags["pdc:bootstrap"] == "true" &&
-      aws_secretsmanager_secret.gc_pdc_token["cloud-platform-live"].tags["pdc:rotation-interval-days"] == "90" &&
-      aws_secretsmanager_secret.gc_pdc_token["cloud-platform-live"].tags["pdc:token-ttl-seconds"] == tostring(97 * 86400) &&
+      alltrue([for secret in aws_secretsmanager_secret.gc_pdc_token : (
+        secret.tags["pdc:rotation-interval-days"] == "30" &&
+        secret.tags["pdc:token-ttl-seconds"] == tostring(37 * 86400)
+      )]) &&
       aws_secretsmanager_secret.gc_pdc_token["cloud-platform-live"].tags["pdc:tenant-account-id"] == format("%012d", 22) &&
       local.gc_pdc_network_names["container-platform-hmpps-live"] == "mojobservabilityproduction-container-platform-hmpps-live" &&
       local.gc_pdc_agent_principal_arns["container-platform-cd-nonlive"] == "arn:aws:iam::${format("%012d", 29)}:role/grafana-pdc-agent-execution"
