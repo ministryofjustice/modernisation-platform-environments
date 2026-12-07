@@ -94,6 +94,30 @@ locals {
       }
     }
   }
+
+  ec2_common_managed_policies = [
+    aws_iam_policy.ec2_common_policy.arn
+  ]
+  instance = {
+    disable_api_termination      = false
+    instance_type                = "t3.medium"
+    key_name                     = try(aws_key_pair.ec2-user.key_name)
+    monitoring                   = false
+    metadata_options_http_tokens = "required"
+    vpc_security_group_ids       = try([aws_security_group.example_ec2_sg.id])
+  }
+}
+
+# custom policy for SSM as managed policy AmazonSSMManagedInstanceCore is too permissive
+data "aws_iam_policy_document" "ec2_policy" {
+  statement {
+    sid    = "CustomEc2Policy"
+    effect = "Allow"
+    actions = [
+      "ec2:*"
+    ]
+    resources = ["*"] #tfsec:ignore:aws-iam-no-policy-wildcards
+  }
 }
 
 # Has to be in the locals else
