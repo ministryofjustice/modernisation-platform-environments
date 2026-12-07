@@ -58,6 +58,14 @@ data "aws_security_group" "ec2_sg_ebsdb" {
   }
 }
 
+data "aws_security_group" "ec2_sg_clamav" {
+  vpc_id = data.aws_vpc.shared.id
+  filter {
+    name   = "tag:Name"
+    values = [lower(format("sg-%s-%s-ClamAV", local.application_name, local.environment))]
+  }
+}
+
 locals {
   excluded_sgs = [
     data.aws_security_group.sftp_process_file_from_bucket_lambda_sg.id,
@@ -67,6 +75,7 @@ locals {
     data.aws_security_group.sg_ebsdb_nlb.id,
     data.aws_security_group.ec2_sg_ebsapps.id,
     data.aws_security_group.ec2_sg_ebsdb.id,
+    data.aws_security_group.ec2_sg_clamav.id,
   ]
 }
 
