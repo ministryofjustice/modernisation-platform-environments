@@ -1,9 +1,9 @@
 # Manage CRDs separately so they can be upgraded independently of Envoy Gateway.
 # Follow the official approach of rendering the CRD chart and applying its manifests.
-# https://gateway.envoyproxy.io/docs/install/install-helm/#upgrading-from-the-previous-version
+# More info: https://gateway.envoyproxy.io/docs/install/install-helm/#upgrading-from-the-previous-version
 
 locals {
-  envoy_gateway_crds_version = "v1.8.6"
+  envoy_gateway_crds_version = "v1.10.0"
   gateway_api_channel        = "standard"
 }
 

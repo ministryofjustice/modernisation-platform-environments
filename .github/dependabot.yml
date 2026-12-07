@@ -648,10 +648,12 @@ updates:
       - "terraform/environments/developer-experience/app"
       - "terraform/environments/developer-experience/auth0-event-stream"
       - "terraform/environments/developer-experience/dns"
+      - "terraform/environments/developer-experience/github-actions-runners"
       - "terraform/environments/developer-experience/github-audit-log-stream"
       - "terraform/environments/developer-experience/github-backup"
       - "terraform/environments/developer-experience/github-management"
       - "terraform/environments/developer-experience/github-sts"
+      - "terraform/environments/developer-experience/registry"
     schedule:
       interval: "daily"
     groups:

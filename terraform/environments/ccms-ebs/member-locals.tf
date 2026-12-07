@@ -28,10 +28,10 @@ locals {
   efs_mount_points_joined = join(",", local.efs_mount_points)
   volume_prefix           = local.environment == "production" ? "/CCMS/EBSPROD" : "/CCMS/EBS"
 
-  sftp_enabled       = contains(["development", "test", "preproduction", "production"], local.environment)
-  ssogen_enabled     = contains(["development", "test", "preproduction"], local.environment)
-  lambda_folder_name = ["lambda_delivery", "ftp_lambda_layer", "payment_lambda_layer", "cloudwatch_sns_layer", "payment_load_monitor_layer"]
-
+  sftp_enabled        = contains(["development", "test", "preproduction", "production"], local.environment)
+  ssogen_enabled      = contains(["development", "test", "preproduction"], local.environment)
+  lambda_folder_name  = ["lambda_delivery", "ftp_lambda_layer", "payment_lambda_layer", "cloudwatch_sns_layer", "payment_load_monitor_layer"]
+  cash_office_enabled = contains(["test", "preproduction", "production"], local.environment)
   lambda_source_hashes_cloudwatch_slack_integration_v2 = [
     for f in fileset("./lambda/cloudwatch-slack-integration-v2", "lambda_function.py") :
     sha256(file("${path.module}/lambda/cloudwatch-slack-integration-v2/${f}"))
@@ -117,7 +117,7 @@ locals {
   # domain_type_sub    = [for k, v in local.domain_types : v.type if k != "modernisation-platform.service.justice.gov.uk"]
 
   #--Cash office. Transfer family CSR mapping. Production only
-  transfer_family_dvo_map = (local.is-preproduction || local.is-production) && length(aws_acm_certificate.transfer_family) > 0 ? {
+  transfer_family_dvo_map = (local.cash_office_enabled == true) && length(aws_acm_certificate.transfer_family) > 0 ? {
     for dvo in aws_acm_certificate.transfer_family[0].domain_validation_options :
     dvo.domain_name => {
       name   = dvo.resource_record_name

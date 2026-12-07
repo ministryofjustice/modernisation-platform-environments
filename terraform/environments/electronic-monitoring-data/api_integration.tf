@@ -185,6 +185,25 @@ resource "aws_lakeformation_permissions" "api_integration_int_fms_tables" {
   }
 }
 
+resource "aws_lakeformation_permissions" "integration_db_perms" {
+  for_each    = local.api_integration_databases
+  principal   = module.emd_api_integration_role.iam_role_arn
+  permissions = ["DESCRIBE"]
+  database {
+    name = each.value.name
+  }
+}
+
+resource "aws_lakeformation_permissions" "integration_tb_perms" {
+  for_each    = local.api_integration_databases
+  principal   = module.emd_api_integration_role.iam_role_arn
+  permissions = ["DESCRIBE", "SELECT"]
+  table {
+    database_name = each.value.name
+    wildcard      = true
+  }
+}
+
 resource "aws_lakeformation_permissions" "cemo_integration_curated_fms" {
   principal   = module.emd_api_integration_role.iam_role_arn
   permissions = ["DESCRIBE"]

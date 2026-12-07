@@ -103,7 +103,6 @@
         "dps-offences",
         "dps-visits",
         "dps-body-scans",
-        "dps-prisoner-property",
         "dps-prisoner-prop",
         "dps-csra"
       ],
@@ -352,7 +351,6 @@
         "dps-offences",
         "dps-visits",
         "dps-body-scans",
-        "dps-prisoner-property",
         "dps-prisoner-prop",
         "dps-csra"
       ],
@@ -584,7 +582,6 @@
         "dps-offences",
         "dps-visits",
         "dps-body-scans",
-        "dps-prisoner-property",
         "dps-prisoner-prop",
         "dps-csra"
       ],
@@ -829,7 +826,6 @@
         "dps-offences",
         "dps-visits",
         "dps-body-scans",
-        "dps-prisoner-property",
         "dps-prisoner-prop",
         "dps-csra"
       ],
