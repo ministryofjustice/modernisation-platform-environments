@@ -1,5 +1,5 @@
 locals {
-  pdc_rotation_interval_days = 90
+  pdc_rotation_interval_days = 30
   pdc_token_grace_days       = 7
 
   # These accounts already have working tokens. Never send either through first issuance.

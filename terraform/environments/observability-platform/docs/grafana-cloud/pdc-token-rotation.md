@@ -175,7 +175,7 @@ a real target separately before query acceptance.
    readiness check, not a token request. It stays `pending` until one stable
    ECS deployment and a fresh, sustained matching Grafana network count confirm
    that the expected agents are connected. The runtime then requests the first
-   rotation and its native 90-day schedule (`rotation_requested`). `enrolled`
+   rotation and its native 30-day schedule (`rotation_requested`). `enrolled`
    means that first rotation completed, not just that a schedule exists.
    `superseded` means another invocation won the journal update. Further ticks
    do not reset the schedule or reissue the seed.
@@ -336,12 +336,35 @@ an integration contract for the deployed rotator runtime:
 | `pdc:ecs-service` | `grafana-pdc-agent` |
 
 Bootstrapped accounts also get `pdc:bootstrap=true` and
-`pdc:rotation-interval-days=90`; both are absent on seeded accounts.
+`pdc:rotation-interval-days=30`; both are absent on seeded accounts.
 
 The Lambda must read and validate these settings rather than hard-code another
 cadence. Shortening an interval or changing expiry settings must not change the
 expiry of the currently deployed token. If PDC is enabled in a different AWS
 region, extend the account configuration and region metadata before onboarding.
+
+### Changing the interval or grace period
+
+Terraform updates the seeded accounts' schedules and every secret's tags. It
+does not change the native schedule that enrolment set on a bootstrapped
+account, and enrolment never resets it. The rotator rejects every rotation step
+unless the TTL tag exceeds the secret's native interval. It also refuses to enrol
+a pending account whose TTL tag no longer matches its bootstrap journal. In each
+environment:
+
+1. Before applying, confirm that every bootstrapped account's enrolment record
+   is `completed` and that no rotation journal is unfinished. Read the records
+   using the rotator's [enrolment alerts runbook](https://github.com/ministryofjustice/observability-platform-grafana-pdc-token-rotator/blob/v0.1.0-alpha.6/README.md#enrolment-alerts).
+   Do not apply while any account is `pending`, `enrolling` or
+   `rotation_requested`: a changed TTL tag blocks its enrolment permanently.
+2. Move each enrolled account to the new interval one at a time, waiting for
+   its rotation journal to reach `completed`:
+   `aws secretsmanager rotate-secret --secret-id "$SECRET_ARN" --rotation-lambda-arn "$FUNCTION_ARN" --rotation-rules AutomaticallyAfterDays=<new interval>`.
+   This rotates immediately. When shortening the interval, do this before the
+   apply; when lengthening it, after. Either way, the TTL tag always exceeds the
+   native interval.
+3. Apply. Updating a seeded account's `rotation_rules` rotates it immediately
+   (`rotate_immediately = true`).
 
 The confirmed role contract is
 `arn:aws:iam::<observability-account-id>:role/grafana-pdc-token-rotator`, at path
@@ -587,10 +610,10 @@ Things to expect:
 
 - Enrolment stays `pending` until an account's agents connect. The Errors alarm
   fires once an account has been pending for 86,400 seconds, or is within 14
-  days of its 97-day seed token expiring. Accounts enabled late in a staged
+  days of its 37-day seed token expiring. Accounts enabled late in a staged
   agent rollout will therefore alert in `C06RA6C52TW` first. To avoid that,
   list only the accounts being enabled in the second change and add the rest
-  with their agent changes. Every account must be enrolled within about 83 days of
+  with their agent changes. Every account must be enrolled within about 23 days of
   its bootstrap.
 - The CloudWatch data sources for an account show unhealthy until its tenant
   module creates the `grafana-cloud` role.
@@ -755,7 +778,7 @@ The runner copies the real PDC files and their provider constraints into a
 temporary root, initialises without a backend, validates, then runs Terraform
 tests with mocked providers. Registry/module downloads require network access;
 no AWS or Grafana credentials, live backend or real API calls are used. It checks
-per-account metadata, 90-day schedules for existing accounts, 97-day token
+per-account metadata, 30-day schedules for existing accounts, 37-day token
 lifetime, new-account bootstrap eligibility, production runtime IAM without tenants, separate credential
 keys/secrets, least-privilege Grafana identities, digest validation, scoped
 runtime permissions, hourly enrolment payload and separate delivery and runtime

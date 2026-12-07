@@ -139,14 +139,14 @@ and token secret ARN, keyed by account name.
 PDC agents are not deployed from this environment. The tenant module provides them,
 together with the networking for each shared VPC.
 
-Sprinkler and Cooker development rotate on their own native 90-day schedules;
+Sprinkler and Cooker development rotate on their own native 30-day schedules;
 Terraform forgot their original tokens and secret versions without revoking
 them. Neither account uses bootstrap.
 For a brand-new opt-in, the central apply must first issue `AWSCURRENT` through
 the bootstrap-capable Lambda; the tenant then deploys its existing agent module.
 No team member supplies a token. Development configures alpha.6 for
 `example-development` and `cloud-platform-development`. After bootstrap,
-an hourly readiness check enrols each secret in 90-day rotation only when stable
+an hourly readiness check enrols each secret in 30-day rotation only when stable
 ECS agents are connected to that account's Grafana network. Cloud Platform
 preproduction, nonlive and live, and all eight Container Platform accounts,
 belong on the production Grafana Cloud stack, not development. See the

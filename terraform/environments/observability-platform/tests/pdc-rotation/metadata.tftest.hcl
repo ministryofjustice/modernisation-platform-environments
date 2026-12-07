@@ -264,7 +264,7 @@ run "prepared_runtime_permissions" {
       alltrue([for name, rotation in aws_secretsmanager_secret_rotation.gc_pdc_token : (
         rotation.secret_id == aws_secretsmanager_secret.gc_pdc_token[name].id &&
         rotation.rotation_lambda_arn == module.grafana_pdc_token_rotator["this"].lambda_function_arn &&
-        rotation.rotate_immediately && one(rotation.rotation_rules).automatically_after_days == 90 &&
+        rotation.rotate_immediately && one(rotation.rotation_rules).automatically_after_days == 30 &&
         !contains(keys(aws_secretsmanager_secret.gc_pdc_token[name].tags), "pdc:bootstrap")
       )])
     )
@@ -349,8 +349,8 @@ run "development_first_issuance_accounts_use_readiness_enrolment" {
       ])]) &&
       alltrue([for name in keys(terraform_data.gc_pdc_bootstrap) : (
         aws_secretsmanager_secret.gc_pdc_token[name].tags["pdc:bootstrap"] == "true" &&
-        aws_secretsmanager_secret.gc_pdc_token[name].tags["pdc:rotation-interval-days"] == "90" &&
-        aws_secretsmanager_secret.gc_pdc_token[name].tags["pdc:token-ttl-seconds"] == tostring(97 * 86400) &&
+        aws_secretsmanager_secret.gc_pdc_token[name].tags["pdc:rotation-interval-days"] == "30" &&
+        aws_secretsmanager_secret.gc_pdc_token[name].tags["pdc:token-ttl-seconds"] == tostring(37 * 86400) &&
         local.gc_pdc_restarter_role_arns[name] == "arn:aws:iam::${local.all_account_ids[name]}:role/grafana-pdc-agent-restarter"
       )]) &&
       length(local.gc_pdc_restarter_role_arns) == 4 &&
