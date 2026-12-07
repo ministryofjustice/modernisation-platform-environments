@@ -91,7 +91,7 @@ def check_bootstrap_retries(helper, environment):
                 failure = str(exc)
         if (error is None and failure is not None) or (error is not None and error not in (failure or "")):
             raise SystemExit(f"Unexpected result for bootstrap stub case: {case}.")
-        if [call.args for call in sleep.call_args_list] != [(delay,) for delay in delays] or calls.read_text().splitlines() != [environment["PDC_SECRET_ARN"]] * (1 + len(delays)):
+        if [call.args for call in sleep.call_args_list] != [(delay,) for delay in delays] or calls.read_text().splitlines() != ["new"] * (1 + len(delays)):
             raise SystemExit(f"Unexpected attempts or backoff for bootstrap stub case: {case}.")
         if any(private in output.getvalue() + (failure or "") for private in ("DO-NOT-EMIT", "arn:", f"{4:012d}")):
             raise SystemExit(f"Leaked bootstrap diagnostic in stub case: {case}.")
@@ -134,7 +134,7 @@ resource "terraform_data" "gc_pdc_bootstrap" {
     terraform("apply", "tfplan")
     terraform("plan", "-detailed-exitcode")
     terraform("apply", "-auto-approve")
-    if calls.read_text().splitlines() != [environment["PDC_SECRET_ARN"]] * 2:
+    if calls.read_text().splitlines() != ["new", "new"]:
         raise SystemExit("Expected one failed invoke, one recovery invoke and no replay on re-apply.")
     print("Failed bootstrap taints its local marker; the next plan replaces it, then a successful re-apply does not replay.")
 
@@ -483,14 +483,12 @@ def run():
 
         check_enrolment_order(directory, environment)
         # terraform test also destroys its disposable resources: removal must not invoke again.
-        secret_prefix = f"arn:aws:secretsmanager:eu-west-2:{4:012d}:secret:grafana-cloud/pdc/"
-        expected = [f"{secret_prefix}{account:012d}-ABCDEF" for account in (1, 2, 8)]
-        if not calls.exists() or sorted(calls.read_text().splitlines()) != expected:
+        if not calls.exists() or sorted(calls.read_text().splitlines()) != ["cooker", "new", "sprinkler"]:
             raise SystemExit("Expected one synchronous bootstrap each for Sprinkler, Cooker and the new opt-in.")
         print("Exactly one bootstrap per opt-in; no replay on image update, tick target replacement or removal.")
         bootstrap_environment = environment | {
             "PDC_FUNCTION_ARN": environment["EXPECTED_FUNCTION_ARN"],
-            "PDC_SECRET_ARN": expected[-1],
+            "PDC_SECRET_ARN": f"arn:aws:secretsmanager:eu-west-2:{4:012d}:secret:grafana-cloud/pdc/{8:012d}-ABCDEF",
         }
         check_bootstrap_retries(helper, bootstrap_environment)
         check_bootstrap_recovery(directory, bootstrap_environment)

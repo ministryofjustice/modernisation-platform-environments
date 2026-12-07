@@ -12,15 +12,23 @@ assert args[:2] == ["lambda", "invoke"]
 assert args[args.index("--invocation-type") + 1] == "RequestResponse"
 assert args[args.index("--function-name") + 1] == os.environ["EXPECTED_FUNCTION_ARN"]
 assert args[args.index("--region") + 1] == "eu-west-2"
+target = os.environ["PDC_SECRET_ARN"]
 assert json.loads(args[args.index("--payload") + 1]) == {
     "Step": "bootstrapSecret",
-    "SecretId": os.environ["PDC_SECRET_ARN"],
+    "SecretId": target,
 }
 assert os.environ["AWS_MAX_ATTEMPTS"] == "1"
+prefix = f"arn:aws:secretsmanager:eu-west-2:{4:012d}:secret:grafana-cloud/pdc/"
+for account, label in ((1, "sprinkler"), (2, "cooker"), (8, "new")):
+    if target == f"{prefix}{account:012d}-ABCDEF":
+        break
+else:
+    sys.exit("Unexpected bootstrap target in AWS stub.")
+
 log = Path(os.environ["PDC_TEST_INVOCATIONS"])
 attempt = len(log.read_text().splitlines()) if log.exists() else 0
 with log.open("a", encoding="utf-8") as calls:
-    calls.write(os.environ["PDC_SECRET_ARN"] + "\n")
+    calls.write(label + "\n")
 
 sequence = os.environ.get("PDC_TEST_RESPONSE", "success").split(",")
 case = sequence[min(attempt, len(sequence) - 1)]
