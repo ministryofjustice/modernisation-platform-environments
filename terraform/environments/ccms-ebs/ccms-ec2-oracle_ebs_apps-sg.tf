@@ -199,6 +199,29 @@ resource "aws_security_group_rule" "egress_traffic_ebsapps_4443" {
   cidr_blocks       = [data.aws_vpc.shared.cidr_block]
 }
 
+resource "aws_vpc_security_group_egress_rule" "egress_ebsapps_vpce" {
+  for_each = toset([
+    data.aws_subnet.vpce_subnets_a.cidr_block,
+    data.aws_subnet.vpce_subnets_b.cidr_block,
+    data.aws_subnet.vpce_subnets_c.cidr_block,
+  ])
+  security_group_id = aws_security_group.ec2_sg_ebsapps.id
+  description       = "Allow egress to VPC endpoints (S3 / Secrets Manager)"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+  cidr_ipv4         = each.value
+}
+
+resource "aws_vpc_security_group_egress_rule" "egress_ebsapps_s3" {
+  security_group_id = aws_security_group.ec2_sg_ebsapps.id
+  description       = "Allow S3 access via gateway endpoint (prefix list)"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+  prefix_list_id    = data.aws_prefix_list.s3.id
+}
+
 ### OEM Agent Port (EBS Apps -> OMS)
 
 resource "aws_security_group_rule" "egress_traffic_ebsapps_oem_agent_3872" {
