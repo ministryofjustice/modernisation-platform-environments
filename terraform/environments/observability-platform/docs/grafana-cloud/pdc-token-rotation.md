@@ -4,11 +4,10 @@ Tracks [ministryofjustice/observability-platform#338](https://github.com/ministr
 
 ## Current safe boundary
 
-Sprinkler development has completed an alpha.4 rotation and reconnection and
-previously demonstrated rollback. Keep its existing schedule and agents running.
-Cooker development's legacy token and secret version were forgotten without
-revocation, and it now has its own native rotation schedule. Do **not**
-bootstrap either account.
+All PDC accounts use central first issuance and rotator-owned enrolment. **Do
+not apply this change to the existing Sprinkler and Cooker development secrets.**
+First complete the [one-off preparation below](#cut-over-sprinkler-and-cooker-development).
+Removing a rotation schedule or clearing staging labels does not make a secret new.
 
 Production is configured with the alpha.6 image (the development digest),
 `bootstrap_enabled = true`, `pdc_failure_alerts` for Slack channel `C06RA6C52TW`
@@ -50,7 +49,7 @@ The rotator retains one managed IAM policy, not one policy per account:
 - `AssumeRole` matches only the fixed root-path
   `grafana-pdc-agent-restarter` role, with
   [`aws:ResourceAccount`](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html#condition-keys-resourceaccount)
-  containing the exact seeded/enrolment account IDs. Only this compact ID list
+  containing the exact enrolment-eligible account IDs. Only this compact ID list
   grows; there is no arbitrary-account or organisation-wide grant. Tenant role
   trust remains necessary.
 - Management and stack-query credentials retain their separate exact secret/key
@@ -58,8 +57,7 @@ The rotator retains one managed IAM policy, not one policy per account:
   `grafana-cloud/pdc-token-rotator/` namespace cannot match the tenant pattern.
 - Enrolment has two shared Lambda permissions rather than two per account:
   EventBridge from `rule/pdc-enrol-*`, and Secrets Manager from the tenant
-  secret pattern, both restricted to this source account and region. Seeded
-  accounts keep their existing exact permissions. The alert SNS/key policies
+  secret pattern, both restricted to this source account and region. The alert SNS/key policies
   accept only this account/region's `pdc-enrol-*-delivery-failed` alarms and the
   exact function Errors alarm; EventBridge's rotation-failure rule stays exact.
   Empty configurations omit tenant statements and shared enrolment permissions.
@@ -107,8 +105,6 @@ state or checking version/journal metadata.
    secrets and secret policies must be retained, not replaced. Pending work
    includes eleven first-issuance markers, hourly rules/targets/delivery alarms,
    the bootstrap invoke permission and the two shared enrolment permissions.
-   In development the shared permissions intentionally replace the old
-   per-account permissions; no secret or bootstrap marker should be replaced.
    Distinguish unrelated recurring GitHub/X-Ray plugin replacement, Security Hub
    archive `null_resource` replacement and AMG `EDITOR` association drift.
 3. **Human approval of the resumed production apply can immediately issue the
@@ -126,18 +122,105 @@ state or checking version/journal metadata.
 The fix PR stops at human review/apply: it does not merge, approve, apply,
 bootstrap, manipulate tokens or resume the held CP3 agents change.
 
+## Cut over Sprinkler and Cooker development
+
+Book a one-off outage for **`sprinkler-development` and
+`cooker-development` only**. Both names enter the same central apply, so finish
+steps 1–4 for **both** before merging or approving that apply. Keep the Grafana
+networks/access policies, KMS keys and aliases, tenant roles and ECS services.
+Do not reset Example, Cloud Platform, production, the shared rotator credentials
+or the journal table. Use metadata only; never retrieve or paste token values.
+
+1. **Freeze and identify.** Hold central and tenant applies, including queued
+   runs on the old configuration. Verify AWS identity for Observability Platform
+   **development**, `eu-west-2`, and the development Grafana stack. For each
+   tenant record its account ID, `grafana-cloud/pdc/<account ID>`, current full
+   secret ARN, key ARN, Grafana policy ID/region and ECS desired count in the
+   restricted change record. Protect state backups and plans as credentials.
+   Confirm the network is exclusive to that service and the deployed task
+   definition's `valueFrom` uses the stable partial ARN, not the old suffix.
+   Check that neither pilot has a bootstrap marker in state and that the
+   pinned alpha.6 runtime, credentials and alert delivery are ready. Keep other
+   writers off these secrets and policies throughout the cutover.
+2. **Drain rotation, then stop the agents.** Check version stages, rotator
+   invocations/retries and `grafana-pdc-token-rotator-state` using consistent
+   reads (`rotation_id = SHA-256(full old ARN)`). Do not proceed during a
+   rotation/rollback, with a separate pending candidate, or with an unexplained
+   missing or failed record. `AWSPENDING` on the completed `AWSCURRENT` version
+   alone is normal. With work idle, cancel automatic rotation on each **old full
+   ARN** (`aws secretsmanager cancel-rotate-secret --region eu-west-2 --secret-id "$old_arn"`).
+   Confirm rotation is disabled and no invocation raced cancellation. Scale only
+   the two tenant `grafana-pdc-agent` services to zero and wait for tasks and
+   tunnels to drain. Retain completed journal records for audit; **never clear,
+   copy or TTL an unfinished record**. New ARNs get independent rotation and
+   enrolment records (the latter use `SHA-256("pdc-enrolment-journal:" + full ARN)`).
+   Do not delete or rekey the old records.
+3. **Empty each Grafana policy.** Inventory all pages of `GET /api/v1/tokens`
+   for that exact `region` and `accessPolicyId` with `includeExpired=true`.
+   Verify ownership and delete the old token IDs through the approved Grafana
+   administration path, including legacy, rotated and expired entries. Re-list
+   and require `items: []` with no next page, exactly as the
+   [pinned issuer](https://github.com/ministryofjustice/observability-platform-grafana-pdc-token-rotator/blob/v0.1.0-alpha.6/src/pdc_rotator/grafana.py)
+   does. Revocation/expiry alone is insufficient if an entry remains listed.
+   Stop on ambiguous ownership or non-empty inventory; do not replace the
+   network or bypass the check. Once tokens are revoked, restarting old tasks
+   is not a rollback.
+4. **Retire the old secret, not its key.** Recheck that the exact full ARN
+   still resolves from the recorded name in the central development account.
+   Delete just that secret outside Terraform. Use a recovery window and wait
+   for permanent deletion, or, with explicit approval for irreversible deletion
+   of these test secrets, use `aws secretsmanager delete-secret --region eu-west-2 --secret-id "$old_arn" --force-delete-without-recovery`.
+   Even force deletion is
+   asynchronous: require `ResourceNotFoundException` for the old ARN **and**
+   name, not a deletion date or an access error. Keep `prevent_destroy = true`;
+   do not use `-replace`, `state rm`, imports or manual version/label edits.
+5. **Review a fresh, full plan with refresh from this change.** Before cleanup
+   the plan would retag the two existing secrets, remove their schedules and
+   run new bootstrap markers against their history. Do not apply it.
+   After preparation expect both secrets and their policies as **creates** at
+   the same addresses, not replacements; the old
+   schedule resources disappear on refresh. Remove the two old exact-ARN Lambda
+   permissions; retain the shared invoke permissions. Expect two new bootstrap
+   markers and two sets of hourly rules, targets and delivery alarms. No new
+   Terraform-owned schedule, no network/key replacement and no replay of the
+   other accounts' markers. Stop on unexpected PDC changes, including in
+   production. Only then release the central apply for this revision. Do not
+   approve a pre-cleanup plan or run old `main` in the gap.
+6. **Verify first issuance before restarting.** The apply creates protected
+   same-name secrets with **new full ARNs**, installs their policies and invokes
+   `bootstrapSecret` once per new marker. Check each new ARN differs from its
+   predecessor. Before restarting, `DescribeSecret` must show rotation off and
+   no `RotationLambdaARN`, `RotationRules` or `LastRotatedDate`. Require a
+   `completed` bootstrap journal and exactly one version across
+   `ListSecretVersionIds(IncludeDeprecated=true)`, labelled only `AWSCURRENT`.
+   Check each enrolment target names the new ARN.
+   If issuance is ambiguous, leave agents down and follow [bootstrap recovery](#first-issuance-for-a-new-opt-in);
+   never delete a new secret, token, journal or marker to retry.
+7. **Restore and verify one tenant at a time.** In the tenant account restore
+   the recorded positive desired count and force a new ECS deployment on
+   `grafana-pdc-agent` (cluster and service). New tasks fetch the new
+   `AWSCURRENT` at start. Wait for one stable
+   deployment and fresh connected-agent samples on the correct `tunnelID`
+   matching desired count. The hourly tick then requests native rotation;
+   `finishSecret` promotes the rotated token and restarts the agents again.
+   Require the rotation and enrolment journals to reach `completed` (tick
+   status `enrolled`), the new native schedule to name the rotator and configured
+   interval, healthy replacement agents and a working private query where a
+   target exists. Check Lambda Errors, `RotationFailed` and each rule's
+   `FailedInvocations` alarm. Do not manually schedule rotation or bootstrap again.
+
 ## First issuance for a new opt-in
 
 Development enables `bootstrap_enabled` for alpha.6. Its first-issuance accounts
-are `example-development` and `cloud-platform-development`. Only the latter
+are `sprinkler-development`, `cooker-development`, `example-development` and
+`cloud-platform-development`. Only the latter
 belongs to the `cloud-platform` tenant in this stack. `cloud-platform-{preproduction,nonlive,live}`
-and `container-platform-{octo,laa,hmpps,cd}-{nonlive,live}` are planned for
-production, in a separate rollout after the production PDC rotator is ready.
+and `container-platform-{octo,laa,hmpps,cd}-{nonlive,live}` use the production stack.
 They must not get development agents or development CloudWatch data sources.
 
 Readiness gate for development:
 
-1. Do not apply while any Sprinkler, Cooker or Example rotation step is in
+1. Do not apply while any development rotation step is in
    flight, and reconcile (approve or cancel) any older queued development run
    first. Never approve an older apply after a newer one.
 2. After the central apply, confirm each new account's bootstrap journal is
@@ -152,12 +235,12 @@ Readiness gate for development:
 Example has no production opt-in or configured private query target; configure
 a real target separately before query acceptance.
 
-1. Use a genuinely new account and network/access policy, with **no** Grafana
-   token history in that policy/region (including expired tokens). Terraform
+1. Use a fresh secret and a network/access policy with **no listed** Grafana
+   tokens in that policy/region (including expired tokens). Terraform
    creates only the network, CMK, protected secret and cross-account policies;
    it tags the empty secret `pdc:bootstrap=true` alongside the rotation tags.
-   Terraform manages no Grafana token or secret version. For live development
-   proof use an authorised third account, never a cleared Sprinkler/Cooker secret.
+   Terraform manages no Grafana token or secret version. Never bootstrap an
+   existing secret by clearing its versions or disabling rotation.
 2. On creation only, `terraform_data.gc_pdc_bootstrap` invokes the central
    Lambda synchronously: `{"Step":"bootstrapSecret","SecretId":"<full secret ARN>"}`.
    The apply runner needs Python 3, AWS CLI v2 and `lambda:InvokeFunction` on
@@ -180,8 +263,8 @@ a real target separately before query acceptance.
    `superseded` means another invocation won the journal update. Further ticks
    do not reset the schedule or reissue the seed.
 
-**If bootstrap fails:** the shared Lambda has one concurrency slot. A seeded
-tenant's immediate rotation can occupy it. The helper retries only a Lambda
+**If bootstrap fails:** the shared Lambda has one concurrency slot. Another
+tenant's rotation can occupy it. The helper retries only a Lambda
 Invoke `TooManyRequestsException`, which rejects the request before the handler
 runs. It waits 10, 20, 40, then up to fourteen 60-second intervals (15 minutes
 10 seconds of backoff in total). Other service errors report only their code
@@ -191,13 +274,13 @@ not identify throttling.
 
 An apply that adds several opt-ins at once
 starts their bootstrap invocations in parallel, up to Terraform's
-default parallelism of 10. They share the single slot with each other, seeded
+default parallelism of 10. They share the single slot with each other, scheduled
 rotations and hourly enrolment ticks, so most wait inside the helper's retry
 budget. If an invocation runs long, others can exhaust that budget; handle each
 failed marker as below.
 
 Before allowing another apply, let any in-flight invocation finish. Check the
-seeded rotation journal, Lambda `Throttles` and `ConcurrentExecutions`, and
+rotation journal, Lambda `Throttles` and `ConcurrentExecutions`, and
 Invoke data events if recorded. Check the new secret's version IDs and stages
 (not values), its bootstrap journal and the Grafana policy's token history. If
 issuance is ambiguous, stop and reconcile: never clear the claim, reseed the
@@ -225,8 +308,8 @@ that never reached Lambda. Both notify the existing encrypted SNS destination.
 Check the journal and AWS/Grafana metadata on alerts; never re-bootstrap an
 expired seed or retry an ambiguous rotation request manually.
 
-Terraform still owns Sprinkler's and Cooker's rotation schedules. For
-bootstrap accounts only, the runtime can call `RotateSecret` on authorised
+Only the enrolment reconciler configures native schedules. The runtime can call
+`RotateSecret` on authorised
 tenant secrets with its own unqualified function and assume only the opted-in
 tenant restarter roles. Shared enrolment Lambda permissions restrict EventBridge
 and Secrets Manager to their respective rule/secret namespaces and source
@@ -316,8 +399,8 @@ Do not use force deletion. Retain the journals and the restricted audit record.
 ## Rotation contract
 
 `grafana-cloud-pdc-rotation.tf` defines the rotation interval and grace period
-together as code locals. `local.pdc_rotation_rules` supplies the seeded accounts' Secrets
-Manager `rotation_rules`; `local.pdc_token_lifetime_days` derives each new
+together as code locals. Enrolment takes the Secrets Manager schedule from the
+interval tag; `local.pdc_token_lifetime_days` derives each new
 token's expiry period from the same settings. These are not module inputs or
 outputs.
 
@@ -330,13 +413,12 @@ an integration contract for the deployed rotator runtime:
 | `pdc:access-policy-id` | Existing Grafana PDC network/access policy ID |
 | `pdc:region` | Grafana Cloud region, not the AWS region |
 | `pdc:stack-id` | Grafana Cloud stack ID |
+| `pdc:bootstrap` | `true` for every opted-in tenant secret |
+| `pdc:rotation-interval-days` | Native schedule requested at enrolment (90 days) |
 | `pdc:token-ttl-seconds` | Interval plus grace, converted to seconds; expiry offset from issuance |
 | `pdc:ecs-region` | ECS region; current pilot accounts use the central account's region |
 | `pdc:ecs-cluster` | `grafana-pdc-agent` |
 | `pdc:ecs-service` | `grafana-pdc-agent` |
-
-Bootstrapped accounts also get `pdc:bootstrap=true` and
-`pdc:rotation-interval-days=90`; both are absent on seeded accounts.
 
 The Lambda must read and validate these settings rather than hard-code another
 cadence. Shortening an interval or changing expiry settings must not change the
@@ -398,7 +480,7 @@ The optional `pdc_token_rotator` configuration contains only:
 | Field | Required value |
 | --- | --- |
 | `image_digest` | Released image digest, validated as `sha256:` followed by 64 lowercase hexadecimal characters |
-| `bootstrap_enabled` | Enables first issuance and hourly enrolment only for new accounts; requires a compatible pinned image |
+| `bootstrap_enabled` | Required for every PDC opt-in; enables first issuance and hourly enrolment with a compatible pinned image |
 
 Terraform creates `grafana-cloud/pdc-token-rotator/management-token` and
 `grafana-cloud/pdc-token-rotator/stack-query-token` in the current environment's
@@ -566,8 +648,8 @@ or the journal, and exits non-zero if any check fails.
    bootstrap marker, the hourly enrolment rule, target, two Lambda permissions
    and delivery alarm, and a CloudWatch data source that assumes the account's
    `grafana-cloud` role. The rotator policy gains each account's
-   `grafana-pdc-agent-restarter` role and secret. Production has no seeded
-   accounts, so every account bootstraps; there is no Terraform token or secret
+   `grafana-pdc-agent-restarter` role and secret. Every account bootstraps;
+   there is no Terraform token or secret
    version. Expect no other production changes; known plugin and AMG
    `EDITOR` drift is outside this change, so stop on anything else.
    The Lambda has one concurrency slot and the apply starts the bootstraps in
@@ -614,7 +696,7 @@ Things to expect:
   grant deletion scope until its cleanup implementation is reviewed.
 - A tenant module release with `grafana-pdc-agent-restarter`, trusted only by the
   agreed central Lambda execution role. The execution role can assume only
-  scheduled and enrolment-eligible accounts' restarter roles, with secret
+  enrolment-eligible accounts' restarter roles, with secret
   read/write/staging and KMS permissions restricted to this environment's PDC
   secrets and keys.
 - A proven token acceptance check and a reconnection signal attributable to the
@@ -632,51 +714,7 @@ Things to expect:
 - A configured `pdc_failure_alerts` destination in the environment. Confirm
   both SNS and Amazon Q delivery before activation.
 
-Before scheduling the activation, securely record the existing Cooker
-Grafana token ID and the Secrets Manager version ID currently labelled
-`AWSCURRENT`. Use Grafana token metadata/portal and this metadata-only command:
-
-```shell
-aws secretsmanager describe-secret \
-  --region eu-west-2 \
-  --secret-id 'grafana-cloud/pdc/<Cooker-development-account-id>' \
-  --query VersionIdsToStages \
-  --output json
-```
-
-Do not call `get-secret-value`, copy token values, or print them. Store the IDs
-in the approved restricted operational record, not in this repository. Protect
-plan files and state backups as credentials.
-
-Check the full preflight immediately before the maintenance window:
-
-- Confirm exactly one `AWSCURRENT`, no unfinished rotation, and a working
-  read-only PDC query through the Cooker network.
-- Confirm the ECS service is `ACTIVE`, has a positive desired count, and is
-  stable on its expected task definition. Confirm a single fresh
-  `grafanacloud_grafana_pdc_connected_agents` series for the Cooker
-  `tunnelID`, with the expected stack/network/region labels and count matching
-  the exclusive service's desired count. The current runtime defaults require
-  metric age at most 180 seconds, then at least two post-settle samples spanning
-  60 seconds with the desired count; confirm any configured overrides.
-- Recheck the management token's policy scopes/realm and expiry, the separate
-  query token's access to `grafanacloud-usage`, the Lambda's scoped
-  Secrets Manager invocation permission, tenant-role assumption, journal
-  access, and the SNS-to-Slack failure path.
-- Confirm the original token/version IDs are recorded, operators are available
-  to monitor and recover, and this apply is within the approved maintenance
-  window. A rotation run must finish or leave time for rollback before the
-  current token's expiry.
-
-## Cooker development handoff
-
-Cooker's original Terraform-created token and secret version were forgotten
-without revocation, and its native schedule was created with
-`rotate_immediately = true`, which started its first rotation during that apply.
-Use the sections below to accept that rotation, recover from a failure and,
-later, revoke the original token. Its secret keeps `prevent_destroy`.
-
-### Monitor and accept the first rotation
+## Monitor and accept the first rotation
 
 - Follow the Lambda's four Secrets Manager steps: `createSecret` creates an
   expiring Grafana token as `AWSPENDING`; `setSecret` verifies the pending
@@ -693,7 +731,7 @@ later, revoke the original token. Its secret keeps `prevent_destroy`.
   version is retained as `AWSPREVIOUS`, the journal reaches `completed`, and
   the new ECS deployment is stable with the expected task definition and
   desired running count. Confirm fresh connected-agent samples for the
-  Cooker stack/network/region labels match that count after the configured
+  tenant stack/network/region labels match that count after the configured
   settle period and across the stability period. Finally, verify a real
   private-data-source query through the network.
 
@@ -715,27 +753,8 @@ fresh connected-agent samples and a PDC query before resuming automation.
 Never delete a candidate token or manually clear staging labels while an
 invocation may still be running. Do not revoke the original token on failure.
 
-### Post-success cleanup
-
-Seven days after successful replacement-agent verification is the earliest
-cleanup review, not authority to revoke. Before revoking the original
-Terraform-created token, verify by its recorded Grafana token ID and secret
-version that the secret version is not labelled `AWSCURRENT`, no rotation or
-rollback is in flight, and the token is no longer needed for recovery. Check
-explicitly whether its secret version is still `AWSPREVIOUS` and whether it is
-needed for rollback. An `AWSPREVIOUS` label does not preserve fallback
-capability after its Grafana token is revoked. If the original is still the
-only viable rollback token, defer revocation until an alternative recovery path
-is verified and approved.
-
-Only after that review and explicit operational approval, revoke the original
-token through the approved Grafana administration path; the token has no
-expiry, and the rotator does not delete it. Never select a token by name alone.
-Retain secret versions and staging labels according to the recovery policy,
-without treating a label as proof that a revoked Grafana token remains usable.
 Historical Terraform state versions, backups and plans may still contain the
-original token value and must follow the existing sensitive-state retention
-controls.
+original pilot token values and must follow sensitive-state retention controls.
 
 Production activation is the separate, reviewed two-apply rollout in
 [Production rollout](#production-rollout-for-cloud-platform-and-container-platform),
@@ -755,8 +774,8 @@ The runner copies the real PDC files and their provider constraints into a
 temporary root, initialises without a backend, validates, then runs Terraform
 tests with mocked providers. Registry/module downloads require network access;
 no AWS or Grafana credentials, live backend or real API calls are used. It checks
-per-account metadata, 90-day schedules for existing accounts, 97-day token
-lifetime, new-account bootstrap eligibility, production runtime IAM without tenants, separate credential
+per-account metadata, 90-day enrolment intervals, 97-day token lifetime,
+bootstrap eligibility for every opt-in, production runtime IAM without tenants, separate credential
 keys/secrets, least-privilege Grafana identities, digest validation, scoped
 runtime permissions, hourly enrolment payload and separate delivery and runtime
 alarms. A stub CLI checks the synchronous

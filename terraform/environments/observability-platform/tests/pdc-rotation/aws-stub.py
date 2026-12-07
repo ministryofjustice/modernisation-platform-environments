@@ -14,13 +14,13 @@ assert args[args.index("--function-name") + 1] == os.environ["EXPECTED_FUNCTION_
 assert args[args.index("--region") + 1] == "eu-west-2"
 assert json.loads(args[args.index("--payload") + 1]) == {
     "Step": "bootstrapSecret",
-    "SecretId": os.environ["EXPECTED_SECRET_ARN"],
+    "SecretId": os.environ["PDC_SECRET_ARN"],
 }
 assert os.environ["AWS_MAX_ATTEMPTS"] == "1"
 log = Path(os.environ["PDC_TEST_INVOCATIONS"])
 attempt = len(log.read_text().splitlines()) if log.exists() else 0
 with log.open("a", encoding="utf-8") as calls:
-    calls.write("invoke\n")
+    calls.write(os.environ["PDC_SECRET_ARN"] + "\n")
 
 sequence = os.environ.get("PDC_TEST_RESPONSE", "success").split(",")
 case = sequence[min(attempt, len(sequence) - 1)]

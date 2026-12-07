@@ -2,7 +2,7 @@
 resource "aws_lambda_permission" "gc_pdc_bootstrap" {
   for_each = {
     for key, config in local.gc_pdc_rotator_deployments : key => config
-    if config.bootstrap_enabled && length(local.gc_pdc_bootstrap_accounts) > 0
+    if config.bootstrap_enabled && length(local.gc_pdc_accounts) > 0
   }
 
   statement_id  = "AllowPdcBootstrapFromApply"
@@ -12,7 +12,7 @@ resource "aws_lambda_permission" "gc_pdc_bootstrap" {
 }
 
 resource "terraform_data" "gc_pdc_bootstrap" {
-  for_each = local.gc_pdc_bootstrap_accounts
+  for_each = local.gc_pdc_accounts
 
   # No replacement triggers: image upgrades, schedule enrolment and removal must never issue tokens.
   lifecycle {

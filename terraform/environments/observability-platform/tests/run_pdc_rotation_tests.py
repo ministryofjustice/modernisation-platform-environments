@@ -23,6 +23,8 @@ def write_test_fixture(source, destination):
     destination.write_text(
         source.read_text(encoding="utf-8")
         .replace("@MOCK_PLATFORM_ACCOUNT@", f"{4:012d}")
+        .replace("@MOCK_SPRINKLER_ACCOUNT@", f"{1:012d}")
+        .replace("@MOCK_COOKER_ACCOUNT@", f"{2:012d}")
         .replace("@MOCK_NEW_ACCOUNT@", f"{8:012d}"),
         encoding="utf-8",
     )
@@ -30,6 +32,8 @@ def write_test_fixture(source, destination):
 
 def check_enrolment_order(directory, environment):
     graph = subprocess.check_output(["terraform", "graph"], cwd=directory, env=environment, text=True)
+    if "aws_secretsmanager_secret_rotation." in graph:
+        raise SystemExit("Only the enrolment reconciler may configure PDC rotation schedules.")
     edges = re.findall(r'"([^"]+)" -> "([^"]+)"', graph)
 
     def prerequisites(resource):
@@ -87,7 +91,7 @@ def check_bootstrap_retries(helper, environment):
                 failure = str(exc)
         if (error is None and failure is not None) or (error is not None and error not in (failure or "")):
             raise SystemExit(f"Unexpected result for bootstrap stub case: {case}.")
-        if [call.args for call in sleep.call_args_list] != [(delay,) for delay in delays] or calls.read_text().splitlines() != ["invoke"] * (1 + len(delays)):
+        if [call.args for call in sleep.call_args_list] != [(delay,) for delay in delays] or calls.read_text().splitlines() != [environment["PDC_SECRET_ARN"]] * (1 + len(delays)):
             raise SystemExit(f"Unexpected attempts or backoff for bootstrap stub case: {case}.")
         if any(private in output.getvalue() + (failure or "") for private in ("DO-NOT-EMIT", "arn:", f"{4:012d}")):
             raise SystemExit(f"Leaked bootstrap diagnostic in stub case: {case}.")
@@ -130,7 +134,7 @@ resource "terraform_data" "gc_pdc_bootstrap" {
     terraform("apply", "tfplan")
     terraform("plan", "-detailed-exitcode")
     terraform("apply", "-auto-approve")
-    if calls.read_text().splitlines() != ["invoke", "invoke"]:
+    if calls.read_text().splitlines() != [environment["PDC_SECRET_ARN"]] * 2:
         raise SystemExit("Expected one failed invoke, one recovery invoke and no replay on re-apply.")
     print("Failed bootstrap taints its local marker; the next plan replaces it, then a successful re-apply does not replay.")
 
@@ -454,7 +458,6 @@ def run():
             "TF_DATA_DIR": str(directory / ".terraform"),
             "PATH": str(directory) + os.pathsep + os.environ["PATH"],
             "EXPECTED_FUNCTION_ARN": f"arn:aws:lambda:eu-west-2:{4:012d}:function:grafana-pdc-token-rotator",
-            "EXPECTED_SECRET_ARN": f"arn:aws:secretsmanager:eu-west-2:{4:012d}:secret:grafana-cloud/pdc/{8:012d}-ABCDEF",
             "PDC_TEST_INVOCATIONS": str(calls),
             "PDC_TEST_RESPONSE": "success",
         }
@@ -480,12 +483,14 @@ def run():
 
         check_enrolment_order(directory, environment)
         # terraform test also destroys its disposable resources: removal must not invoke again.
-        if not calls.exists() or calls.read_text().splitlines() != ["invoke"]:
-            raise SystemExit("Expected exactly one synchronous bootstrap across creation, image update, tick target replacement and teardown.")
-        print("Exactly one bootstrap invocation; no replay on image update, tick target replacement or removal.")
+        secret_prefix = f"arn:aws:secretsmanager:eu-west-2:{4:012d}:secret:grafana-cloud/pdc/"
+        expected = [f"{secret_prefix}{account:012d}-ABCDEF" for account in (1, 2, 8)]
+        if not calls.exists() or sorted(calls.read_text().splitlines()) != expected:
+            raise SystemExit("Expected one synchronous bootstrap each for Sprinkler, Cooker and the new opt-in.")
+        print("Exactly one bootstrap per opt-in; no replay on image update, tick target replacement or removal.")
         bootstrap_environment = environment | {
             "PDC_FUNCTION_ARN": environment["EXPECTED_FUNCTION_ARN"],
-            "PDC_SECRET_ARN": environment["EXPECTED_SECRET_ARN"],
+            "PDC_SECRET_ARN": expected[-1],
         }
         check_bootstrap_retries(helper, bootstrap_environment)
         check_bootstrap_recovery(directory, bootstrap_environment)

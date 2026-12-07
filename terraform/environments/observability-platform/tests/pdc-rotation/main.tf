@@ -3,9 +3,7 @@ variable "accounts" {
     pdc_enabled = bool
   }))
   default = {
-    sprinkler-development = { pdc_enabled = true }
-    cooker-development    = { pdc_enabled = true }
-    disabled-development  = { pdc_enabled = false }
+    disabled-development = { pdc_enabled = false }
   }
 }
 
