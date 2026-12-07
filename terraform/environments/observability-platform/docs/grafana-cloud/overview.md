@@ -147,8 +147,10 @@ a token, and Terraform does not own the rotation schedule. Follow the
 [development cutover](pdc-token-rotation.md#development-cutover-sprinkler-cooker-and-example)
 **before the central apply**: Sprinkler and Cooker get new secrets; Example
 leaves Grafana Cloud, including its CloudWatch data source and query permissions.
-Remove Example's deployed tenant agents before revoking their tokens. Cloud
-Platform development keeps its existing secret, bootstrap marker and enrolment. Cloud Platform
+Before revocation, verify Example's native rotation is idle and disabled, confirm
+the six nuke removals, and retire the remaining 13 tenant resources. Sprinkler
+and Cooker need a verified agent restart or restore path. Cloud Platform
+development keeps its existing secret, bootstrap marker and enrolment. Cloud Platform
 preproduction, nonlive and live, and all eight Container Platform accounts,
 belong on the production Grafana Cloud stack, not development. See the
 [development offboarding and cleanup instructions](pdc-token-rotation.md#retire-the-three-cp3-accounts-from-development).

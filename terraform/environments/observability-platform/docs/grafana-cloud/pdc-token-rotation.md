@@ -7,8 +7,8 @@ Tracks [ministryofjustice/observability-platform#338](https://github.com/ministr
 All PDC opt-ins use central first issuance and rotator-owned enrolment. **Do not
 approve a central development apply until all three old secrets are gone.** Follow the
 [one-off cutover](#development-cutover-sprinkler-cooker-and-example): Sprinkler
-and Cooker are reissued; Example's deployed agents are removed before its tokens
-are revoked, and Example leaves Grafana Cloud.
+and Cooker are reissued only with a verified way to restore their agents. Before
+revoking Example's tokens, verify rotation is idle and its tenant teardown is complete.
 
 Production is configured with the alpha.6 image (the development digest),
 `bootstrap_enabled = true`, `pdc_failure_alerts` for Slack channel `C06RA6C52TW`
@@ -129,10 +129,14 @@ Book one maintenance window with two separate approvals: the Example tenant
 teardown (step 3), then the central development cutover (step 6). Complete
 steps 1–5 for **all three accounts** before merging this change or approving
 any central development apply. Use metadata only; never retrieve token values.
+On 7 December the cleanup operator's scoped AWS SSO access had expired. The
+Example plan was cancelled without approval or apply; no live cleanup was
+reported. **Hold until scoped access is restored and the checks below are
+performed live.** Historical logs and unrefreshed state cannot satisfy them.
 
 | Account | Outcome |
 | --- | --- |
-| `sprinkler-development`, `cooker-development` | Accept agent downtime. Keep the networks, keys, aliases, tenant roles and services; bootstrap fresh same-name secrets and re-enrol. |
+| `sprinkler-development`, `cooker-development` | Keep the central networks, keys and aliases. Verify the tenant agents can be restored before replacing the secrets and re-enrolling. |
 | `example-development` | Remove the deployed tenant module, then retire its central PDC resources, Grafana Cloud CloudWatch data source and query permissions. Keep the AWS account; do not bootstrap or enrol it again. |
 | `cloud-platform-development` and production | No cutover. Do not reset, replace or replay any PDC resource or marker. |
 
@@ -142,53 +146,80 @@ any central development apply. Use metadata only; never retrieve token values.
    tenant record its account ID, `grafana-cloud/pdc/<account ID>`, current full
    secret ARN, key ARN and Grafana policy ID/region in the
    restricted change record. Protect state backups and plans as credentials.
-   For Sprinkler and Cooker, record the ECS desired counts, confirm each
-   network is exclusive to its service, the task definition's `valueFrom`
-   uses the stable partial ARN and neither has a bootstrap marker in state.
-   For Example, confirm the existing marker and completed bootstrap. Record its
-   ECS service, desired count (default three), running tasks, connected agents
-   and alarm. Check for dependencies on its private network, CloudWatch data
-   source, roles and dedicated KMS key beyond the agreed retirement; stop if
-   any are found. Keep the pinned alpha.6 runtime, credentials
-   and alert delivery available. Freeze other writers throughout.
-2. **Disable and drain Example's enrolment before removing its restarter role.** Disable only its
-   hourly rule (`aws events disable-rule --region eu-west-2 --name pdc-enrol-example-development`).
-   Verify `DescribeRule` shows `DISABLED` and allow already delivered invocations
-   and queued retries to settle. Otherwise its pending tick keeps alerting
-   after 24 hours and will call the rotator with a missing ARN after deletion.
-   Check its enrolment is still `pending` and no native rotation was requested
-   or enabled. Stop and reconcile an `enrolling`, `rotation_requested` or
-   unexpected state; do not treat it as a pending retirement or clear the journal.
-   Retain **all three accounts'** old `grafana-pdc-token-rotator-state` records,
-   including Example's pending enrolment, for audit. Never clear, copy or TTL
-   them. New ARNs get independent rotation and enrolment records (the latter use
-   `SHA-256("pdc-enrolment-journal:" + full ARN)`).
-3. **Remove Example's deployed agents and tenant roles while their credentials still work.**
+   In each pilot account, inventory the **live** ECS cluster, service, desired
+   and running counts, tasks and active task definition; check its `valueFrom`
+   uses the stable partial secret ARN. Verify the execution and restarter roles
+   and policies, security group/rules, log group and network. Confirm the network
+   is exclusive, neither pilot has a bootstrap marker and the rotator is available.
+   The 4 December nuke logs for [Sprinkler](https://github.com/ministryofjustice/modernisation-platform/actions/runs/47425107197/job/145363623843)
+   and [Cooker](https://github.com/ministryofjustice/modernisation-platform/actions/runs/47425107197/job/145363623459)
+   record PDC resources removed. They do not show what exists today. The services
+   were subsequently reported scaled to zero: distinguish an **active service at
+   zero** from an absent service. Record the intended positive count from the
+   tenant configuration/owner, not the drained count. If inventory cannot be
+   verified, stop. **If anything needed to restart is missing, block the cutover
+   until there is a reviewed tenant restore plan** that identifies the resources
+   and keeps agents down until the new seed is ready.
+
+   For Example, verify its bootstrap marker, the six absences in step 3 and any
+   remaining consumers of its private network, CloudWatch data source, roles or
+   dedicated key. Stop on an unaccounted consumer. Keep other writers frozen.
+2. **Quiesce both paths into Example's rotator before removing roles or tokens.**
+   Its agents ran for about 32 hours between the November apply and nuke.
+   They could have enrolled: neither agent absence nor an old alert establishes
+   the current phase. Disable only `pdc-enrol-example-development`; verify the
+   EventBridge rule is `DISABLED` and drain delivered events and queued retries.
+   **This does not disable native Secrets Manager rotation.**
+
+   On the exact old ARN, inspect `DescribeSecret` (`RotationEnabled`, Lambda ARN,
+   rules, last/next rotation dates) and `ListSecretVersionIds` including deprecated
+   versions. Identify the sole `AWSCURRENT` and any `AWSPENDING` version IDs.
+   Read both records consistently in `grafana-pdc-token-rotator-state`:
+   `rotation_id = SHA-256(full ARN)` for bootstrap/rotation and
+   `SHA-256("pdc-enrolment-journal:" + full ARN)` for enrolment. Correlate
+   phases and request/version IDs with CloudTrail, Lambda invocations and retries.
+
+   - **Never enrolled:** require a matching `pending` enrolment, completed bootstrap,
+     sole current seed, no native schedule or unexplained rotation history and no work in flight.
+   - **Enrolled:** require `completed` enrolment, a completed rotation matching
+     the current version, and the expected native schedule. `AWSPENDING` on
+     that same completed version is valid. Only when idle, cancel the confirmed
+     schedule on the full old ARN. Re-read the metadata, stages and both journals;
+     verify rotation is off and no invocation or retry raced cancellation.
+   - **Stop and reconcile** `enrolling`, `rotation_requested`, failed/unfinished
+     rotation or rollback, a separate pending version, missing/mismatched records
+     or any other unexplained state (including a schedule configured or cancelled
+     outside the journals). Do not proceed on elapsed time or a disabled tick alone.
+
+   Require both triggers inactive and no work in flight before step 3. Leave
+   protected secrets and keys intact during tenant retirement. Retain **all
+   three accounts'** journals regardless of phase; never clear, copy or TTL them.
+3. **Retire only the remaining Example tenant resources.**
    [The 26 November branch apply](https://github.com/ministryofjustice/modernisation-platform-environments/actions/runs/45803057308/job/139851701999)
    created 19 resources under `module.observability_platform_tenant[0]` at
-   `03f883d6`; closing the PR did not remove them. With the enrolment tick
-   disabled and drained, verify `main` still has no tenant module in
-   `terraform/environments/example`. The tenant cleanup owner dispatches
-   `gh workflow run example.yml --ref main -f action=deploy` once; if already
-   running or complete, inspect that run rather than dispatching another.
-   Use **deploy**, never `action=destroy`: the latter plans destruction of the entire development root.
-   The manual deploy plans every configured Example environment (`plan_apply`).
-   Review **all** plans before approving: development must show **0 adds, 0
-   changes and exactly 19 destroys**, matching the addresses in the linked apply;
-   every other environment, if present, must have no changes.
+   `03f883d6`. The [27 November Example nuke](https://github.com/ministryofjustice/modernisation-platform/actions/runs/46068230550/job/140738735846)
+   removed the ECS service, cluster and task definition, and the security group
+   with its two egress rules. The [7 December refreshed plan on `main` at `8a16ed0b`](https://github.com/ministryofjustice/modernisation-platform-environments/actions/runs/47800775787/job/146566397697)
+   listed the other **13** for destruction. Its apply was cancelled; the saved
+   state still listed 19. Do not use `state rm` to reconcile it.
 
-   | Expected Example tenant destroys | Count |
-   | --- | ---: |
-   | PDC ECS cluster, service and task definition; security group and two egress rules; log group and running-tasks alarm | 8 |
-   | `grafana-pdc-agent-execution`, `grafana-pdc-agent-restarter`, `grafana-cloud` and AMG `observability-platform` roles; five policy attachments and two inline policies | 11 |
+   | Fresh Example plan gate | Exact scope |
+   | --- | --- |
+   | **6 already gone; no actions** | Verify the old `grafana-pdc-agent` cluster/service and tasks are absent, the old task definition is not active, and the security group and both `0.0.0.0/0` egress rules (TCP 22 and 443) are gone. Require these six addresses to drop on refresh, with no replacements. An access error is not evidence of absence. |
+   | **13 to destroy** | The PDC log group and running-tasks alarm; four roles (`grafana-pdc-agent-execution`, `grafana-pdc-agent-restarter`, `grafana-cloud`, AMG `observability-platform`); the five policy attachments and two inline policies at the exact addresses in the linked plan. |
 
-   Only changed plans enter their environment's approval gate. Reject a mismatch,
-   including unrelated Example drift. Approve **only** `example-development` via
-   its normal reviewers; keep other writers frozen because the apply job re-plans.
-   Before step 4, verify `Apply complete! Resources: 0 added, 0 changed, 19 destroyed.`
-   Confirm no tenant module addresses, agent tasks, tunnels or running-tasks alarm remain.
-   Do not revoke credentials on a failed or partial teardown: the service could
-   restart tasks with invalid credentials and trigger the alarm.
+   After step 2 and live verification, confirm `main` still has no Example tenant
+   module. The tenant cleanup owner obtains a **fresh** plan via
+   `gh workflow run example.yml --ref main -f action=deploy`. Never use
+   `action=destroy` (whole development root) or retry the cancelled apply.
+   Dispatch selects `plan_apply` for every configured Example environment.
+   Require **0 adds, 0 changes, exactly those 13 destroys** in development, the
+   six verified absences, and **no unrelated drift or changes in any environment**.
+   Reject even a smaller total or the right total with different addresses.
+   Approve only `example-development` via its reviewers; keep writers frozen
+   because the apply job re-plans. Require `0 added, 0 changed, 13 destroyed`,
+   no tenant module addresses in saved state, and no agent tasks, tunnels or
+   running-tasks alarm before revoking anything. Stop on partial teardown.
    Leave AMG's `green-ops` configuration alone: its CloudWatch and Athena
    (`greenops_cur_poc`) entries reference the `observability-platform` role from
    the [decommissioned PoC](https://github.com/ministryofjustice/modernisation-platform-environments/pull/12030).
@@ -200,10 +231,13 @@ any central development apply. Use metadata only; never retrieve token values.
    with an unexplained missing or failed record. `AWSPENDING` on the completed
    `AWSCURRENT` version alone is normal. With work idle, cancel automatic
    rotation on each **old full ARN** (`aws secretsmanager cancel-rotate-secret --region eu-west-2 --secret-id "$old_arn"`).
-   Confirm rotation is disabled and no invocation raced cancellation. Scale the
-   two tenant `grafana-pdc-agent` services to zero; wait for tasks and tunnels to drain.
+   Confirm rotation is disabled and no invocation raced cancellation. Recheck
+   the step 1 inventory; keep active services at zero or scale them down,
+   and verify no running tasks or tunnels. A missing service is not a drained
+   service: require the reviewed restore path before revoking anything.
 
-   Before deleting any network, inventory all pages of `GET /api/v1/tokens`
+   Reconfirm Example's rule and native rotation are still off and no invocation
+   is in flight. Before deleting any network, inventory all pages of `GET /api/v1/tokens`
    for that exact `region` and `accessPolicyId` with `includeExpired=true`.
    Verify ownership and delete the old token IDs through the approved Grafana
    administration path, including legacy, rotated and expired entries. Re-list
@@ -212,7 +246,7 @@ any central development apply. Use metadata only; never retrieve token values.
    does. Revocation/expiry alone is insufficient if an entry remains listed.
    Stop on ambiguous ownership or non-empty inventory. The [Grafana provider](https://github.com/grafana/terraform-provider-grafana/blob/v3.25.9/internal/resources/cloud/resource_private_data_source_connect_network.go#L211-L220)
    only calls `DeleteAccessPolicy`; do not rely on deleting Example's network to
-   revoke its seed token. Leave all three networks in place until the apply.
+   revoke any of its tokens. Leave all three networks in place until the apply.
    After revocation, restarting old tasks is not a rollback.
 5. **Delete the old secrets, not their keys.** In central development recheck
    each exact full ARN against its recorded name. For Example, force-delete
@@ -244,11 +278,12 @@ any central development apply. Use metadata only; never retrieve token values.
    Check each enrolment target names the new ARN.
    If issuance is ambiguous, leave agents down and follow [bootstrap recovery](#first-issuance-for-a-new-opt-in);
    never delete a new secret, token, journal or marker to retry.
-8. **Restore Sprinkler and Cooker one at a time.** In the tenant account restore
-   the recorded positive desired count and force a new ECS deployment on
-   `grafana-pdc-agent` (cluster and service). New tasks fetch the new
-   `AWSCURRENT` at start. Wait for one stable
-   deployment and fresh connected-agent samples on the correct `tunnelID`
+8. **Restore Sprinkler and Cooker one at a time.** Recheck the live tenant
+   inventory. For an intact `grafana-pdc-agent` service, set its agreed positive
+   desired count and force a fresh deployment. If resources are missing, stop:
+   use only the separately reviewed tenant restore plan, not a blind ECS restart.
+   New tasks fetch the new `AWSCURRENT` at start. Wait for one stable deployment
+   and fresh connected-agent samples on the correct `tunnelID`
    matching desired count. The hourly tick then requests native rotation;
    `finishSecret` promotes the rotated token and restarts the agents again.
    Require the rotation and enrolment journals to reach `completed` (tick
