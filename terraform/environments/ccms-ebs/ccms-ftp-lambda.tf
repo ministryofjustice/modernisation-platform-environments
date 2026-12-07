@@ -496,7 +496,7 @@ module "LAA-ftp-xerox-ccms-outbound-peterborough" {
   s3_object_ftp_clientlibs     = "lambda_delivery/ftp_lambda_layer/ftp_lambda_layerv2.zip"
   s3_object_ftp_client         = aws_s3_object.ftp_client.key
   ftp_cron                     = lower(local.environment) == "production" ? "cron(0 10 * * ? *)" : "cron(0 10 ? * MON-FRI *)"
-  enabled_cron_in_environments = local.enable_cron_in_environments
+  enabled_cron_in_environments = local.enable_xerox_outbound_cron_in_environments
 }
 
 # #LAA-ftp-eckoh-outbound-ccms
