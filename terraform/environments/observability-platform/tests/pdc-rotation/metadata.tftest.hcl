@@ -316,11 +316,20 @@ run "development_first_issuance_accounts_use_readiness_enrolment" {
 
   assert {
     condition = (
+      module.checked_in_configuration.accounts["example-development"].cloudwatch.enabled &&
+      !module.checked_in_configuration.accounts["example-development"].pdc_enabled &&
+      !module.checked_in_configuration.accounts["example-development"].xray.enabled &&
+      module.checked_in_configuration.accounts["example-development"].amazon_prometheus == null
+    )
+    error_message = "Example development must remain a CloudWatch-only account, without PDC agents or enrolment."
+  }
+
+  assert {
+    condition = (
       alltrue([for names in [
-        keys(terraform_data.gc_pdc_bootstrap), keys(aws_cloudwatch_event_rule.gc_pdc_enrolment),
+        keys(local.gc_pdc_accounts), keys(terraform_data.gc_pdc_bootstrap), keys(aws_cloudwatch_event_rule.gc_pdc_enrolment),
         keys(aws_cloudwatch_event_target.gc_pdc_enrolment), keys(aws_cloudwatch_metric_alarm.gc_pdc_enrolment_delivery),
         ] : toset(names) == toset([
-          "example-development",
           "cloud-platform-development",
           "sprinkler-development",
           "cooker-development",
@@ -334,7 +343,7 @@ run "development_first_issuance_accounts_use_readiness_enrolment" {
       length(aws_lambda_permission.gc_pdc_enrolment_tick) == 1 &&
       length(aws_lambda_permission.gc_pdc_enrolment_rotation) == 1
     )
-    error_message = "All four development opt-ins must receive first issuance, cadence and lifetime tags, and an hourly readiness tick with delivery monitoring."
+    error_message = "Only Cloud Platform, Sprinkler and Cooker development receive bootstrap markers, rotation tags and monitored readiness ticks."
   }
 
   assert {
@@ -342,12 +351,7 @@ run "development_first_issuance_accounts_use_readiness_enrolment" {
       keys(grafana_cloud_private_data_source_connect_network.account), keys(aws_secretsmanager_secret.gc_pdc_token),
       keys(aws_kms_key.gc_pdc_token), keys(aws_kms_alias.gc_pdc_token), keys(aws_secretsmanager_secret_policy.gc_pdc_token),
       keys(data.aws_iam_policy_document.gc_pdc_token_kms), keys(data.aws_iam_policy_document.gc_pdc_token_secret),
-      ] : toset(names) == toset([
-        "sprinkler-development",
-        "cooker-development",
-        "example-development",
-        "cloud-platform-development",
-    ])])
+    ] : toset(names) == toset(keys(local.gc_pdc_accounts))])
     error_message = "Each opted-in account must have its own network, protected secret, KMS key and alias, and scoped policies."
   }
 }
