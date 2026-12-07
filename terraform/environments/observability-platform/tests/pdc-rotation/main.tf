@@ -20,6 +20,11 @@ variable "use_environment_configuration" {
 module "checked_in_configuration" {
   source = "./configuration"
 
+  providers = {
+    aws                             = aws
+    aws.shared-configuration-access = aws
+  }
+
   environment = var.environment
 }
 

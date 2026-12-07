@@ -143,14 +143,13 @@ Every PDC opt-in follows the same sequence: the central apply invokes the rotato
 to issue the first `AWSCURRENT` token; the tenant starts its agents; an hourly
 readiness check enrols the secret in native 90-day rotation only when stable ECS
 agents are connected to that account's Grafana network. No team member supplies
-a token, and Terraform does not own the rotation schedule. Follow the
-[development cutover](pdc-token-rotation.md#development-cutover-sprinkler-cooker-and-example)
-**before the central apply**: Sprinkler and Cooker get new secrets; Example
-leaves Grafana Cloud, including its CloudWatch data source and query permissions.
-Before revocation, verify Example's native rotation is idle and disabled, confirm
-the six nuke removals, and retire the remaining 13 tenant resources. Sprinkler
-and Cooker need a verified agent restart or restore path. Cloud Platform
-development keeps its existing secret, bootstrap marker and enrolment. Cloud Platform
+a token, and Terraform does not own the rotation schedule. See
+[First issuance for a new opt-in](pdc-token-rotation.md#first-issuance-for-a-new-opt-in).
+
+The [7 December 2026 development cutover](pdc-token-rotation.md#completed-development-cutover)
+enrolled Sprinkler and Cooker in 90-day rotation and removed Example from
+Grafana Cloud without retiring its AWS account. Cloud Platform development
+kept its existing secret, bootstrap marker and enrolment. Cloud Platform
 preproduction, nonlive and live, and all eight Container Platform accounts,
 belong on the production Grafana Cloud stack, not development. See the
 [development offboarding and cleanup instructions](pdc-token-rotation.md#retire-the-three-cp3-accounts-from-development).
