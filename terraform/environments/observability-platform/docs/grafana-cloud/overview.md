@@ -141,9 +141,11 @@ together with the networking for each shared VPC.
 
 Every PDC opt-in follows the same sequence: the central apply invokes the rotator
 to issue the first `AWSCURRENT` token; the tenant starts its agents; an hourly
-readiness check enrols the secret in native 90-day rotation only when stable ECS
+readiness check enrols the secret in native 30-day rotation only when stable ECS
 agents are connected to that account's Grafana network. No team member supplies
-a token, and Terraform does not own the rotation schedule. See
+a token, and Terraform does not own the rotation schedule. For existing secrets,
+[migrate the native schedules before applying the shorter token lifetime](pdc-token-rotation.md#move-existing-schedules-to-30-days).
+For new accounts, see
 [First issuance for a new opt-in](pdc-token-rotation.md#first-issuance-for-a-new-opt-in).
 
 The [7 December 2026 development cutover](pdc-token-rotation.md#completed-development-cutover)

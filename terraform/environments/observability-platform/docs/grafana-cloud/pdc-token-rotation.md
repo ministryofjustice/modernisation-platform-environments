@@ -9,6 +9,11 @@ The [development cutover](#completed-development-cutover) is complete: Sprinkler
 and Cooker are enrolled; Example is no longer on Grafana Cloud. For future
 opt-ins, follow [First issuance for a new opt-in](#first-issuance-for-a-new-opt-in).
 
+**Hold the 30-day change in each environment** until every existing bootstrapped
+opt-in there is enrolled, idle and on a verified 30-day native schedule. Follow
+[Move existing schedules to 30 days](#move-existing-schedules-to-30-days)
+before applying the shorter token lifetime.
+
 Production is configured with the alpha.6 image (the development digest),
 `bootstrap_enabled = true`, `pdc_failure_alerts` for Slack channel `C06RA6C52TW`
 and the `cloud-platform` tenant, whose eleven Cloud Platform and Container
@@ -189,7 +194,7 @@ Readiness gate for development:
    target's exact payload. This is not a token request. Enrolment stays `pending` until one stable
    ECS deployment and a fresh, sustained matching Grafana network count confirm
    that the expected agents are connected. The runtime then requests the first
-   rotation and its native 90-day schedule (`rotation_requested`). `enrolled`
+   rotation and its native 30-day schedule (`rotation_requested`). `enrolled`
    means that first rotation completed, not just that a schedule exists.
    `superseded` means another invocation won the journal update. Further ticks
    do not reset the schedule or reissue the seed.
@@ -239,7 +244,7 @@ that never reached Lambda. Both notify the existing encrypted SNS destination.
 Check the journal and AWS/Grafana metadata on alerts; never re-bootstrap an
 expired seed or retry an ambiguous rotation request manually.
 
-Only the enrolment reconciler configures native schedules. The runtime can call
+Only the enrolment reconciler sets up native schedules for new opt-ins. The runtime can call
 `RotateSecret` on authorised
 tenant secrets with its own unqualified function and assume only the opted-in
 tenant restarter roles. Shared enrolment Lambda permissions restrict EventBridge
@@ -345,8 +350,8 @@ an integration contract for the deployed rotator runtime:
 | `pdc:region` | Grafana Cloud region, not the AWS region |
 | `pdc:stack-id` | Grafana Cloud stack ID |
 | `pdc:bootstrap` | `true` for every opted-in tenant secret |
-| `pdc:rotation-interval-days` | Native schedule requested at enrolment (90 days) |
-| `pdc:token-ttl-seconds` | Interval plus grace, converted to seconds; expiry offset from issuance |
+| `pdc:rotation-interval-days` | Native schedule requested at enrolment (30 days) |
+| `pdc:token-ttl-seconds` | 3,196,800 seconds from issuance: 30 days plus 7 days' grace |
 | `pdc:ecs-region` | ECS region; current pilot accounts use the central account's region |
 | `pdc:ecs-cluster` | `grafana-pdc-agent` |
 | `pdc:ecs-service` | `grafana-pdc-agent` |
@@ -361,6 +366,38 @@ The confirmed role contract is
 `/`, assuming
 `arn:aws:iam::<tenant-account-id>:role/grafana-pdc-agent-restarter`. The runtime
 derives the tenant role ARN from the account ID.
+
+### Move existing schedules to 30 days
+
+Roll out development and production separately. Terraform updates the tags, not
+an existing Secrets Manager schedule. The [alpha.6 enrolment handler](https://github.com/ministryofjustice/observability-platform-grafana-pdc-token-rotator/blob/v0.1.0-alpha.6/src/pdc_rotator/enrolment.py#L160-L215)
+returns immediately for a `completed` enrolment; pending enrolment still needs
+the original bootstrap configuration. The [rotation handler's configuration check](https://github.com/ministryofjustice/observability-platform-grafana-pdc-token-rotator/blob/v0.1.0-alpha.6/src/pdc_rotator/config.py#L85-L86)
+rejects a 37-day TTL against a 90-day native schedule.
+
+1. **Before changing any schedule**, inventory every existing bootstrapped opt-in
+   in this environment using its full secret ARN. Check metadata, not token
+   values: require `completed` enrolment and rotation journals, `AWSCURRENT`
+   matching the completed rotation, no separate `AWSPENDING` or rotation in
+   flight, and native rotation enabled with this environment's rotator.
+   Stop on a missing, pending or ambiguous result. Let pending accounts finish
+   normal enrolment under the old tags; **do not call `RotateSecret` on them**.
+2. **One enrolled, idle secret at a time**, use Secrets Manager
+   [`RotateSecret`](https://docs.aws.amazon.com/secretsmanager/latest/apireference/API_RotateSecret.html)
+   with the full `SecretId`, its verified existing `RotationLambdaARN`,
+   `RotationRules={"AutomaticallyAfterDays":30}` and `RotateImmediately=true`.
+   This starts a rotation under the old 97-day TTL. Before moving on, verify
+   the 30-day schedule with `DescribeSecret`, the completed rotation journal,
+   promoted `AWSCURRENT`, stable replacement ECS tasks and fresh connected-agent
+   counts as in [Monitor and accept the first rotation](#monitor-and-accept-the-first-rotation).
+   If already at 30 days, verify the same evidence rather than rotating again.
+3. **Only then approve the tag change.** Recheck the whole environment before
+   apply. Block if any existing bootstrapped account is not enrolled, is not
+   idle and healthy, or lacks a verified 30-day schedule. Review a fresh plan and
+   verify the applied tags are `30` and `3196800`. Tokens issued after the tag
+   change use the 37-day lifetime; existing tokens keep their original expiry.
+   Never reseed a secret, clear journals, bypass `prevent_destroy` or introduce
+   a Terraform-managed native schedule to complete this migration.
 
 ## Shared Lambda deployment
 
@@ -600,11 +637,11 @@ Things to expect:
 
 - Enrolment stays `pending` until an account's agents connect. The Errors alarm
   fires once an account has been pending for 86,400 seconds, or is within 14
-  days of its 97-day seed token expiring. Accounts enabled late in a staged
+  days of its 37-day seed token expiring. Accounts enabled late in a staged
   agent rollout will therefore alert in `C06RA6C52TW` first. To avoid that,
   list only the accounts being enabled in the second change and add the rest
-  with their agent changes. Every account must be enrolled within about 83 days of
-  its bootstrap.
+  with their agent changes. For newly issued seeds the expiry warning window
+  starts about 23 days after bootstrap; the pending alarm can fire much earlier.
 - The CloudWatch data sources for an account show unhealthy until its tenant
   module creates the `grafana-cloud` role.
 - The management and query tokens expire and are renewed manually. The PDC
@@ -705,7 +742,7 @@ The runner copies the real PDC files and their provider constraints into a
 temporary root, initialises without a backend, validates, then runs Terraform
 tests with mocked providers. Registry/module downloads require network access;
 no AWS or Grafana credentials, live backend or real API calls are used. It checks
-per-account metadata, 90-day enrolment intervals, 97-day token lifetime,
+per-account metadata, 30-day enrolment intervals, 37-day token lifetime,
 bootstrap eligibility for every opt-in, production runtime IAM without tenants, separate credential
 keys/secrets, least-privilege Grafana identities, digest validation, scoped
 runtime permissions, hourly enrolment payload and separate delivery and runtime

@@ -331,8 +331,8 @@ run "development_first_issuance_accounts_use_readiness_enrolment" {
       ])]) &&
       alltrue([for name in keys(terraform_data.gc_pdc_bootstrap) : (
         aws_secretsmanager_secret.gc_pdc_token[name].tags["pdc:bootstrap"] == "true" &&
-        aws_secretsmanager_secret.gc_pdc_token[name].tags["pdc:rotation-interval-days"] == "90" &&
-        aws_secretsmanager_secret.gc_pdc_token[name].tags["pdc:token-ttl-seconds"] == tostring(97 * 86400)
+        aws_secretsmanager_secret.gc_pdc_token[name].tags["pdc:rotation-interval-days"] == "30" &&
+        aws_secretsmanager_secret.gc_pdc_token[name].tags["pdc:token-ttl-seconds"] == tostring(37 * 86400)
       )]) &&
       length(aws_lambda_permission.gc_pdc_bootstrap) == 1 &&
       length(aws_lambda_permission.gc_pdc_enrolment_tick) == 1 &&
