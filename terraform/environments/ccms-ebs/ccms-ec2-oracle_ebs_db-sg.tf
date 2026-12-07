@@ -11,6 +11,16 @@ resource "aws_security_group" "ec2_sg_ebsdb" {
 
 # INGRESS Rules
 
+resource "aws_security_group_rule" "ingress_traffic_ebsdb_3310_clamav" {
+  security_group_id        = aws_security_group.ec2_sg_ebsdb.id
+  type                     = "ingress"
+  description              = "ClamAV from ClamAV server"
+  protocol                 = "TCP"
+  from_port                = 3310
+  to_port                  = 3310
+  source_security_group_id = aws_security_group.ec2_sg_clamav.id
+}
+
 
 ### SSH
 
@@ -79,6 +89,16 @@ resource "aws_security_group_rule" "ingress_traffic_ebsdb_4443" {
 
 # EGRESS Rules
 
+resource "aws_security_group_rule" "egress_traffic_ebsdb_3310_clamav" {
+  security_group_id        = aws_security_group.ec2_sg_ebsdb.id
+  type                     = "egress"
+  description              = "ClamAV to ClamAV server"
+  protocol                 = "TCP"
+  from_port                = 3310
+  to_port                  = 3310
+  source_security_group_id = aws_security_group.ec2_sg_clamav.id
+}
+
 ### HTTP
 
 resource "aws_security_group_rule" "egress_traffic_ebsdb_80" {
@@ -88,7 +108,7 @@ resource "aws_security_group_rule" "egress_traffic_ebsdb_80" {
   protocol          = "TCP"
   from_port         = 80
   to_port           = 80
-  cidr_blocks       = ["0.0.0.0/0"]
+  cidr_blocks       = [data.aws_vpc.shared.cidr_block]
 }
 
 ### HTTPS
@@ -100,20 +120,9 @@ resource "aws_security_group_rule" "egress_traffic_ebsdb_443" {
   protocol          = "TCP"
   from_port         = 443
   to_port           = 443
-  cidr_blocks       = ["0.0.0.0/0"]
+  cidr_blocks       = [data.aws_vpc.shared.cidr_block]
 }
 
-### FTP
-
-resource "aws_security_group_rule" "egress_traffic_ebsdb_2x" {
-  security_group_id = aws_security_group.ec2_sg_ebsdb.id
-  type              = "egress"
-  description       = "FTP"
-  protocol          = "TCP"
-  from_port         = 20
-  to_port           = 21
-  cidr_blocks       = ["0.0.0.0/0"]
-}
 
 ### SSH
 
@@ -124,20 +133,10 @@ resource "aws_security_group_rule" "egress_traffic_ebsdb_22" {
   protocol          = "TCP"
   from_port         = 22
   to_port           = 22
-  cidr_blocks       = ["0.0.0.0/0"]
+  cidr_blocks       = [data.aws_vpc.shared.cidr_block]
 }
 
-### ORACLE LDAP
 
-resource "aws_security_group_rule" "egress_traffic_ebsdb_1389" {
-  security_group_id = aws_security_group.ec2_sg_ebsdb.id
-  type              = "egress"
-  description       = "ORACLE LDAP"
-  protocol          = "TCP"
-  from_port         = 1389
-  to_port           = 1389
-  cidr_blocks       = ["0.0.0.0/0"]
-}
 
 ### ORACLE Net Listener
 
@@ -148,44 +147,12 @@ resource "aws_security_group_rule" "egress_traffic_ebsdb_152x" {
   protocol          = "TCP"
   from_port         = 1521
   to_port           = 1522
-  cidr_blocks       = ["0.0.0.0/0"]
+  cidr_blocks       = [data.aws_vpc.shared.cidr_block]
 }
 
-### Oracle
 
-resource "aws_security_group_rule" "egress_traffic_ebsdb_5101" {
-  security_group_id = aws_security_group.ec2_sg_ebsdb.id
-  type              = "egress"
-  description       = "Oracle"
-  protocol          = "TCP"
-  from_port         = 5101
-  to_port           = 5101
-  cidr_blocks       = ["0.0.0.0/0"]
-}
 
-### Oracle
 
-resource "aws_security_group_rule" "egress_traffic_ebsdb_5401" {
-  security_group_id = aws_security_group.ec2_sg_ebsdb.id
-  type              = "egress"
-  description       = "Oracle"
-  protocol          = "TCP"
-  from_port         = 5401
-  to_port           = 5401
-  cidr_blocks       = ["0.0.0.0/0"]
-}
-
-### Oracle
-
-resource "aws_security_group_rule" "egress_traffic_ebsdb_5575" {
-  security_group_id = aws_security_group.ec2_sg_ebsdb.id
-  type              = "egress"
-  description       = "Oracle"
-  protocol          = "TCP"
-  from_port         = 5575
-  to_port           = 5575
-  cidr_blocks       = ["0.0.0.0/0"]
-}
 
 ### Oracle LDAP SSL
 
@@ -196,32 +163,10 @@ resource "aws_security_group_rule" "egress_traffic_ebsdb_1636" {
   protocol          = "TCP"
   from_port         = 1636
   to_port           = 1636
-  cidr_blocks       = ["0.0.0.0/0"]
+  cidr_blocks       = [data.aws_vpc.shared.cidr_block]
 }
 
-### Oracle
 
-resource "aws_security_group_rule" "egress_traffic_ebsdb_10401" {
-  security_group_id = aws_security_group.ec2_sg_ebsdb.id
-  type              = "egress"
-  description       = "Oracle"
-  protocol          = "TCP"
-  from_port         = 10401
-  to_port           = 10401
-  cidr_blocks       = ["0.0.0.0/0"]
-}
-
-### Lloyds FTP
-
-resource "aws_security_group_rule" "egress_traffic_ebsdb_50000" {
-  security_group_id = aws_security_group.ec2_sg_ebsdb.id
-  type              = "egress"
-  description       = "Oracle"
-  protocol          = "TCP"
-  from_port         = 50000
-  to_port           = 51000
-  cidr_blocks       = ["0.0.0.0/0"]
-}
 
 ### Oracle HTTP
 
@@ -232,7 +177,7 @@ resource "aws_security_group_rule" "egress_traffic_ebsdb_800x" {
   protocol          = "TCP"
   from_port         = 8000
   to_port           = 8005
-  cidr_blocks       = ["0.0.0.0/0"]
+  cidr_blocks       = [data.aws_vpc.shared.cidr_block]
 }
 
 ### Oracle HTTPS
@@ -244,20 +189,7 @@ resource "aws_security_group_rule" "egress_traffic_ebsdb_4443" {
   protocol          = "TCP"
   from_port         = 4443
   to_port           = 4444
-  cidr_blocks       = ["0.0.0.0/0"]
-}
-
-### SMTP
-
-resource "aws_security_group_rule" "egress_traffic_ebsdb_2525" {
-  count             = local.is-production ? 0 : 1
-  security_group_id = aws_security_group.ec2_sg_ebsdb.id
-  type              = "egress"
-  description       = "SMTP"
-  protocol          = "TCP"
-  from_port         = 2525
-  to_port           = 2525
-  cidr_blocks       = ["0.0.0.0/0"]
+  cidr_blocks       = [data.aws_vpc.shared.cidr_block]
 }
 
 ### SES:587
