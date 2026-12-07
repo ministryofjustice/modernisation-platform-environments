@@ -242,8 +242,6 @@ locals {
           { name = "pp-nomis", type = "NS", ttl = "86400", records = ["ns-896.awsdns-48.net", "ns-1970.awsdns-54.co.uk", "ns-418.awsdns-52.com", "ns-1209.awsdns-23.org"] },
           { name = "pp-cafmwebx", type = "NS", ttl = "86400", records = ["ns-1428.awsdns-50.org", "ns-658.awsdns-18.net", "ns-1604.awsdns-08.co.uk", "ns-73.awsdns-09.com"] },
           { name = "pp-oasys", type = "NS", ttl = "86400", records = ["ns-360.awsdns-45.com", "ns-1408.awsdns-48.org", "ns-1717.awsdns-22.co.uk", "ns-1012.awsdns-62.net"] },
-          # A records
-          { name = "prs", type = "A", ttl = 3600, records = ["10.40.10.132"] }
         ]
 
         lb_alias_records = []
