@@ -46,6 +46,24 @@ data "aws_iam_policy_document" "cloudwatch_logs_clamav" {
     ]
   }
   statement {
+    sid = "AllowKmsForCloudWatchLogs"
+    actions = [
+      "kms:Encrypt",
+      "kms:ReEncrypt*",
+      "kms:Decrypt",
+      "kms:GenerateDataKey*",
+      "kms:DescribeKey"
+    ]
+    resources = [
+      aws_kms_key.cloudwatch_logs.arn
+    ]
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["logs.eu-west-2.amazonaws.com"]
+    }
+  }
+  statement {
     sid = "AllowPutMetrics"
     actions = [
       "cloudwatch:PutMetricData"
