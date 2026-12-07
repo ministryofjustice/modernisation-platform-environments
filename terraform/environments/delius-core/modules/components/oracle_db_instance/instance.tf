@@ -19,7 +19,7 @@ locals {
 }
 
 module "instance" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=f6c3bf0a96f9391cb8d6a89227b55f05f6bf60a7" # v4.3.0
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=0275d4d65ca2c88cb773d9be41fe3a77ce85973f" # v4.3.2
 
   providers = {
     aws.core-vpc = aws.core-vpc # core-vpc-(environment) holds the networking for all accounts
