@@ -6,10 +6,17 @@
       "container_cpu": "512",
       "task_memory": "1024",
       "desired_count": 1,
-      "autoscaling_max_capacity": 2,
-      "autoscaling_cpu_target": 60,
-      "autoscaling_scale_in_cooldown": 300,
-      "autoscaling_scale_out_cooldown": 60,
+      "vcms_autoscaling_configurations": {
+        "max_capacity": 2,
+        "policies": {
+          "cpu": {
+            "predefined_metric_type": "ECSServiceAverageCPUUtilization",
+            "target_value": 60,
+            "scale_in_cooldown": 300,
+            "scale_out_cooldown": 60
+          }
+        }
+      },
       "deployment_maximum_percent": 200,
       "deployment_minimum_healthy_percent": 100,
       "health_check_grace_period_seconds": 60,
@@ -44,10 +51,10 @@
       "container_cpu": "2048",
       "task_memory": "4096",
       "desired_count": 0,
-      "autoscaling_max_capacity": 2,
-      "autoscaling_cpu_target": 60,
-      "autoscaling_scale_in_cooldown": 300,
-      "autoscaling_scale_out_cooldown": 60,
+      "vcms_autoscaling_configurations": {
+        "max_capacity": 2,
+        "policies": {}
+      },
       "deployment_maximum_percent": 200,
       "deployment_minimum_healthy_percent": 100,
       "health_check_grace_period_seconds": 60,
@@ -94,10 +101,17 @@
       "container_cpu": "2048",
       "task_memory": "4096",
       "desired_count": 4,
-      "autoscaling_max_capacity": 8,
-      "autoscaling_cpu_target": 60,
-      "autoscaling_scale_in_cooldown": 300,
-      "autoscaling_scale_out_cooldown": 60,
+      "vcms_autoscaling_configurations": {
+        "max_capacity": 8,
+        "policies": {
+          "cpu": {
+            "predefined_metric_type": "ECSServiceAverageCPUUtilization",
+            "target_value": 60,
+            "scale_in_cooldown": 300,
+            "scale_out_cooldown": 60
+          }
+        }
+      },
       "deployment_maximum_percent": 200,
       "deployment_minimum_healthy_percent": 100,
       "health_check_grace_period_seconds": 60,
@@ -144,10 +158,17 @@
       "container_cpu": "512",
       "task_memory": "1024",
       "desired_count": 1,
-      "autoscaling_max_capacity": 2,
-      "autoscaling_cpu_target": 60,
-      "autoscaling_scale_in_cooldown": 300,
-      "autoscaling_scale_out_cooldown": 60,
+      "vcms_autoscaling_configurations": {
+        "max_capacity": 2,
+        "policies": {
+          "cpu": {
+            "predefined_metric_type": "ECSServiceAverageCPUUtilization",
+            "target_value": 60,
+            "scale_in_cooldown": 300,
+            "scale_out_cooldown": 60
+          }
+        }
+      },
       "deployment_maximum_percent": 200,
       "deployment_minimum_healthy_percent": 100,
       "health_check_grace_period_seconds": 60,
