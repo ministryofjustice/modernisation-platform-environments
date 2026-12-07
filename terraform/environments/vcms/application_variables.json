@@ -8,14 +8,7 @@
       "desired_count": 1,
       "vcms_autoscaling_configurations": {
         "max_capacity": 2,
-        "policies": {
-          "cpu": {
-            "predefined_metric_type": "ECSServiceAverageCPUUtilization",
-            "target_value": 60,
-            "scale_in_cooldown": 300,
-            "scale_out_cooldown": 60
-          }
-        }
+        "policies": {}
       },
       "deployment_maximum_percent": 200,
       "deployment_minimum_healthy_percent": 100,
@@ -160,14 +153,7 @@
       "desired_count": 1,
       "vcms_autoscaling_configurations": {
         "max_capacity": 2,
-        "policies": {
-          "cpu": {
-            "predefined_metric_type": "ECSServiceAverageCPUUtilization",
-            "target_value": 60,
-            "scale_in_cooldown": 300,
-            "scale_out_cooldown": 60
-          }
-        }
+        "policies": {}
       },
       "deployment_maximum_percent": 200,
       "deployment_minimum_healthy_percent": 100,
