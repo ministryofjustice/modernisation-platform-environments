@@ -7,6 +7,11 @@ module "litellm_license_secret" {
   ignore_secret_changes = true
 }
 
+moved {
+  from = module.litellm_enterprise_registry_secret
+  to   = module.litellm_enterprise_registry_secret[0]
+}
+
 module "litellm_enterprise_registry_secret" {
   count = contains(["development", "test", "preproduction"], local.environment) ? 1 : 0
 
@@ -22,6 +27,11 @@ module "litellm_enterprise_registry_secret" {
     telemetry_url = "CHANGEME"
   })
   ignore_secret_changes = true
+}
+
+moved {
+  from = module.litellm_enterprise_registry_hostname_secret
+  to   = module.litellm_enterprise_registry_hostname_secret[0]
 }
 
 module "litellm_enterprise_registry_hostname_secret" {
