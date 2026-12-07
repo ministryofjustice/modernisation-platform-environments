@@ -29,7 +29,7 @@ module "oracle_ebs_db" {
 resource "aws_ebs_volume" "ebsdb_swap" {
   lifecycle {
     ignore_changes  = [kms_key_id]
-    prevent_destroy = false # CUTOVER: lets the volumes be rebuilt from the cutover snapshots; set back to true after
+    prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
   snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["swap"], null)
@@ -50,7 +50,7 @@ resource "aws_volume_attachment" "ebsdb_swap" {
 resource "aws_ebs_volume" "ebsdb_techst" {
   lifecycle {
     ignore_changes  = [kms_key_id]
-    prevent_destroy = false # CUTOVER: lets the volumes be rebuilt from the cutover snapshots; set back to true after
+    prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
   snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["techst"], null)
@@ -71,7 +71,7 @@ resource "aws_volume_attachment" "ebsdb_techst" {
 resource "aws_ebs_volume" "ebsdb_arch" {
   lifecycle {
     ignore_changes  = [kms_key_id]
-    prevent_destroy = false # CUTOVER: lets the volumes be rebuilt from the cutover snapshots; set back to true after
+    prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
   snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["arch"], null)
@@ -92,7 +92,7 @@ resource "aws_volume_attachment" "ebsdb_arch" {
 resource "aws_ebs_volume" "ebsdb_dbf01" {
   lifecycle {
     ignore_changes  = [kms_key_id]
-    prevent_destroy = false # CUTOVER: lets the volumes be rebuilt from the cutover snapshots; set back to true after
+    prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
   snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["dbf01"], null)
@@ -113,7 +113,7 @@ resource "aws_volume_attachment" "ebsdb_dbf01" {
 resource "aws_ebs_volume" "ebsdb_dbf02" {
   lifecycle {
     ignore_changes  = [kms_key_id]
-    prevent_destroy = false # CUTOVER: lets the volumes be rebuilt from the cutover snapshots; set back to true after
+    prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
   snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["dbf02"], null)
@@ -134,7 +134,7 @@ resource "aws_volume_attachment" "ebsdb_dbf02" {
 resource "aws_ebs_volume" "ebsdb_dbf03" {
   lifecycle {
     ignore_changes  = [kms_key_id]
-    prevent_destroy = false # CUTOVER: lets the volumes be rebuilt from the cutover snapshots; set back to true after
+    prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
   snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["dbf03"], null)
@@ -155,7 +155,7 @@ resource "aws_volume_attachment" "ebsdb_dbf03" {
 resource "aws_ebs_volume" "ebsdb_dbf04" {
   lifecycle {
     ignore_changes  = [kms_key_id]
-    prevent_destroy = false # CUTOVER: lets the volumes be rebuilt from the cutover snapshots; set back to true after
+    prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
   snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["dbf04"], null)
@@ -176,7 +176,7 @@ resource "aws_volume_attachment" "ebsdb_dbf04" {
 resource "aws_ebs_volume" "ebsdb_redoA" {
   lifecycle {
     ignore_changes  = [kms_key_id]
-    prevent_destroy = false # CUTOVER: lets the volumes be rebuilt from the cutover snapshots; set back to true after
+    prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
   snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["redoA"], null)
@@ -197,7 +197,7 @@ resource "aws_volume_attachment" "ebsdb_redoA" {
 resource "aws_ebs_volume" "ebsdb_backup" {
   lifecycle {
     ignore_changes  = [kms_key_id]
-    prevent_destroy = false # CUTOVER: lets the volumes be rebuilt from the cutover snapshots; set back to true after
+    prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
   snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["backup"], null)
@@ -218,7 +218,7 @@ resource "aws_volume_attachment" "ebsdb_backup" {
 resource "aws_ebs_volume" "ebsdb_redoB" {
   lifecycle {
     ignore_changes  = [kms_key_id]
-    prevent_destroy = false # CUTOVER: lets the volumes be rebuilt from the cutover snapshots; set back to true after
+    prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
   snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["redoB"], null)
@@ -239,7 +239,7 @@ resource "aws_volume_attachment" "ebsdb_redoB" {
 resource "aws_ebs_volume" "ebsdb_diag" {
   lifecycle {
     ignore_changes  = [kms_key_id]
-    prevent_destroy = false # CUTOVER: lets the volumes be rebuilt from the cutover snapshots; set back to true after
+    prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
   snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["diag"], null)
@@ -260,7 +260,7 @@ resource "aws_volume_attachment" "ebsdb_diag" {
 resource "aws_ebs_volume" "ebsdb_home" {
   lifecycle {
     ignore_changes  = [kms_key_id]
-    prevent_destroy = false # CUTOVER: lets the volumes be rebuilt from the cutover snapshots; set back to true after
+    prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
   snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["home"], null)
@@ -281,7 +281,7 @@ resource "aws_volume_attachment" "ebsdb_home" {
 resource "aws_ebs_volume" "ebsdb_temp" {
   lifecycle {
     ignore_changes  = [kms_key_id]
-    prevent_destroy = false # CUTOVER: lets the volumes be rebuilt from the cutover snapshots; set back to true after
+    prevent_destroy = true
   }
   availability_zone = module.oracle_ebs_db.availability_zone
   snapshot_id       = try(local.application_data.accounts[local.environment].ebs_snapshots_ebsdb["temp"], null)
