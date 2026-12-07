@@ -25,18 +25,17 @@ resource "aws_security_group_rule" "ingress_traffic_ebsdbnlb" {
 
 # EGRESS Rules
 
-### All
+### HTTPS
 
 resource "aws_security_group_rule" "egress_traffic_ebsdbnlb" {
-  security_group_id = aws_security_group.sg_ebsdb_nlb.id
-  type              = "egress"
-  description       = "All"
-  protocol          = "TCP"
-  from_port         = 0
-  to_port           = 0
-  cidr_blocks       = ["0.0.0.0/0"]
+  security_group_id        = aws_security_group.sg_ebsdb_nlb.id
+  type                     = "egress"
+  description              = "HTTPS to EBS database"
+  protocol                 = "TCP"
+  from_port                = 443
+  to_port                  = 443
+  source_security_group_id = aws_security_group.ec2_sg_ebsdb.id
 }
-
 
 
 
