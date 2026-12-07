@@ -1,5 +1,4 @@
 locals {
-  environment = ["test"]
   business_unit       = var.networking[0].business-unit
   region              = "eu-west-2"
   availability_zone_1 = "eu-west-2b"
@@ -140,7 +139,7 @@ module "ec2_test_instance" {
   source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance"
 
   providers = {
-    aws.core-vpc = is-test # core-vpc-(environment) holds the networking for all accounts
+    aws.core-vpc = aws.core-vpc # core-vpc-(environment) holds the networking for all accounts
   }
 
   for_each = try(local.ec2_test.ec2_test_instances, {})
