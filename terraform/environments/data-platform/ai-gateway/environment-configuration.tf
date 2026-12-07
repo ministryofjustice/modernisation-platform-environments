@@ -4,7 +4,7 @@ locals {
   environment_configurations = {
     development = {
       # Optionally set a private image tag independently of the Helm chart version.
-      litellm_image_tag                    = "v1.112.1-enterprise.1"
+      litellm_image_tag                    = "v1.112.2-enterprise.2"
       litellm_version                      = "1.110.2"
       litellm_registry_credentials_enabled = true
       litellm_private_registry_enabled     = true
@@ -66,7 +66,7 @@ locals {
     }
     test = {
       # Optionally set a private image tag independently of the Helm chart version.
-      litellm_image_tag                    = "v1.112.1-enterprise.1"
+      litellm_image_tag                    = "v1.112.2-enterprise.2"
       litellm_version                      = "1.110.2"
       litellm_registry_credentials_enabled = true
       litellm_private_registry_enabled     = true
@@ -114,7 +114,7 @@ locals {
     }
     preproduction = {
       # Optionally set a private image tag independently of the Helm chart version.
-      litellm_image_tag                    = "v1.112.1-enterprise.1"
+      litellm_image_tag                    = "v1.112.2-enterprise.2"
       litellm_version                      = "1.110.2"
       litellm_registry_credentials_enabled = true
       litellm_private_registry_enabled     = true
