@@ -196,24 +196,3 @@ resource "aws_vpc_security_group_egress_rule" "ebsapps_to_ebsapps_7602" {
   to_port                      = 7602
   referenced_security_group_id = aws_security_group.ebsapps.id
 }
-
-# TEMPORARY: lets ebsapps-2 mount the ccms-upg/ccms-ebs-fin EFS filesystems read-only to rsync /u01 and /stage
-# across for the migration. The upg mount targets are in the shared private subnets a and b; the upg EFS security
-# group only admits ebsapps-2's IP. Remove after the final cutover sync.
-resource "aws_vpc_security_group_egress_rule" "ebsapps_to_upg_efs_migration_a" {
-  security_group_id = aws_security_group.ebsapps.id
-  description       = "TEMP EFS to ccms-upg ccms-ebs-fin mount targets in private subnet a (migration rsync)"
-  ip_protocol       = "tcp"
-  from_port         = 2049
-  to_port           = 2049
-  cidr_ipv4         = data.aws_subnet.private_subnets_a.cidr_block
-}
-
-resource "aws_vpc_security_group_egress_rule" "ebsapps_to_upg_efs_migration_b" {
-  security_group_id = aws_security_group.ebsapps.id
-  description       = "TEMP EFS to ccms-upg ccms-ebs-fin mount targets in private subnet b (migration rsync)"
-  ip_protocol       = "tcp"
-  from_port         = 2049
-  to_port           = 2049
-  cidr_ipv4         = data.aws_subnet.private_subnets_b.cidr_block
-}
