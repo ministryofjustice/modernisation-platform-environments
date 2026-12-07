@@ -12,12 +12,8 @@ resource "aws_security_group" "db" {
   description = "controls access to db"
   vpc_id      = var.account_config.shared_vpc_id
 
-  tags = merge(
-    var.tags,
-    {
-      Name = "${var.name}-${var.env_name}-db_security_group"
-    }
-  )
+  tags = { Name = "${var.name}-${var.env_name}-db_security_group" }
+
   lifecycle {
     create_before_destroy = true
   }
@@ -59,7 +55,6 @@ resource "aws_db_subnet_group" "this" {
   count      = var.create_rds ? 1 : 0
   name       = "${var.env_name}-${var.name}-data-tier"
   subnet_ids = var.account_config.ordered_private_subnet_ids
-  tags       = var.tags
 }
 
 resource "aws_db_instance" "this" {
@@ -104,7 +99,8 @@ resource "aws_db_instance" "this" {
   performance_insights_enabled    = var.rds_performance_insights_enabled
   performance_insights_kms_key_id = var.rds_performance_insights_enabled ? var.account_config.kms_keys.general_shared : null
   enabled_cloudwatch_logs_exports = var.rds_enabled_cloudwatch_logs_exports
-  tags = merge(var.tags,
+  copy_tags_to_snapshot           = true
+  tags = merge(
     { Name = lower(format("%s-%s-database", var.name, var.env_name)) },
     var.enable_platform_backups != null ? { "backup" = var.enable_platform_backups ? "true" : "false" } : {}
   )

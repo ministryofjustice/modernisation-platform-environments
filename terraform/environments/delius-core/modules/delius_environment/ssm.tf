@@ -26,6 +26,7 @@ locals {
 }
 
 resource "aws_ssm_parameter" "ldap_bind_password" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/LDAP_BIND_PASSWORD", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -34,10 +35,10 @@ resource "aws_ssm_parameter" "ldap_bind_password" {
       value
     ]
   }
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "ldap_host" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/LDAP_HOST", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = module.ldap_ecs.nlb_dns_name
@@ -46,10 +47,10 @@ resource "aws_ssm_parameter" "ldap_host" {
       value
     ]
   }
-  tags = var.tags
 }
 
 resource "aws_ssm_parameter" "ldap_admin_password" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/LDAP_ADMIN_PASSWORD", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -58,10 +59,10 @@ resource "aws_ssm_parameter" "ldap_admin_password" {
       value
     ]
   }
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "ldap_seed_uri" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/LDAP_SEED_URI", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -70,10 +71,10 @@ resource "aws_ssm_parameter" "ldap_seed_uri" {
       value
     ]
   }
-  tags = var.tags
 }
 
 resource "aws_ssm_parameter" "ldap_principal" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/LDAP_PRINCIPAL", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -82,10 +83,10 @@ resource "aws_ssm_parameter" "ldap_principal" {
       value
     ]
   }
-  tags = var.tags
 }
 
 resource "aws_ssm_parameter" "ldap_rbac_version" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/LDAP_RBAC_VERSION", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -94,10 +95,10 @@ resource "aws_ssm_parameter" "ldap_rbac_version" {
       value
     ]
   }
-  tags = var.tags
 }
 
 resource "aws_ssm_parameter" "oasys_user" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/oasys_user", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -106,11 +107,10 @@ resource "aws_ssm_parameter" "oasys_user" {
       value
     ]
   }
-  tags = local.tags
-
 }
 
 resource "aws_ssm_parameter" "oasys_password" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/oasys_password", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -119,11 +119,10 @@ resource "aws_ssm_parameter" "oasys_password" {
       value
     ]
   }
-  tags = local.tags
-
 }
 
 resource "aws_ssm_parameter" "iaps_user" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/iaps_user", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -132,11 +131,10 @@ resource "aws_ssm_parameter" "iaps_user" {
       value
     ]
   }
-  tags = local.tags
-
 }
 
 resource "aws_ssm_parameter" "iaps_user_password" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/iaps_user_password", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -145,11 +143,10 @@ resource "aws_ssm_parameter" "iaps_user_password" {
       value
     ]
   }
-  tags = local.tags
-
 }
 
 resource "aws_ssm_parameter" "dss_user" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/dss_user", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -158,11 +155,10 @@ resource "aws_ssm_parameter" "dss_user" {
       value
     ]
   }
-  tags = local.tags
-
 }
 
 resource "aws_ssm_parameter" "dss_user_password" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/dss_user_password", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -171,11 +167,10 @@ resource "aws_ssm_parameter" "dss_user_password" {
       value
     ]
   }
-  tags = local.tags
-
 }
 
 resource "aws_ssm_parameter" "casenotes_user" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/casenotes_user", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -184,11 +179,10 @@ resource "aws_ssm_parameter" "casenotes_user" {
       value
     ]
   }
-  tags = local.tags
-
 }
 
 resource "aws_ssm_parameter" "casenotes_user_password" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/casenotes_user_password", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -197,10 +191,10 @@ resource "aws_ssm_parameter" "casenotes_user_password" {
       value
     ]
   }
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "test_user_password" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/test_user_password", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -209,11 +203,10 @@ resource "aws_ssm_parameter" "test_user_password" {
       value
     ]
   }
-
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "performance_test_user_password" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/performance_test_user_password", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -222,11 +215,10 @@ resource "aws_ssm_parameter" "performance_test_user_password" {
       value
     ]
   }
-
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_gdpr_api_client_secret" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/gdpr_api_client_secret", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -236,11 +228,10 @@ resource "aws_ssm_parameter" "delius_core_gdpr_api_client_secret" {
       value
     ]
   }
-
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_pwm_config_password" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/pwm_config_password", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -250,11 +241,10 @@ resource "aws_ssm_parameter" "delius_core_pwm_config_password" {
       value
     ]
   }
-
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_merge_api_client_secret" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/merge_api_client_secret", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -264,8 +254,6 @@ resource "aws_ssm_parameter" "delius_core_merge_api_client_secret" {
       value
     ]
   }
-
-  tags = local.tags
 }
 
 data "aws_ssm_parameter" "delius_core_merge_api_client_secret" {
@@ -273,6 +261,7 @@ data "aws_ssm_parameter" "delius_core_merge_api_client_secret" {
 }
 
 resource "aws_ssm_parameter" "delius_core_weblogic_ndelius_domain_umt_client_secret" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/umt_client_secret", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -282,11 +271,10 @@ resource "aws_ssm_parameter" "delius_core_weblogic_ndelius_domain_umt_client_sec
       value
     ]
   }
-
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_umt_jwt_secret" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/umt_jwt_secret", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -296,11 +284,10 @@ resource "aws_ssm_parameter" "delius_core_umt_jwt_secret" {
       value
     ]
   }
-
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_umt_delius_secret" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/umt_delius_secret", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -310,11 +297,10 @@ resource "aws_ssm_parameter" "delius_core_umt_delius_secret" {
       value
     ]
   }
-
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_gdpr_db_admin_password" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/gdpr/api/db_admin_password", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -323,10 +309,10 @@ resource "aws_ssm_parameter" "delius_core_gdpr_db_admin_password" {
       value
     ]
   }
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_gdpr_db_pool_password" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/gdpr/api/db_pool_password", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -335,10 +321,10 @@ resource "aws_ssm_parameter" "delius_core_gdpr_db_pool_password" {
       value
     ]
   }
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_merge_db_admin_password" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/merge/api/db_admin_password", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -347,10 +333,10 @@ resource "aws_ssm_parameter" "delius_core_merge_db_admin_password" {
       value
     ]
   }
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_merge_db_pool_password" {
+  #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
   name  = format("/%s-%s/merge/api/db_pool_password", var.account_info.application_name, var.env_name)
   type  = "SecureString"
   value = "INITIAL_VALUE_OVERRIDDEN"
@@ -359,7 +345,6 @@ resource "aws_ssm_parameter" "delius_core_merge_db_pool_password" {
       value
     ]
   }
-  tags = local.tags
 }
 
 
@@ -367,8 +352,7 @@ resource "aws_ssm_parameter" "delius_core_merge_db_pool_password" {
 # S3 Bucket for ssm session manager
 ######################################
 module "s3_bucket_ssm_sessions" {
-
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=v9.0.0"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=9facf9fc8f8b8e3f93ffbda822028534b9a75399" #v9.0.0
 
   bucket_prefix      = local.bucket_prefix_final
   versioning_enabled = false

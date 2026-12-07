@@ -4,9 +4,7 @@ resource "aws_security_group" "bcs_ec2" {
   description = "Security group for BCS EC2"
   vpc_id      = var.account_info.vpc_id
 
-  tags = merge(local.tags, {
-    Name = "${var.app_name}-${var.env_name}-bcs-ec2-instance-sg"
-  })
+  tags = { Name = "${var.app_name}-${var.env_name}-bcs-ec2-instance-sg" }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "bcs_ec2" {
@@ -26,8 +24,6 @@ resource "aws_vpc_security_group_ingress_rule" "bcs_ec2" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 resource "aws_vpc_security_group_egress_rule" "bcs_ec2" {
@@ -37,14 +33,13 @@ resource "aws_vpc_security_group_egress_rule" "bcs_ec2" {
     smtp-to-internal     = { ip_protocol = "TCP", port = 25, cidr_ipv4 = "10.0.0.0/8" }
     http-to-all          = { ip_protocol = "TCP", port = 80, cidr_ipv4 = "0.0.0.0/0" }
     ntp-to-all           = { ip_protocol = "UDP", port = 123, cidr_ipv4 = "0.0.0.0/0" }
-    ldap-tcp-to-vpc      = { ip_protocol = "TCP", port = 389, cidr_ipv4 = var.account_config.shared_vpc_cidr }
-    ldap-udp-to-vpc      = { ip_protocol = "UDP", port = 389, cidr_ipv4 = var.account_config.shared_vpc_cidr }
+    ldap-tcp-to-internal = { ip_protocol = "TCP", port = 389, cidr_ipv4 = "10.0.0.0/8" }
+    ldap-udp-to-internal = { ip_protocol = "UDP", port = 389, cidr_ipv4 = "10.0.0.0/8" }
     https-to-all         = { ip_protocol = "TCP", port = 443, cidr_ipv4 = "0.0.0.0/0" }
-    smb-to-fsx           = { ip_protocol = "TCP", port = 445, referenced_security_group_id = aws_security_group.fsx.id }
-    smb-to-core-vpc      = { ip_protocol = "TCP", port = 445, cidr_ipv4 = var.environment_config.core_shared_services_vpc_cidr }
+    smb-to-internal      = { ip_protocol = "TCP", port = 445, cidr_ipv4 = "10.0.0.0/8" }
     oracle1521-to-vpc    = { ip_protocol = "TCP", port = 1521, cidr_ipv4 = var.account_config.shared_vpc_cidr }
     oracle1521-to-legacy = { ip_protocol = "TCP", port = 1521, cidr_ipv4 = var.environment_config.legacy_counterpart_vpc_cidr }
-    nfs-to-efs           = { ip_protocol = "TCP", port = 2049, referenced_security_group_id = aws_security_group.efs.id }
+    nfs-to-internal      = { ip_protocol = "TCP", port = 2049, cidr_ipv4 = "10.0.0.0/8" }
   }
 
   description       = each.key
@@ -55,8 +50,6 @@ resource "aws_vpc_security_group_egress_rule" "bcs_ec2" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 resource "aws_vpc_security_group_egress_rule" "bcs_win_ec2_to_dc" {
@@ -67,8 +60,6 @@ resource "aws_vpc_security_group_egress_rule" "bcs_win_ec2_to_dc" {
 
   cidr_ipv4   = each.value
   ip_protocol = "-1"
-
-  tags = local.tags
 }
 
 resource "aws_vpc_security_group_ingress_rule" "bcs_win_ec2" {
@@ -84,12 +75,10 @@ resource "aws_vpc_security_group_ingress_rule" "bcs_win_ec2" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 module "bcs_instance" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=v4.2.0"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=0275d4d65ca2c88cb773d9be41fe3a77ce85973f" # v4.3.2
 
   count = var.bcs_config.instance_count
 
@@ -112,7 +101,6 @@ module "bcs_instance" {
   ebs_volumes_copy_all_from_ami = false
   ebs_volumes                   = var.bcs_config.ebs_volumes
   ebs_volume_config             = var.bcs_config.ebs_volumes_config
-  ebs_volume_tags               = local.tags
   route53_records = {
     create_internal_record = false
     create_external_record = false
@@ -123,6 +111,7 @@ module "bcs_instance" {
     aws_iam_policy.secrets_manager.arn,
     aws_iam_policy.business_unit_kms_key_access[0].arn,
     aws_iam_policy.ec2_automation.arn,
+    aws_iam_policy.ec2_nextcloud.arn,
   ]
 
   user_data_cloud_init = {
@@ -142,18 +131,17 @@ module "bcs_instance" {
   region            = "eu-west-2"
   availability_zone = "eu-west-2${lookup(local.availability_zone_map, count.index % 3, "a")}"
   subnet_id         = var.account_config.ordered_private_subnet_ids[count.index % 3]
-  tags = merge(local.tags, {
+
+  cloudwatch_metric_alarms = merge(local.cloudwatch_metric_alarms.ec2, lookup(var.bcs_config, "rclone_sync_alarms_enabled", false) ? local.cloudwatch_metric_alarms.rclone_sync : null)
+
+  tags = {
     instance-scheduling = "skip-scheduling"
     server-type         = "delius-bip-cms"
-  })
-
-  cloudwatch_metric_alarms = merge(
-    local.cloudwatch_metric_alarms.ec2
-  )
+  }
 }
 
 module "bcs_win_instance" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=v4.2.0"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=0275d4d65ca2c88cb773d9be41fe3a77ce85973f" # v4.3.2
 
   count = var.bcs_config_win != null ? var.bcs_config_win.instance_count : 0
 
@@ -176,7 +164,6 @@ module "bcs_win_instance" {
   ebs_volumes_copy_all_from_ami = false
   ebs_volumes                   = var.bcs_config_win.ebs_volumes
   ebs_volume_config             = var.bcs_config_win.ebs_volumes_config
-  ebs_volume_tags               = local.tags
   route53_records = {
     create_internal_record = false
     create_external_record = false
@@ -200,14 +187,13 @@ module "bcs_win_instance" {
   region            = "eu-west-2"
   availability_zone = "eu-west-2a"
   subnet_id         = var.account_config.private_subnet_ids[count.index]
-  tags = merge(
-    local.tags,
-    {
-      computer-name = "${var.bcs_config_win.computer_name}-${count.index + 1}"
-      domain-name   = var.environment_config.ad_domain_name
-      server-type   = "DeliusMisBcs"
-    }
-  )
+
+  tags = {
+    delius-environment = var.env_name
+    computer-name      = "${var.bcs_config_win.computer_name}-${count.index + 1}"
+    domain-name        = var.environment_config.ad_domain_name
+    server-type        = "DeliusMisBcs"
+  }
 
   # cloudwatch_metric_alarms = var.bcs_config_win.cloudwatch_metric_alarms != null ? var.bcs_config_win.cloudwatch_metric_alarms : merge(
   #   local.cloudwatch_metric_alarms.ec2

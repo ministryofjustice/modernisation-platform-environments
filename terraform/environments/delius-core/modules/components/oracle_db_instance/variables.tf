@@ -16,6 +16,12 @@ variable "deploy_oracle_stats" {
   type        = bool
 }
 
+variable "deploy_oracle_rat" {
+  description = "for deploying Oracle RAT capture bucket"
+  default     = true
+  type        = bool
+}
+
 variable "ec2_instance_type" {
   description = "EC2 instance type"
   type        = string
@@ -95,12 +101,12 @@ variable "db_ami" {
     owner         = string
     pinned_ami_id = optional(string)
   })
-
 }
 
 variable "tags" {
   description = "Tags to apply to the instance"
   type        = map(string)
+  default     = {}
 }
 
 variable "ebs_volumes" {

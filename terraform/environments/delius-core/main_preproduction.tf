@@ -28,10 +28,10 @@ module "environment_stage" {
 
   bastion_config = local.bastion_config_stage
 
-  ldap_config        = local.ldap_config_stage
-  db_config          = local.db_config_stage
-  create_backup_role = false
-  create_ecs_lambda  = false
+  ldap_config                  = local.ldap_config_stage
+  db_config                    = local.db_config_stage
+  create_account_service_roles = false
+  create_ecs_lambda            = false
 
   delius_microservice_configs = local.delius_microservices_configs_stage
 
@@ -71,10 +71,10 @@ module "environment_preprod" {
 
   bastion_config = local.bastion_config_preprod
 
-  ldap_config        = local.ldap_config_preprod
-  db_config          = local.db_config_preprod
-  create_backup_role = true
-  create_ecs_lambda  = true
+  ldap_config                  = local.ldap_config_preprod
+  db_config                    = local.db_config_preprod
+  create_account_service_roles = true
+  create_ecs_lambda            = true
 
   delius_microservice_configs = local.delius_microservices_configs_preprod
 
@@ -87,4 +87,7 @@ module "environment_preprod" {
   env_name_to_dms_config_map = local.env_name_to_dms_config_map
 
   db_backup_config = local.db_backup_config_preprod
+
+  enable_xsiam_cloudwatch_logs = true
 }
+

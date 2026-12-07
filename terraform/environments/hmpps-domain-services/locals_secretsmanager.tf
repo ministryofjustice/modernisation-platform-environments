@@ -46,10 +46,26 @@ locals {
 
 
   secretsmanager_secrets = {
+    azure_dso_passwords = {
+      secrets = {
+        keyvault-types = {
+          description = "Azure KeyVault secret type for DSO team, typically usernames"
+        }
+        keyvault-values = {
+          description = "Azure KeyVault secret value backup for DSO team, typically passwords"
+        }
+      }
+    }
     domain = {
       secrets = {
         shared-passwords = {
           description = "domain passwords shared with other accounts"
+          policy = [
+            local.secretsmanager_secret_policies.domain_read,
+          ]
+        }
+        shared-certificate-passwords = {
+          description = "Passwords for shared certs in s3://mod-platform-image-artefact-bucket20230203091453221500000001/hmpps/dso-certificates/ca-signed/"
           policy = [
             local.secretsmanager_secret_policies.domain_read,
           ]

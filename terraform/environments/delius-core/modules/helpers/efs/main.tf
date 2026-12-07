@@ -1,6 +1,6 @@
 # module for efs file system
-
 resource "aws_efs_file_system" "this" {
+  #checkov:skip=CKV2_AWS_18: "Backups controlled by tags"
   creation_token                  = var.creation_token
   encrypted                       = var.encrypted
   kms_key_id                      = var.kms_key_arn
@@ -8,7 +8,6 @@ resource "aws_efs_file_system" "this" {
   provisioned_throughput_in_mibps = var.provisioned_throughput_in_mibps
 
   tags = merge(
-    var.tags,
     { Name = "${var.account_info.application_name}-${var.env_name}-${var.name}" },
     var.enable_platform_backups != null ? { "backup" = var.enable_platform_backups ? "true" : "false" } : {}
   )
@@ -24,21 +23,13 @@ resource "aws_efs_mount_target" "this" {
 
 # module for efs access point
 resource "aws_efs_access_point" "this" {
+  #checkov:skip=CKV_AWS_329: "EFS access points should enforce a root directory" (Future Work)"
+  #checkov:skip=CKV_AWS_330: "EFS access points should enforce a user identity (Future Work)"
   file_system_id = aws_efs_file_system.this.id
   root_directory {
     path = "/"
   }
-  tags = merge(
-    var.tags,
-    {
-      Name = "${var.account_info.application_name}-${var.env_name}-efs-access-point"
-    }
-  )
-}
-
-moved {
-  from = aws_efs_access_point.ldap
-  to   = aws_efs_access_point.this
+  tags = { Name = "${var.account_info.application_name}-${var.env_name}-efs-access-point" }
 }
 
 # Security Group
@@ -47,12 +38,7 @@ resource "aws_security_group" "default" {
   description = "Allow traffic between ${var.name} service and efs in ${var.env_name}"
   vpc_id      = var.vpc_id
 
-  tags = merge(
-    var.tags,
-    {
-      Name = "${var.name}-efs-${var.env_name}"
-    }
-  )
+  tags = { Name = "${var.name}-efs-${var.env_name}" }
 
   lifecycle {
     create_before_destroy = true

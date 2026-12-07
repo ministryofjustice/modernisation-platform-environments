@@ -1,3 +1,9 @@
+variable "create_service" {
+  description = "Create the ECS Container/Service"
+  type        = bool
+  default     = true
+}
+
 variable "account_config" {
   description = "Account config to pass to the instance"
   type        = any
@@ -209,6 +215,7 @@ variable "db_ingress_security_groups" {
 variable "tags" {
   description = "Tags to apply to the instance"
   type        = map(string)
+  default     = {}
 }
 
 variable "platform_vars" {
@@ -220,6 +227,12 @@ variable "platform_vars" {
 variable "ecs_cluster_arn" {
   description = "The ARN of the ECS cluster"
   type        = string
+}
+
+variable "asg_name" {
+  type        = string
+  description = "Name of ASG (For cloudwatch monitoring)"
+  default     = null
 }
 
 variable "launch_type" {
@@ -246,6 +259,12 @@ variable "container_port_config" {
     containerPort = number
     protocol      = string
   }))
+  default = [
+    {
+      containerPort = 8080
+      protocol      = "tcp"
+    }
+  ]
 }
 
 variable "target_group_protocol" {
@@ -264,6 +283,11 @@ variable "certificate_arn" {
   description = "The ARN of the certificate to use for the target group"
   type        = string
   default     = null
+}
+
+variable "deregistration_delay" {
+  type    = string
+  default = "30"
 }
 
 variable "microservice_lb" {
@@ -365,21 +389,25 @@ variable "elasticache_user_variable" {
 variable "container_vars_default" {
   description = "Environment variables to pass to the container"
   type        = map(any)
+  default     = {}
 }
 
 variable "container_vars_env_specific" {
   description = "Environment variables to pass to the container"
   type        = map(any)
+  default     = {}
 }
 
 variable "container_secrets_default" {
   description = "Secrets to pass to the container"
   type        = map(any)
+  default     = {}
 }
 
 variable "container_secrets_env_specific" {
   description = "Secrets to pass to the container"
   type        = map(any)
+  default     = {}
 }
 
 variable "alb_security_group_id" {
@@ -428,6 +456,7 @@ variable "cloudwatch_error_pattern" {
 variable "container_image" {
   description = "The container image to use"
   type        = string
+  default     = null
 }
 
 variable "container_memory" {
@@ -532,10 +561,6 @@ variable "log_error_threshold_config" {
     period    = number
   }))
   default = {
-    warning = {
-      threshold = 5
-      period    = 120
-    }
     critical = {
       threshold = 10
       period    = 300

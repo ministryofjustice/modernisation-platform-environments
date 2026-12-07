@@ -6,13 +6,7 @@ resource "aws_wafv2_ip_set" "pui_waf_ip_set" {
   ip_address_version = "IPV4"
   description        = "List of trusted IP Addresses allowing access via WAF"
 
-  addresses = compact([
-    local.application_data.accounts[local.environment].aws_workspace,
-    data.aws_subnet.private_subnets_a.cidr_block,
-    data.aws_subnet.private_subnets_b.cidr_block,
-    data.aws_subnet.private_subnets_c.cidr_block,
-    local.application_data.accounts[local.environment].sb_vpc
-  ])
+  addresses = compact(jsondecode(data.aws_secretsmanager_secret_version.pui_waf_ip_set.secret_string).pui_waf_ip_set)
 
   tags = merge(
     local.tags,
@@ -159,6 +153,7 @@ resource "aws_wafv2_web_acl" "pui_web_acl" {
 resource "aws_cloudwatch_log_group" "pui_waf_logs" {
   name              = "aws-waf-logs-${local.application_name}"
   retention_in_days = 30
+  kms_key_id        = aws_kms_key.cloudwatch_logs.arn
 
   tags = merge(local.tags,
     { Name = lower(format("%s-%s-waf-logs", local.application_name, local.environment)) }

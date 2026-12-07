@@ -15,14 +15,11 @@ locals {
       enable_resource_name_dns_a_record    = true
       hostname_type                        = "resource-name"
     }
-    tags = var.tags
   }
 }
 
 module "instance" {
-  #checkov:skip=CKV_TF_1
-  #checkov:skip=CKV_TF_2
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=v4.1.0"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=0275d4d65ca2c88cb773d9be41fe3a77ce85973f" # v4.3.2
 
   providers = {
     aws.core-vpc = aws.core-vpc # core-vpc-(environment) holds the networking for all accounts
@@ -37,7 +34,6 @@ module "instance" {
   ebs_volumes_copy_all_from_ami = true
   ebs_volume_config             = var.ebs_volume_config
   ebs_volumes                   = var.ebs_volumes
-  ebs_volume_tags               = var.tags
   # route53_records               = merge(local.ec2_test.route53_records, lookup(each.value, "route53_records", {})) # revist
   route53_records = {
     create_internal_record = false
@@ -62,14 +58,14 @@ module "instance" {
   region            = "eu-west-2"
   availability_zone = var.availability_zone
   subnet_id         = var.subnet_id
-  tags = merge(var.tags,
+  tags = merge(
+    var.tags,
     { Name = "${var.account_info.application_name}-${var.env_name}-${var.db_suffix}-${local.instance_name_index}" },
     { server-type = var.server_type_tag },
     { database = local.database_tag },
+    { delius-environment = var.env_name },
     var.enable_platform_backups != null ? { "backup" = var.enable_platform_backups ? "true" : "false" } : {}
   )
 
-  cloudwatch_metric_alarms = var.enable_cloudwatch_alarms ? merge(
-    local.cloudwatch_metric_alarms.ec2
-  ) : {}
+  cloudwatch_metric_alarms = var.enable_cloudwatch_alarms ? merge(local.cloudwatch_metric_alarms.ec2) : {}
 }

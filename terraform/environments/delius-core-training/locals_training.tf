@@ -82,17 +82,17 @@ locals {
   delius_microservices_configs_training = {
 
     weblogic = {
-      image_tag        = "6.2.0.3"
-      container_port   = 8080
-      container_memory = 4096
-      container_cpu    = 2048
+      ec2_instance_type = "r7i.large"
+      ami_id            = "ami-0ae744f4dd5f7bf4b"
+      asg_min_size      = 1
+      asg_max_size      = 1
     }
 
     weblogic_eis = {
-      image_tag        = "6.2.0.3"
-      container_port   = 8080
-      container_memory = 2048
-      container_cpu    = 1024
+      ec2_instance_type = "r7i.large"
+      ami_id            = "ami-0ae744f4dd5f7bf4b"
+      asg_min_size      = 1
+      asg_max_size      = 1
     }
 
     pwm = {
@@ -151,5 +151,11 @@ locals {
 
     # Auditing from the Pre-Prod environment is considered production data
     is-production = true
+  }
+
+  db_backup_config_training = {
+    object_lock_days             = 54
+    expire_current_after_days    = 800
+    expire_noncurrent_after_days = 10
   }
 }

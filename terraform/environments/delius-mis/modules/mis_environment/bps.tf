@@ -4,17 +4,16 @@ resource "aws_security_group" "bps_ec2" {
   description = "Security group for BPS EC2"
   vpc_id      = var.account_info.vpc_id
 
-  tags = merge(local.tags, {
-    Name = "${var.app_name}-${var.env_name}-bps-ec2-instance-sg"
-  })
+  tags = { Name = "${var.app_name}-${var.env_name}-bps-ec2-instance-sg" }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "bps_ec2" {
   for_each = {
-    all-from-bcs = { referenced_security_group_id = aws_security_group.bcs_ec2.id }
-    all-from-bws = { referenced_security_group_id = aws_security_group.bws_ec2.id }
-    all-from-dfi = { referenced_security_group_id = aws_security_group.dfi_ec2.id }                                          # client tools temporarily installed on DFI
-    cms-from-vpc = { cidr_ipv4 = var.account_config.shared_vpc_cidr, ip_protocol = "TCP", from_port = 6400, to_port = 6500 } # hmpps jumpservers
+    all-from-self = { referenced_security_group_id = aws_security_group.bps_ec2.id }
+    all-from-bcs  = { referenced_security_group_id = aws_security_group.bcs_ec2.id }
+    all-from-bws  = { referenced_security_group_id = aws_security_group.bws_ec2.id }
+    all-from-dfi  = { referenced_security_group_id = aws_security_group.dfi_ec2.id }                                          # client tools temporarily installed on DFI
+    cms-from-vpc  = { cidr_ipv4 = var.account_config.shared_vpc_cidr, ip_protocol = "TCP", from_port = 6400, to_port = 6500 } # hmpps jumpservers
   }
 
   description       = each.key
@@ -25,22 +24,21 @@ resource "aws_vpc_security_group_ingress_rule" "bps_ec2" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 resource "aws_vpc_security_group_egress_rule" "bps_ec2" {
   for_each = {
-    all-to-bcs        = { referenced_security_group_id = aws_security_group.bcs_ec2.id }
-    smtp-to-internal  = { ip_protocol = "TCP", port = 25, cidr_ipv4 = "10.0.0.0/8" }
-    http-to-all       = { ip_protocol = "TCP", port = 80, cidr_ipv4 = "0.0.0.0/0" }
-    ntp-to-all        = { ip_protocol = "UDP", port = 123, cidr_ipv4 = "0.0.0.0/0" }
-    ldap-tcp-to-vpc   = { ip_protocol = "TCP", port = 389, cidr_ipv4 = var.account_config.shared_vpc_cidr }
-    ldap-udp-to-vpc   = { ip_protocol = "UDP", port = 389, cidr_ipv4 = var.account_config.shared_vpc_cidr }
-    https-to-all      = { ip_protocol = "TCP", port = 443, cidr_ipv4 = "0.0.0.0/0" }
-    smb-to-core-vpc   = { ip_protocol = "TCP", port = 445, cidr_ipv4 = var.environment_config.core_shared_services_vpc_cidr }
-    oracle1521-to-vpc = { ip_protocol = "TCP", port = 1521, cidr_ipv4 = var.account_config.shared_vpc_cidr }
-    nfs-to-efs        = { ip_protocol = "TCP", port = 2049, referenced_security_group_id = aws_security_group.efs.id }
+    all-to-self          = { referenced_security_group_id = aws_security_group.bps_ec2.id }
+    all-to-bcs           = { referenced_security_group_id = aws_security_group.bcs_ec2.id }
+    smtp-to-internal     = { ip_protocol = "TCP", port = 25, cidr_ipv4 = "10.0.0.0/8" }
+    http-to-all          = { ip_protocol = "TCP", port = 80, cidr_ipv4 = "0.0.0.0/0" }
+    ntp-to-all           = { ip_protocol = "UDP", port = 123, cidr_ipv4 = "0.0.0.0/0" }
+    ldap-tcp-to-internal = { ip_protocol = "TCP", port = 389, cidr_ipv4 = "10.0.0.0/8" }
+    ldap-udp-to-internal = { ip_protocol = "UDP", port = 389, cidr_ipv4 = "10.0.0.0/8" }
+    https-to-all         = { ip_protocol = "TCP", port = 443, cidr_ipv4 = "0.0.0.0/0" }
+    smb-to-core-internal = { ip_protocol = "TCP", port = 445, cidr_ipv4 = "10.0.0.0/8" }
+    oracle1521-to-vpc    = { ip_protocol = "TCP", port = 1521, cidr_ipv4 = var.account_config.shared_vpc_cidr }
+    nfs-to-internal      = { ip_protocol = "TCP", port = 2049, cidr_ipv4 = "10.0.0.0/8" }
   }
 
   description       = each.key
@@ -51,12 +49,10 @@ resource "aws_vpc_security_group_egress_rule" "bps_ec2" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 module "bps_instance" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=v4.2.0"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=0275d4d65ca2c88cb773d9be41fe3a77ce85973f" # v4.3.2
 
   count = var.bps_config.instance_count
 
@@ -79,7 +75,6 @@ module "bps_instance" {
   ebs_volumes_copy_all_from_ami = false
   ebs_volumes                   = var.bps_config.ebs_volumes
   ebs_volume_config             = var.bps_config.ebs_volumes_config
-  ebs_volume_tags               = local.tags
   route53_records = {
     create_internal_record = false
     create_external_record = false
@@ -90,6 +85,7 @@ module "bps_instance" {
     aws_iam_policy.secrets_manager.arn,
     aws_iam_policy.business_unit_kms_key_access[0].arn,
     aws_iam_policy.ec2_automation.arn,
+    aws_iam_policy.ec2_nextcloud.arn,
   ]
 
   user_data_cloud_init = {
@@ -109,12 +105,12 @@ module "bps_instance" {
   region            = "eu-west-2"
   availability_zone = "eu-west-2${lookup(local.availability_zone_map, count.index % 3, "a")}"
   subnet_id         = var.account_config.ordered_private_subnet_ids[count.index % 3]
-  tags = merge(local.tags, {
+
+  cloudwatch_metric_alarms = merge(local.cloudwatch_metric_alarms.ec2)
+
+  tags = {
+    delius-environment  = var.env_name
     instance-scheduling = "skip-scheduling"
     server-type         = "delius-bip-app"
-  })
-
-  cloudwatch_metric_alarms = merge(
-    local.cloudwatch_metric_alarms.ec2
-  )
+  }
 }

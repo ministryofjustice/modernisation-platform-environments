@@ -1,4 +1,5 @@
 resource "aws_fsx_windows_file_system" "mis_share" {
+  count               = var.fsx_config != null ? 1 : 0
   active_directory_id = aws_directory_service_directory.mis_ad.id
   kms_key_id          = var.account_config.kms_keys.general_shared
   storage_capacity    = var.fsx_config.storage_capacity
@@ -13,10 +14,7 @@ resource "aws_fsx_windows_file_system" "mis_share" {
   preferred_subnet_id               = var.account_config.private_subnet_ids[0]
   security_group_ids                = [aws_security_group.fsx.id]
 
-  tags = merge(
-    local.tags,
-    { Name = "${var.app_name}-${var.env_name}-fsx" }
-  )
+  tags = { Name = "${var.app_name}-${var.env_name}-fsx" }
 }
 
 resource "aws_security_group" "fsx" {
@@ -25,9 +23,7 @@ resource "aws_security_group" "fsx" {
   description = "Security group for FSx"
   vpc_id      = var.account_info.vpc_id
 
-  tags = merge(local.tags, {
-    Name = "${var.app_name}-${var.env_name}-fsx"
-  })
+  tags = { Name = "${var.app_name}-${var.env_name}-fsx" }
 }
 
 #############################################

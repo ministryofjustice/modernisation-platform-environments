@@ -21,9 +21,8 @@ module "environment_training" {
 
   bastion_config = local.bastion_config_training
 
-  ldap_config        = local.ldap_config_training
-  db_config          = local.db_config_training
-  create_backup_role = true
+  ldap_config = local.ldap_config_training
+  db_config   = local.db_config_training
 
   delius_microservice_configs = local.delius_microservices_configs_training
 
@@ -34,4 +33,6 @@ module "environment_training" {
   dms_config = local.dms_config_training
 
   env_name_to_dms_config_map = local.env_name_to_dms_config_map
+
+  db_backup_config = local.db_backup_config_training
 }

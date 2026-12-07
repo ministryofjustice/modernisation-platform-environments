@@ -13,15 +13,11 @@ resource "aws_dms_replication_instance" "dms_replication_instance" {
   replication_instance_id      = "${var.env_name}-dms-instance"
   replication_subnet_group_id  = aws_dms_replication_subnet_group.this.id
   network_type                 = "IPV4"
-
-  tags = var.tags
-
   vpc_security_group_ids = [
     aws_security_group.dms.id
   ]
-
-
 }
+
 resource "aws_dms_replication_subnet_group" "this" {
   replication_subnet_group_description = "subnet for dms replication"
   replication_subnet_group_id          = "${var.env_name}-dms-subnet-group"

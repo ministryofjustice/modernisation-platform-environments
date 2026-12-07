@@ -1,8 +1,6 @@
 # Create s3 bucket for s3 keys
 module "s3_bucket_ssh_keys" {
-  #checkov:skip=CKV_TF_1
-
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=v9.0.0"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=9facf9fc8f8b8e3f93ffbda822028534b9a75399" # v9.0.0
 
   bucket_name = "${var.account_info.application_name}-${var.env_name}-oracle-${var.db_suffix}-ssh-keys"
 
@@ -55,13 +53,7 @@ resource "aws_s3_object" "user_public_keys" {
   content    = each.value
   kms_key_id = var.account_config.kms_keys.general_shared
 
-  tags = merge(
-    var.tags,
-    {
-      Name = "${var.account_info.application_name}-${var.env_name}-${each.key}-${var.db_suffix}-publickey"
-    }
-  )
-
+  tags = { Name = "${var.account_info.application_name}-${var.env_name}-${each.key}-${var.db_suffix}-publickey" }
 }
 
 data "aws_iam_policy_document" "db_ssh_keys_s3_policy_document" {
