@@ -30,9 +30,9 @@ locals {
 
 
   db_config_training = {
-    instance_type  = "r7i.4xlarge"
-    ami_name_regex = "^delius_core_ol_8_5_oracle_db_19c_patch_2024-06-04T11-24-58.162Z"
-    pinned_ami_id  = "ami-02fea771e141d2b76"
+    instance_type  = "r7i.large"
+    ami_name_regex = "^HMPPS Delius-Core OracleDB master 1574571119"
+    pinned_ami_id  = "ami-09f566e3973ebbb33"
     instance_policies = {
       "business_unit_kms_key_access" = aws_iam_policy.business_unit_kms_key_access
     }
@@ -104,7 +104,7 @@ locals {
     }
 
     ldap = {
-      image_tag        = "6.8.4-latest"
+      image_tag        = "6.1.5-latest"
       container_port   = 389
       slapd_log_level  = "conns,config,stats,stats2"
       container_cpu    = 16384
