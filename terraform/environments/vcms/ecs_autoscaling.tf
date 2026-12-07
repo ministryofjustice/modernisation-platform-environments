@@ -5,7 +5,7 @@ resource "aws_appautoscaling_target" "vcms" {
 
   max_capacity       = each.value.max_capacity
   min_capacity       = local.app_config.desired_count
-  resource_id        = "service/${module.ecs.ecs_cluster_name}/vcms-${local.environment}"
+  resource_id        = "service/vcms-${local.environment}-cluster/vcms-${local.environment}"
   scalable_dimension = "ecs:service:DesiredCount"
   service_namespace  = "ecs"
 
