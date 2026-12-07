@@ -5,15 +5,17 @@
   */
 
 locals {
+  # The OIDC issuer IDs for the analytical platform compute cluster in each environment.
   analytical_platform_compute_oidc_ids = {
     development   = "1972AFFBD0701A0D1FD291E34F7D1287"
-    preproduction = "9FAFCA50C4DA68A8E75FD21EA53A4F2B"
+    test          = "9FAFCA50C4DA68A8E75FD21EA53A4F2B"
     production    = "801920EDEF91E3CAB03E04C03A2DE2BB"
   }
   _current_env = reverse(split("-", terraform.workspace))[0]
-  # Fall back to development if workspace is test
-  current_env = local._current_env == "test" ? "development" : local._current_env
 
+  # test and preproduction workspaces share the same OIDC issuer ID (they will both use the test cluster)
+  # e.g. "test" and "preproduction" workspaces will both use the test airflow environment
+  current_env = local._current_env == "test" || local._current_env == "preproduction" ? "test" : local._current_env
   oidc_current_env = local.analytical_platform_compute_oidc_ids[local.current_env]
 }
 
