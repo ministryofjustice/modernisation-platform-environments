@@ -13,6 +13,16 @@ resource "aws_security_group" "sg_ebsapps_internal_alb" {
 
 ### HTTPS
 
+resource "aws_security_group_rule" "ingress_traffic_ebsalb_internal_443_shared_vpc" {
+  security_group_id = aws_security_group.sg_ebsapps_internal_alb.id
+  type              = "ingress"
+  description       = "HTTPS from shared VPC"
+  protocol          = "TCP"
+  from_port         = 443
+  to_port           = 443
+  cidr_blocks       = [data.aws_vpc.shared.cidr_block]
+}
+
 resource "aws_security_group_rule" "ingress_traffic_ebsalb_internal_443_workspaces" {
   security_group_id = aws_security_group.sg_ebsapps_internal_alb.id
   type              = "ingress"
@@ -67,19 +77,17 @@ resource "aws_security_group_rule" "ingress_traffic_ebsalb_internal_443_mp_v1_wo
 
 # EGRESS Rules
 
-### All
+### EBS application servers
 
 resource "aws_security_group_rule" "egress_traffic_ebsalb_internal_all" {
-  security_group_id = aws_security_group.sg_ebsapps_internal_alb.id
-  type              = "egress"
-  description       = "All"
-  protocol          = "TCP"
-  from_port         = 8000
-  to_port           = 8005
-  cidr_blocks       = ["0.0.0.0/0"]
+  security_group_id        = aws_security_group.sg_ebsapps_internal_alb.id
+  type                     = "egress"
+  description              = "TCP to EBS application servers"
+  protocol                 = "TCP"
+  from_port                = 8000
+  to_port                  = 8005
+  source_security_group_id = aws_security_group.ec2_sg_ebsapps.id
 }
-
-
 
 
 
