@@ -315,13 +315,8 @@ run "development_first_issuance_accounts_use_readiness_enrolment" {
   }
 
   assert {
-    condition = (
-      module.checked_in_configuration.accounts["example-development"].cloudwatch.enabled &&
-      !module.checked_in_configuration.accounts["example-development"].pdc_enabled &&
-      !module.checked_in_configuration.accounts["example-development"].xray.enabled &&
-      module.checked_in_configuration.accounts["example-development"].amazon_prometheus == null
-    )
-    error_message = "Example development must remain a CloudWatch-only account, without PDC agents or enrolment."
+    condition     = !contains(keys(module.checked_in_configuration.accounts), "example-development")
+    error_message = "Example development must not be a Grafana Cloud account: its tenant roles, including the CloudWatch query role, are being retired."
   }
 
   assert {

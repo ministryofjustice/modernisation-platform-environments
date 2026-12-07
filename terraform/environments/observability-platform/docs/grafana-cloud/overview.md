@@ -145,9 +145,10 @@ readiness check enrols the secret in native 90-day rotation only when stable ECS
 agents are connected to that account's Grafana network. No team member supplies
 a token, and Terraform does not own the rotation schedule. Follow the
 [development cutover](pdc-token-rotation.md#development-cutover-sprinkler-cooker-and-example)
-**before applying**: Sprinkler and Cooker get new secrets; Example retires PDC
-and keeps its CloudWatch data source. Cloud Platform development keeps its
-existing secret, bootstrap marker and enrolment. Cloud Platform
+**before the central apply**: Sprinkler and Cooker get new secrets; Example
+leaves Grafana Cloud, including its CloudWatch data source and query permissions.
+Remove Example's deployed tenant agents before revoking their tokens. Cloud
+Platform development keeps its existing secret, bootstrap marker and enrolment. Cloud Platform
 preproduction, nonlive and live, and all eight Container Platform accounts,
 belong on the production Grafana Cloud stack, not development. See the
 [development offboarding and cleanup instructions](pdc-token-rotation.md#retire-the-three-cp3-accounts-from-development).

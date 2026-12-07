@@ -47,7 +47,6 @@ locals {
             "cooker-development" = {
               pdc_enabled = true
             }
-            "example-development" = {}
           }
         }
         # Other CP3 accounts belong in the future production stack, not this one.
