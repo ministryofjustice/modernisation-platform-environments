@@ -80,3 +80,14 @@ resource "aws_lakeformation_permissions" "airflow_tables" {
   depends_on = [module.databases, module.cadet_role]
 }
 
+
+resource "aws_lakeformation_permissions" "airflow_data_location" {
+  permissions = ["DATA_LOCATION_ACCESS"]
+  principal   = module.cadet_role.role_arn
+
+  data_location {
+    arn = module.data_lake_buckets["derived"].bucket.arn
+  }
+
+  depends_on = [module.cadet_role]
+}
