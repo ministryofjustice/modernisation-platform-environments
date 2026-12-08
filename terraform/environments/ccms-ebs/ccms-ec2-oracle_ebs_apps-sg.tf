@@ -238,7 +238,7 @@ resource "aws_security_group_rule" "ingress_traffic_az_workspace_ebsapps_443" {
   protocol          = "TCP"
   from_port         = 443
   to_port           = 443
-  cidr_blocks       = local.application_data.accounts[local.environment].mp_azure_virtual_desktop_cidr
+  cidr_blocks       = [local.application_data.accounts[local.environment].mp_azure_virtual_desktop_cidr]
 }
 
 ### The following egress rule is added for Azure Virtual Desktop to connect to EBS Apps instances on HTTPS port 443. 
@@ -250,7 +250,7 @@ resource "aws_security_group_rule" "ingress_traffic_az_workspace_ebsapps_1521_15
   protocol          = "TCP"
   from_port         = 1521
   to_port           = 1521
-  cidr_blocks       = local.application_data.accounts[local.environment].mp_azure_virtual_desktop_cidr
+  cidr_blocks       = [local.application_data.accounts[local.environment].mp_azure_virtual_desktop_cidr]
 }
 
 # EGRESS Rules

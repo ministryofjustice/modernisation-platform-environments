@@ -85,7 +85,7 @@ resource "aws_security_group_rule" "ingress_traffic_ebsalb_443_azure_virtual_des
   protocol          = "TCP"
   from_port         = 443
   to_port           = 443
-  cidr_blocks       = local.application_data.accounts[local.environment].mp_azure_virtual_desktop_cidr
+  cidr_blocks       = [local.application_data.accounts[local.environment].mp_azure_virtual_desktop_cidr]
 }
 
 # The following rule is added to allow Azure Virtual Desktop (AVD) to access EBS DB.
@@ -97,7 +97,7 @@ resource "aws_security_group_rule" "ingress_traffic_ebsalb_1521_azure_virtual_de
   protocol          = "TCP"
   from_port         = 1521
   to_port           = 1521
-  cidr_blocks       = local.application_data.accounts[local.environment].mp_azure_virtual_desktop_cidr
+  cidr_blocks       = [local.application_data.accounts[local.environment].mp_azure_virtual_desktop_cidr]
 }
 
 # EGRESS Rules
