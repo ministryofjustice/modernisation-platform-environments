@@ -195,3 +195,49 @@ module "ec2_test_instance" {
   account_ids_lookup       = local.environment_management.account_ids
   cloudwatch_metric_alarms = {}
 }
+
+
+
+
+
+
+resource "aws_security_group" "example_ec2_sg" {
+  name        = "example_ec2_sg"
+  description = "Controls access to EC2"
+  vpc_id      = data.aws_vpc.shared.id
+  tags = merge(local.tags,
+    { Name = lower(format("sg-%s-%s-example", local.application_name, local.environment)) }
+  )
+}
+
+resource "aws_security_group_rule" "ingress_traffic" {
+  for_each          = local.application_data.example_ec2_sg_rules
+  description       = format("Traffic for %s %d", each.value.protocol, each.value.from_port)
+  from_port         = each.value.from_port
+  protocol          = each.value.protocol
+  security_group_id = aws_security_group.example_ec2_sg.id
+  to_port           = each.value.to_port
+  type              = "ingress"
+  cidr_blocks       = [data.aws_vpc.shared.cidr_block]
+}
+
+resource "aws_security_group_rule" "egress_traffic" {
+  for_each                 = local.application_data.example_ec2_sg_rules
+  description              = format("Outbound traffic for %s %d", each.value.protocol, each.value.from_port)
+  from_port                = each.value.from_port
+  protocol                 = each.value.protocol
+  security_group_id        = aws_security_group.example_ec2_sg.id
+  to_port                  = each.value.to_port
+  type                     = "egress"
+  source_security_group_id = aws_security_group.example_ec2_sg.id
+}
+
+resource "aws_security_group_rule" "ingress_traffic_icmp_from_cp" {
+  description       = "Allowing ping from CP"
+  from_port         = 8 //Echo Request
+  protocol          = "ICMP"
+  security_group_id = aws_security_group.example_ec2_sg.id
+  to_port           = 0
+  type              = "ingress"
+  cidr_blocks       = ["172.20.0.0/16"] //Cloud Platform
+}
