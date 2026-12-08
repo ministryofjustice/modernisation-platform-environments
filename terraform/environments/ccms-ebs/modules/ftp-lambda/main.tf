@@ -193,3 +193,21 @@ resource "aws_lambda_permission" "ftp_permission" {
   principal     = "events.amazonaws.com"
   source_arn    = aws_cloudwatch_event_rule.ftp_schedule[count.index].arn
 }
+
+locals {
+  # ftp_tp_secret_value = jsondecode(data.aws_secretsmanager_secret_version.ftp_tp_secret_value.secret_string)
+  secret_ids = [
+    "LAA-ftp-allpay-inbound-ccms",
+    "LAA-ftp-rossendales-ccms-inbound",
+    "LAA-ftp-eckoh-inbound-ccms",
+    "LAA-ftp-1stlocate-ccms-inbound",
+    "LAA-ftp-xerox-outbound"
+  ]
+}
+
+# Fetch each secret's current version
+data "aws_secretsmanager_secret_version" "secrets" {
+  for_each = toset(local.secret_ids)
+
+  secret_id = "${each.value}-${var.env}"
+}
