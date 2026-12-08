@@ -12,18 +12,22 @@ resource "aws_security_group" "ftp_sg" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
-    egress {
-    from_port                = 8022
-    to_port                  = 8022
-    protocol                 = "tcp"
-    security_groups          = [data.aws_security_group.ec2_sg_ftp.id]
+  dynamic "egress" {
+    for_each = var.lambda_name == lower("LAA-ftp-1stlocate-ccms-inbound-${var.env}") ? [1] : []
+
+    content {
+      from_port       = 8022
+      to_port         = 8022
+      protocol        = "tcp"
+      security_groups = [data.aws_security_group.ec2_sg_ftp.id]
+    }
   }
 
   egress {
-    from_port                = 22
-    to_port                  = 22
-    protocol                 = "tcp"
-    security_groups          = [data.aws_security_group.ec2_sg_ftp.id]
+    from_port       = 22
+    to_port         = 22
+    protocol        = "tcp"
+    security_groups = [data.aws_security_group.ec2_sg_ftp.id]
   }
 }
 
