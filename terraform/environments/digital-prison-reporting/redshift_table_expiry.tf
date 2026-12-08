@@ -67,7 +67,7 @@ module "redshift_table_expiry_lambda_split" {
     "CLUSTER_ID"            = local.lambda_redshift_table_expiry_cluster_id
     "DB_NAME"               = local.lambda_redshift_table_expiry_database_name
     "DB_SCHEMA"             = each.value.results_database
-    "CREDENTIAL_SECRET_ARN" = local.lambda_redshift_table_expiry_secret_arn
+    "CREDENTIAL_SECRET_ARN" = aws_secretsmanager_secret.redshift_app_user[each.key].arn
     "EXPIRY_SECONDS"        = local.lambda_redshift_table_expiry_seconds
   }
 
