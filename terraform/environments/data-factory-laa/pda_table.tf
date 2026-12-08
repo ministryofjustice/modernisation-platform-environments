@@ -59,7 +59,7 @@ resource "aws_glue_catalog_table" "pda-iceberg" {
   }
 
   lifecycle {
-    prevent_destroy = true
+    prevent_destroy = false
 
     precondition {
       condition     = each.key == each.value.table_name
