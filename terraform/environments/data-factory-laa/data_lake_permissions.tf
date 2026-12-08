@@ -35,7 +35,7 @@ resource "aws_lakeformation_permissions" "data_engineer_pda_raw_db" {
   principal   = each.value
 
   database {
-    name = "pda-raw"
+    name = "pda_raw"
   }
 
   depends_on = [module.databases]
@@ -47,7 +47,7 @@ resource "aws_lakeformation_permissions" "data_engineer_pda_raw_table" {
   principal   = each.value
 
   table {
-    database_name = "pda-raw"
+    database_name = "pda_raw"
     wildcard      = true
   }
 

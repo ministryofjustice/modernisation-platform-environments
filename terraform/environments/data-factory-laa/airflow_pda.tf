@@ -19,7 +19,7 @@ locals {
 
   airflow_pda_source_database = "data-claims"
   airflow_pda_source_table    = "submission"
-  airflow_pda_target_database = "pda-raw"
+  airflow_pda_target_database = "pda_raw"
 
   airflow_pda_dms_source_prefix = "data_claims/claims/submission"
 }
@@ -251,7 +251,7 @@ resource "aws_lakeformation_permissions" "airflow_pda_source_table" {
   }
 }
 
-# lake formation: destination, see pda-raw and insert into its tables
+# lake formation: destination, see pda_raw and insert into its tables
 
 resource "aws_lakeformation_permissions" "airflow_pda_destination_database" {
   count = local.airflow_pda_enabled ? 1 : 0
