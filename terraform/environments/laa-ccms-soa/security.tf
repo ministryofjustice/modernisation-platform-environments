@@ -68,7 +68,7 @@ resource "aws_security_group_rule" "alb_admin_mp_v1_workspaces_ingress_7002" {
   cidr_blocks       = [local.application_data.accounts[local.environment].mp_v1_workspaces_cidr]
 }
 
-# The following ingress rule is added for Azure Virtual Desktop access User.
+# The following ingress rule is added for Azure Virtual Desktop access Users.
 resource "aws_security_group_rule" "alb_admin_azure_virtual_desktop_ingress" {
   count             = local.environment == "development" ? 1 : 0
   security_group_id = aws_security_group.alb_admin.id
