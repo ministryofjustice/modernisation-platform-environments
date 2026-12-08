@@ -195,68 +195,68 @@ resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_ftp_1521_1522" {
   referenced_security_group_id = aws_security_group.ec2_sg_ebsdb.id
 }
 
-resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_lambda_allpay_outbound_8022" {
-  security_group_id            = aws_security_group.ec2_sg_ftp.id
-  description                  = "Allow ingress from LAA FTP allpay outbound lambda on port 8022"
-  ip_protocol                  = "tcp"
-  from_port                    = 8022
-  to_port                      = 8022
-  referenced_security_group_id = data.aws_security_group.lambda_ftp_allpay_outbound_sg.id
-}
+# resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_lambda_allpay_outbound_8022" {
+#   security_group_id            = aws_security_group.ec2_sg_ftp.id
+#   description                  = "Allow ingress from LAA FTP allpay outbound lambda on port 8022"
+#   ip_protocol                  = "tcp"
+#   from_port                    = 8022
+#   to_port                      = 8022
+#   referenced_security_group_id = data.aws_security_group.lambda_ftp_allpay_outbound_sg.id
+# }
 
-resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_lambda_allpay_inbound_8022" {
-  security_group_id            = aws_security_group.ec2_sg_ftp.id
-  description                  = "Allow ingress from LAA FTP allpay inbound lambda on port 8022"
-  ip_protocol                  = "tcp"
-  from_port                    = 8022
-  to_port                      = 8022
-  referenced_security_group_id = data.aws_security_group.lambda_ftp_allpay_inbound_sg.id
-}
+# resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_lambda_allpay_inbound_8022" {
+#   security_group_id            = aws_security_group.ec2_sg_ftp.id
+#   description                  = "Allow ingress from LAA FTP allpay inbound lambda on port 8022"
+#   ip_protocol                  = "tcp"
+#   from_port                    = 8022
+#   to_port                      = 8022
+#   referenced_security_group_id = data.aws_security_group.lambda_ftp_allpay_inbound_sg.id
+# }
 
-resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_lambda_xerox_outbound_8022" {
-  security_group_id            = aws_security_group.ec2_sg_ftp.id
-  description                  = "Allow ingress from LAA FTP xerox outbound lambda on port 8022"
-  ip_protocol                  = "tcp"
-  from_port                    = 8022
-  to_port                      = 8022
-  referenced_security_group_id = data.aws_security_group.lambda_ftp_xerox_outbound_sg.id
-}
+# resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_lambda_xerox_outbound_8022" {
+#   security_group_id            = aws_security_group.ec2_sg_ftp.id
+#   description                  = "Allow ingress from LAA FTP xerox outbound lambda on port 8022"
+#   ip_protocol                  = "tcp"
+#   from_port                    = 8022
+#   to_port                      = 8022
+#   referenced_security_group_id = data.aws_security_group.lambda_ftp_xerox_outbound_sg.id
+# }
 
-resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_lambda_xerox_peterborough_8022" {
-  security_group_id            = aws_security_group.ec2_sg_ftp.id
-  description                  = "Allow ingress from LAA FTP xerox peterborough lambda on port 8022"
-  ip_protocol                  = "tcp"
-  from_port                    = 8022
-  to_port                      = 8022
-  referenced_security_group_id = data.aws_security_group.lambda_ftp_xerox_peterborough_sg.id
-}
+# resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_lambda_xerox_peterborough_8022" {
+#   security_group_id            = aws_security_group.ec2_sg_ftp.id
+#   description                  = "Allow ingress from LAA FTP xerox peterborough lambda on port 8022"
+#   ip_protocol                  = "tcp"
+#   from_port                    = 8022
+#   to_port                      = 8022
+#   referenced_security_group_id = data.aws_security_group.lambda_ftp_xerox_peterborough_sg.id
+# }
 
-resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_lambda_eckoh_outbound_8022" {
-  security_group_id            = aws_security_group.ec2_sg_ftp.id
-  description                  = "Allow ingress from LAA FTP eckoh outbound lambda on port 8022"
-  ip_protocol                  = "tcp"
-  from_port                    = 8022
-  to_port                      = 8022
-  referenced_security_group_id = data.aws_security_group.lambda_ftp_eckoh_outbound_sg.id
-}
+# resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_lambda_eckoh_outbound_8022" {
+#   security_group_id            = aws_security_group.ec2_sg_ftp.id
+#   description                  = "Allow ingress from LAA FTP eckoh outbound lambda on port 8022"
+#   ip_protocol                  = "tcp"
+#   from_port                    = 8022
+#   to_port                      = 8022
+#   referenced_security_group_id = data.aws_security_group.lambda_ftp_eckoh_outbound_sg.id
+# }
 
-resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_lambda_eckoh_inbound_8022" {
-  security_group_id            = aws_security_group.ec2_sg_ftp.id
-  description                  = "Allow ingress from LAA FTP eckoh inbound lambda on port 8022"
-  ip_protocol                  = "tcp"
-  from_port                    = 8022
-  to_port                      = 8022
-  referenced_security_group_id = data.aws_security_group.lambda_ftp_eckoh_inbound_sg.id
-}
+# resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_lambda_eckoh_inbound_8022" {
+#   security_group_id            = aws_security_group.ec2_sg_ftp.id
+#   description                  = "Allow ingress from LAA FTP eckoh inbound lambda on port 8022"
+#   ip_protocol                  = "tcp"
+#   from_port                    = 8022
+#   to_port                      = 8022
+#   referenced_security_group_id = data.aws_security_group.lambda_ftp_eckoh_inbound_sg.id
+# }
 
-resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_lambda_rossendales_8022" {
-  security_group_id            = aws_security_group.ec2_sg_ftp.id
-  description                  = "Allow ingress from LAA FTP rossendales lambda on port 8022"
-  ip_protocol                  = "tcp"
-  from_port                    = 8022
-  to_port                      = 8022
-  referenced_security_group_id = data.aws_security_group.lambda_ftp_rossendales_sg.id
-}
+# resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_lambda_rossendales_8022" {
+#   security_group_id            = aws_security_group.ec2_sg_ftp.id
+#   description                  = "Allow ingress from LAA FTP rossendales lambda on port 8022"
+#   ip_protocol                  = "tcp"
+#   from_port                    = 8022
+#   to_port                      = 8022
+#   referenced_security_group_id = data.aws_security_group.lambda_ftp_rossendales_sg.id
+# }
 
 resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_lambda_1stlocate_8022" {
   security_group_id            = aws_security_group.ec2_sg_ftp.id
