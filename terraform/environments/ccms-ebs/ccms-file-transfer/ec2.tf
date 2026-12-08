@@ -23,7 +23,7 @@ resource "aws_launch_template" "ec2-launch-template" {
 
   network_interfaces {
     associate_public_ip_address = false
-    security_groups             = [aws_security_group.cluster_ec2.id]
+    security_groups = [aws_security_group.cluster_ec2.id]
   }
 
   block_device_mappings {
