@@ -62,7 +62,7 @@ resource "aws_iam_policy" "redshift_secret" {
 }
 
 data "aws_iam_policy_document" "redshift_secret" {
-  for_each = aws_secretsmanager_secret_version.redshift_app_user
+  for_each = for_each = local.redshift_app_users
 
   statement {
     actions = [
@@ -72,7 +72,7 @@ data "aws_iam_policy_document" "redshift_secret" {
       "secretsmanager:ListSecretVersionIds"
     ]
     resources = [
-      each.value.secret_arn
+      aws_secretsmanager_secret.redshift_app_user[each.key].arn
     ]
   }
 }
