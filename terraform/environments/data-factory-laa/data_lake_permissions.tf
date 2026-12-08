@@ -91,3 +91,30 @@ resource "aws_lakeformation_permissions" "airflow_data_location" {
 
   depends_on = [module.cadet_role]
 }
+
+# Remove after the double underscore db naming has been implemented.
+# Delete laa database once new databases have been created for the models
+resource "aws_lakeformation_permissions" "airflow_laa_db" {
+  count = local.is-test ? 1 : 0
+  permissions = ["CREATE_TABLE", "ALTER", "DROP", "DESCRIBE"]
+  principal   = module.cadet_role.role_arn
+
+  database {
+    name = "laa"
+  }
+
+  depends_on = [module.cadet_role]
+}
+
+resource "aws_lakeformation_permissions" "airflow_laa_tables" {
+  count = local.is-test ? 1 : 0
+  permissions = ["SELECT", "INSERT", "DELETE", "ALTER", "DROP", "DESCRIBE"]
+  principal   = module.cadet_role.role_arn
+
+  table {
+    database_name = "laa"
+    wildcard      = true
+  }
+
+  depends_on = [module.databases, module.cadet_role]
+}
