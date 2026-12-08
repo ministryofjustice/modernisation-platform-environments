@@ -87,7 +87,8 @@ module "redshift_table_expiry_lambda_split" {
 
   depends_on = [
     aws_iam_policy.redshift_secret,
-    each.value.access_policy_arn
+    aws_iam_policy.reporting_prisons_access,
+    aws_iam_policy.reporting_probation_access
   ]
 }
 
