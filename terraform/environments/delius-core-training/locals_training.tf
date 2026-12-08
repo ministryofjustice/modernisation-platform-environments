@@ -39,35 +39,25 @@ locals {
     primary_instance_count = 1
     standby_count          = 0
     ebs_volumes = {
-      "/dev/sdb" = { label = "app", size = 200 } # /u01
-      "/dev/sdc" = { label = "app", size = 100 } # /u02
-      "/dev/sdd" = { label = "data" }            # DATA
-      "/dev/sde" = { label = "data" }            # DATA
-      "/dev/sdf" = { label = "data" }            # DATA
-      "/dev/sdg" = { label = "data" }            # DATA
-      "/dev/sdh" = { label = "data" }            # DATA
-      "/dev/sdi" = { label = "flash" }           # FLASH
-      "/dev/sdj" = { label = "flash" }           # FLASH
-      "/dev/sdk" = { label = "flash" }           # FLASH
-      "/dev/sds" = { label = "swap" }
+      "/dev/xvdb" = { label = "app", size = 256 }    # /u01
+      "/dev/xvdca" = { label = "data", size = 500 }  # DATA
+      "/dev/xvdcb" = { label = "flash", size = 500 } # FLASH
     }
     ebs_volume_config = {
       app = {
-        iops       = 8000
-        throughput = 125
-        type       = "gp3"
+        iops       = 12800
+        type       = "io1"
       }
       data = {
-        iops       = 8000
-        throughput = 700
         type       = "gp3"
-        total_size = 10000
+        iops       = 16000
+        throughput = 1000
       }
+
       flash = {
-        iops       = 3000
-        throughput = 700
         type       = "gp3"
-        total_size = 6000
+        iops       = 3000
+        throughput = 400
       }
     }
     ansible_user_data_config = {
