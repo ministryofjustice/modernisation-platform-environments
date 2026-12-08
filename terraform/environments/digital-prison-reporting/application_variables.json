@@ -190,6 +190,14 @@
       "enable_cp_k8s_secrets": true,
       "enable_cp_bodmis_k8s_secrets": true,
       "enable_dbt_k8s_secrets": true,
+      "enable_dbt_users": true,
+      "dbt_users": {
+        "generic": {
+          "username": "datahub_dbt_generic",
+          "grant_create_on_database": true,
+          "source_schemas": ["prisons", "probation"]
+        }
+      },
       "dpr_generic_athena_workgroup": true,
       "analytics_generic_athena_workgroup": true,
       "analytical_platform_share": [
@@ -438,6 +446,14 @@
       "enable_cp_k8s_secrets": false,
       "enable_cp_bodmis_k8s_secrets": false,
       "enable_dbt_k8s_secrets": true,
+      "enable_dbt_users": false,
+      "dbt_users": {
+        "generic": {
+          "username": "datahub_dbt_generic",
+          "grant_create_on_database": true,
+          "source_schemas": ["prisons", "probation"]
+        }
+      },
       "dpr_generic_athena_workgroup": true,
       "analytics_generic_athena_workgroup": true,
       "redshift_table_expiry_days": 7,
@@ -669,6 +685,14 @@
       "enable_cp_k8s_secrets": false,
       "enable_cp_bodmis_k8s_secrets": false,
       "enable_dbt_k8s_secrets": true,
+      "enable_dbt_users": false,
+      "dbt_users": {
+        "generic": {
+          "username": "datahub_dbt_generic",
+          "grant_create_on_database": true,
+          "source_schemas": ["prisons", "probation"]
+        }
+      },
       "dpr_generic_athena_workgroup": true,
       "analytics_generic_athena_workgroup": true,
       "analytical_platform_share": [
@@ -913,6 +937,14 @@
       "enable_cp_k8s_secrets": false,
       "enable_cp_bodmis_k8s_secrets": false,
       "enable_dbt_k8s_secrets": true,
+      "enable_dbt_users": false,
+      "dbt_users": {
+        "generic": {
+          "username": "datahub_dbt_generic",
+          "grant_create_on_database": true,
+          "source_schemas": ["prisons", "probation"]
+        }
+      },
       "dpr_generic_athena_workgroup": true,
       "analytics_generic_athena_workgroup": true,
       "analytical_platform_share": [
