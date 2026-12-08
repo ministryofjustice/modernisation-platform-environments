@@ -2818,38 +2818,6 @@ resource "aws_iam_role_policy_attachment" "merge_load_emdi_attach" {
   policy_arn = aws_iam_policy.merge_load.arn
 }
 
-data "aws_iam_policy_document" "merge_load_emdi_test_tag_allowlist" {
-  count = local.is-test ? 1 : 0
-
-  statement {
-    sid    = "ReadEmdiTestTagAllowlist"
-    effect = "Allow"
-
-    actions = [
-      "secretsmanager:DescribeSecret",
-      "secretsmanager:GetSecretValue",
-    ]
-
-    resources = [
-      aws_secretsmanager_secret.emdi_test_tag_allowlist[0].arn,
-    ]
-  }
-}
-
-resource "aws_iam_policy" "merge_load_emdi_test_tag_allowlist" {
-  count = local.is-test ? 1 : 0
-
-  name   = "merge_load_emdi_test_tag_allowlist_policy"
-  policy = data.aws_iam_policy_document.merge_load_emdi_test_tag_allowlist[0].json
-}
-
-resource "aws_iam_role_policy_attachment" "merge_load_emdi_test_tag_allowlist" {
-  count = local.is-test ? 1 : 0
-
-  role       = aws_iam_role.merge_load_emdi.name
-  policy_arn = aws_iam_policy.merge_load_emdi_test_tag_allowlist[0].arn
-}
-
 
 resource "aws_lakeformation_permissions" "merge_load_emdi_lambda_database_access" {
   for_each    = toset(local.load_lambda_databases)
