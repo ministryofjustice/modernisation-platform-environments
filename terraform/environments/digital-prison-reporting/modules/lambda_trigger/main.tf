@@ -1,7 +1,7 @@
 resource "aws_cloudwatch_event_rule" "event_rule" {
   count = var.enable_lambda_trigger ? 1 : 0
 
-  name                = "${var.event_name}-event-rule"
+  name                = var.event_name
   schedule_expression = var.trigger_schedule_expression
   event_pattern       = var.trigger_event_pattern
   event_bus_name      = var.event_bus_name
@@ -13,7 +13,7 @@ resource "aws_cloudwatch_event_target" "event_target" {
   count = var.enable_lambda_trigger ? 1 : 0
 
   rule           = aws_cloudwatch_event_rule.event_rule[0].name
-  target_id      = "${aws_cloudwatch_event_rule.event_rule[0].name}-target"
+  target_id      = aws_cloudwatch_event_rule.event_rule[0].name
   arn            = var.lambda_function_arn
   input          = var.trigger_input_event
   event_bus_name = var.event_bus_name
