@@ -1096,6 +1096,22 @@ module "merge_ac_position" {
   }
 }
 
+#-----------------------------------------------------------------------------------
+# EMDI test tag allowlist
+#-----------------------------------------------------------------------------------
+
+resource "aws_secretsmanager_secret" "emdi_test_tag_allowlist" {
+  #checkov:skip=CKV2_AWS_57: Allowlist identifiers are updated manually when required
+  #checkov:skip=CKV_AWS_149: AWS managed encryption is sufficient for this test secret
+  count = local.is-test ? 1 : 0
+
+  name                    = "emdi-test-tag-allowlist-${local.environment_shorthand}"
+  description             = "Approved EMDI test tag identifiers"
+  recovery_window_in_days = 7
+
+  tags = local.tags
+}
+
 module "merge_emdi_position" {
   count                          = 1
   source                         = "./modules/lambdas"
@@ -1112,10 +1128,15 @@ module "merge_emdi_position" {
   security_group_ids             = [aws_security_group.lambda_generic.id]
   subnet_ids                     = data.aws_subnets.shared-private.ids
   cloudwatch_retention_days      = 7
-  environment_variables = {
-    MOD_PLAT_ACCOUNT_ALIAS  = terraform.workspace
-    MOD_PLAT_ACCOUNT_NUMBER = local.env_account_id
-  }
+  environment_variables = merge(
+    {
+      MOD_PLAT_ACCOUNT_ALIAS  = terraform.workspace
+      MOD_PLAT_ACCOUNT_NUMBER = local.env_account_id
+    },
+    local.is-test ? {
+      EMDI_TEST_TAG_ALLOWLIST_SECRET_ARN = aws_secretsmanager_secret.emdi_test_tag_allowlist[0].arn
+    } : {},
+  )
 }
 
 #-----------------------------------------------------------------------------------
