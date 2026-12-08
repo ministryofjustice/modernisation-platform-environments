@@ -139,15 +139,19 @@ and token secret ARN, keyed by account name.
 PDC agents are not deployed from this environment. The tenant module provides them,
 together with the networking for each shared VPC.
 
-Sprinkler and Cooker development rotate on their own native 90-day schedules;
-Terraform forgot their original tokens and secret versions without revoking
-them. Neither account uses bootstrap.
-For a brand-new opt-in, the central apply must first issue `AWSCURRENT` through
-the bootstrap-capable Lambda; the tenant then deploys its existing agent module.
-No team member supplies a token. Development configures alpha.6 for
-`example-development` and `cloud-platform-development`. After bootstrap,
-an hourly readiness check enrols each secret in 90-day rotation only when stable
-ECS agents are connected to that account's Grafana network. Cloud Platform
+Every PDC opt-in follows the same sequence: the central apply invokes the rotator
+to issue the first `AWSCURRENT` token; the tenant starts its agents; an hourly
+readiness check enrols the secret in native 30-day rotation only when stable ECS
+agents are connected to that account's Grafana network. No team member supplies
+a token, and Terraform does not own the rotation schedule. For existing secrets,
+[migrate the native schedules before applying the shorter token lifetime](pdc-token-rotation.md#move-existing-schedules-to-30-days).
+For new accounts, see
+[First issuance for a new opt-in](pdc-token-rotation.md#first-issuance-for-a-new-opt-in).
+
+The [7 December 2026 development cutover](pdc-token-rotation.md#completed-development-cutover)
+enrolled Sprinkler and Cooker in 90-day rotation and removed Example from
+Grafana Cloud without retiring its AWS account. Cloud Platform development
+kept its existing secret, bootstrap marker and enrolment. Cloud Platform
 preproduction, nonlive and live, and all eight Container Platform accounts,
 belong on the production Grafana Cloud stack, not development. See the
 [development offboarding and cleanup instructions](pdc-token-rotation.md#retire-the-three-cp3-accounts-from-development).

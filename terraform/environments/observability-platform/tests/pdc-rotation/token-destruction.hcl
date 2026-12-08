@@ -31,6 +31,18 @@ mock_provider "grafana" {
 
 run "protected_secrets" {
   command = apply
+
+  variables {
+    accounts = {
+      sprinkler-development = { pdc_enabled = true }
+      cooker-development    = { pdc_enabled = true }
+    }
+  }
+
+  # Set up just the pre-existing protected secrets; this test does not need to issue tokens.
+  plan_options {
+    target = [aws_secretsmanager_secret.gc_pdc_token]
+  }
 }
 
 run "unsafe_account_disablement" {

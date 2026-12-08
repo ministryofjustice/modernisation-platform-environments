@@ -1,0 +1,88 @@
+# Based on the Tetragon v1.7.1 quickstart: examples/quickstart/file_monitoring.yaml
+# Scoped to high-signal paths only; the quickstart's /var/log and shared library paths are too noisy for production.
+# No return probes: security_file_permission runs on every read and write, and almost always returns 0.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: sensitive-files
+  annotations:
+    description: "Monitor reads of credential files and writes to credential, persistence and system binary paths"
+spec:
+  kprobes:
+    - call: "security_file_permission"
+      syscall: false
+      message: "Sensitive file accessed"
+      args:
+        - index: 0
+          type: "file"
+        - index: 1
+          type: "int" # 0x04 is MAY_READ, 0x02 is MAY_WRITE
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "Prefix"
+              values:
+                - "/etc/shadow"
+                - "/etc/gshadow"
+                - "/etc/sudoers"
+                - "/root/.ssh"
+            - index: 1
+              operator: "Equal"
+              values:
+                - "4" # MAY_READ
+          matchActions:
+            - action: Post
+              rateLimit: "1m"
+        - matchArgs:
+            - index: 0
+              operator: "Prefix"
+              values:
+                - "/etc/passwd"
+                - "/etc/shadow"
+                - "/etc/group"
+                - "/etc/gshadow"
+                - "/etc/sudoers"
+                - "/etc/ld.so.preload"
+                - "/etc/crontab"
+                - "/etc/cron."
+                - "/var/spool/cron"
+                - "/root/.ssh"
+                - "/bin/"
+                - "/sbin/"
+                - "/usr/bin/"
+                - "/usr/sbin/"
+            - index: 1
+              operator: "Equal"
+              values:
+                - "2" # MAY_WRITE
+          matchActions:
+            - action: Post
+              rateLimit: "1m"
+    - call: "security_path_truncate"
+      syscall: false
+      message: "Sensitive file truncated"
+      args:
+        - index: 0
+          type: "path"
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "Prefix"
+              values:
+                - "/etc/passwd"
+                - "/etc/shadow"
+                - "/etc/group"
+                - "/etc/gshadow"
+                - "/etc/sudoers"
+                - "/etc/ld.so.preload"
+                - "/etc/crontab"
+                - "/etc/cron."
+                - "/var/spool/cron"
+                - "/root/.ssh"
+                - "/bin/"
+                - "/sbin/"
+                - "/usr/bin/"
+                - "/usr/sbin/"
+          matchActions:
+            - action: Post
+              rateLimit: "1m"

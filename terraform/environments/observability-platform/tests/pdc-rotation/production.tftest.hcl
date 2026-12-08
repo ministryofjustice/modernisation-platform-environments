@@ -42,7 +42,7 @@ mock_provider "grafana" {
 }
 
 # The checked-in production configuration: the Cloud Platform and Container Platform accounts that
-# use the production Grafana Cloud stack. Every one of them is bootstrapped centrally, none is seeded.
+# use the production Grafana Cloud stack. Every one of them is bootstrapped centrally.
 run "production_cloud_and_container_platform_accounts" {
   command = plan
 
@@ -61,7 +61,7 @@ run "production_cloud_and_container_platform_accounts" {
         "container-platform-cd-nonlive", "container-platform-cd-live",
       ]) &&
       alltrue([for names in [
-        keys(local.gc_pdc_bootstrap_accounts), keys(grafana_cloud_private_data_source_connect_network.account),
+        keys(grafana_cloud_private_data_source_connect_network.account),
         keys(aws_kms_key.gc_pdc_token), keys(aws_secretsmanager_secret.gc_pdc_token),
         keys(aws_secretsmanager_secret_policy.gc_pdc_token), keys(terraform_data.gc_pdc_bootstrap),
         keys(aws_cloudwatch_event_rule.gc_pdc_enrolment), keys(aws_cloudwatch_event_target.gc_pdc_enrolment),
@@ -75,23 +75,20 @@ run "production_cloud_and_container_platform_accounts" {
   }
 
   assert {
-    condition = (
-      length(local.gc_pdc_seeded_accounts) == 0 &&
-      length(aws_secretsmanager_secret_rotation.gc_pdc_token) == 0 &&
-      length(aws_ssm_parameter.gc_pdc_rotator_ecr_repository_uri) == 0
-    )
-    error_message = "Production has no seeded accounts, no Terraform-managed rotation schedules and no development-only ECR parameter."
+    condition     = length(aws_ssm_parameter.gc_pdc_rotator_ecr_repository_uri) == 0
+    error_message = "The rotator ECR repository parameter belongs only in development."
   }
 
   assert {
     condition = (
       aws_secretsmanager_secret.gc_pdc_token["cloud-platform-live"].tags["pdc:bootstrap"] == "true" &&
-      aws_secretsmanager_secret.gc_pdc_token["cloud-platform-live"].tags["pdc:rotation-interval-days"] == "90" &&
-      aws_secretsmanager_secret.gc_pdc_token["cloud-platform-live"].tags["pdc:token-ttl-seconds"] == tostring(97 * 86400) &&
+      alltrue([for secret in aws_secretsmanager_secret.gc_pdc_token : (
+        secret.tags["pdc:rotation-interval-days"] == "30" &&
+        secret.tags["pdc:token-ttl-seconds"] == tostring(37 * 86400)
+      )]) &&
       aws_secretsmanager_secret.gc_pdc_token["cloud-platform-live"].tags["pdc:tenant-account-id"] == format("%012d", 22) &&
       local.gc_pdc_network_names["container-platform-hmpps-live"] == "mojobservabilityproduction-container-platform-hmpps-live" &&
-      local.gc_pdc_agent_principal_arns["container-platform-cd-nonlive"] == "arn:aws:iam::${format("%012d", 29)}:role/grafana-pdc-agent-execution" &&
-      local.gc_pdc_restarter_role_arns["container-platform-laa-live"] == "arn:aws:iam::${format("%012d", 26)}:role/grafana-pdc-agent-restarter"
+      local.gc_pdc_agent_principal_arns["container-platform-cd-nonlive"] == "arn:aws:iam::${format("%012d", 29)}:role/grafana-pdc-agent-execution"
     )
     error_message = "Production secrets must be tagged for first issuance, named for the production stack and trust only the tenant agent roles."
   }

@@ -85,6 +85,9 @@ config:
     - metrics-server
     - prometheus
     - shared-services
+%{ if tetragon_enabled ~}
+    - ${tetragon_namespace}
+%{ endif ~}
 
 features:
   controllerRuntimeMetrics:
