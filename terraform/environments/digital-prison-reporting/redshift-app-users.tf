@@ -58,7 +58,7 @@ resource "aws_iam_policy" "redshift_secret" {
 
   name        = "${each.key}-redshift-secret-access-policy"
   description = "Allows access to the specific ${each.key} redshift secret"
-  policy      = data.aws_iam_policy_statement.redshift_secret.json
+  policy      = data.aws_iam_policy_document.redshift_secret.json
 }
 
 data "aws_iam_policy_document" "redshift_secret" {
