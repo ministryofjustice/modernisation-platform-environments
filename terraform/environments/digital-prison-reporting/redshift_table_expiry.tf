@@ -53,7 +53,7 @@ module "redshift_table_expiry_lambda_split" {
     "arn:aws:iam::${local.account_id}:policy/${local.s3_read_access_policy}",
     "arn:aws:iam::${local.account_id}:policy/${local.kms_read_access_policy}",
     each.value.access_policy_arn,
-    aws_iam_policy.redshift_secret[each.value].arn,
+    aws_iam_policy.redshift_secret[each.key].arn,
   ]
   tracing        = local.lambda_redshift_table_expiry_tracing
   timeout        = local.lambda_redshift_table_expiry_timeout_seconds
@@ -84,6 +84,11 @@ module "redshift_table_expiry_lambda_split" {
       dpr-resource-type  = "lambda"
     }
   )
+
+  depends_on = [
+    aws_iam_policy.redshift_secret,
+    each.value.access_policy_arn
+  ]
 }
 
 resource "aws_iam_policy" "redshift_expiry_lambda_dataapi_access" {
