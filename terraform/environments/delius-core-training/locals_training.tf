@@ -30,43 +30,34 @@ locals {
 
 
   db_config_training = {
-    instance_type  = "r7i.4xlarge"
-    ami_name_regex = "^delius_core_ol_8_5_oracle_db_19c_patch_2024-06-04T11-24-58.162Z"
+    instance_type  = "r7i.large"
+    ami_name_regex = "^HMPPS Delius-Core OracleDB master 1574571119"
+    pinned_ami_id  = "ami-09f566e3973ebbb33"
     instance_policies = {
       "business_unit_kms_key_access" = aws_iam_policy.business_unit_kms_key_access
     }
-    primary_instance_count = 0
+    primary_instance_count = 1
     standby_count          = 0
     ebs_volumes = {
-      "/dev/sdb" = { label = "app", size = 200 } # /u01
-      "/dev/sdc" = { label = "app", size = 100 } # /u02
-      "/dev/sdd" = { label = "data" }            # DATA
-      "/dev/sde" = { label = "data" }            # DATA
-      "/dev/sdf" = { label = "data" }            # DATA
-      "/dev/sdg" = { label = "data" }            # DATA
-      "/dev/sdh" = { label = "data" }            # DATA
-      "/dev/sdi" = { label = "flash" }           # FLASH
-      "/dev/sdj" = { label = "flash" }           # FLASH
-      "/dev/sdk" = { label = "flash" }           # FLASH
-      "/dev/sds" = { label = "swap" }
+      "/dev/xvdb" = { label = "app", size = 256 }    # /u01
+      "/dev/xvdca" = { label = "data", size = 500 }  # DATA
+      "/dev/xvdcb" = { label = "flash", size = 500 } # FLASH
     }
     ebs_volume_config = {
       app = {
-        iops       = 3000
-        throughput = 125
-        type       = "gp3"
+        iops       = 12800
+        type       = "io1"
       }
       data = {
-        iops       = 3000
-        throughput = 700
         type       = "gp3"
-        total_size = 10000
+        iops       = 16000
+        throughput = 1000
       }
+
       flash = {
-        iops       = 3000
-        throughput = 700
         type       = "gp3"
-        total_size = 6000
+        iops       = 3000
+        throughput = 400
       }
     }
     ansible_user_data_config = {
@@ -80,16 +71,16 @@ locals {
   }
 
   delius_microservices_configs_training = {
-
+    # Weblogic/EIS ECS config managed here: https://github.com/ministryofjustice/delius-releases
     weblogic = {
-      ec2_instance_type = "r7i.large"
+      ec2_instance_type = "r7i.xlarge"
       ami_id            = "ami-0ae744f4dd5f7bf4b"
       asg_min_size      = 1
       asg_max_size      = 1
     }
 
     weblogic_eis = {
-      ec2_instance_type = "r7i.large"
+      ec2_instance_type = "r7i.xlarge"
       ami_id            = "ami-0ae744f4dd5f7bf4b"
       asg_min_size      = 1
       asg_max_size      = 1
@@ -157,5 +148,14 @@ locals {
     object_lock_days             = 54
     expire_current_after_days    = 800
     expire_noncurrent_after_days = 10
+    transition = [
+      {
+        days          = 30
+        storage_class = "STANDARD_IA"
+        }, {
+        days          = 90
+        storage_class = "GLACIER"
+      }
+    ]
   }
 }

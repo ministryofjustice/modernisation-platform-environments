@@ -79,7 +79,7 @@ locals {
       ansible_repo_basedir = "ansible"
       ansible_args         = "oracle_19c_install"
     }
-    database_name = "change_me"
+    database_name = "PRDNDA"
     database_port = local.db_port
   }
 

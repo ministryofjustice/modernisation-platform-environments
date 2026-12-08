@@ -1,12 +1,24 @@
 # this is generic code to find the latest AMI based on the name regex 
 # and owner provided in the variable. 
-data "aws_ami" "oracle_db" {
+data "aws_ami_ids" "oracle_db" {
   owners      = [var.db_ami.owner]
   name_regex  = var.db_ami.name_regex
-  most_recent = true
+
   filter {
     name   = "name"
     values = ["delius_core_ol_8_5_oracle_db_19c_patch*"]
+  }
+}
+
+data "aws_ami" "oracle_db" {
+  count = length(data.aws_ami_ids.oracle_db.ids) > 0 ? 1 : 0
+
+  owners      = [var.db_ami.owner]
+  most_recent = true
+
+  filter {
+    name   = "image-id"
+    values = [data.aws_ami_ids.oracle_db.ids[0]]
   }
 }
 
@@ -25,5 +37,5 @@ data "aws_ami" "oracle_db_pinned" {
 locals {
   iam_role_dependency = var.db_ami != "" ? var.db_ami : null
 
-  selected_pinned_ami_name = var.db_ami.pinned_ami_id != null ? data.aws_ami.oracle_db_pinned[0].name : data.aws_ami.oracle_db.name
+  selected_pinned_ami_name = var.db_ami.pinned_ami_id != null ? data.aws_ami.oracle_db_pinned[0].name : data.aws_ami.oracle_db[0].name
 }
