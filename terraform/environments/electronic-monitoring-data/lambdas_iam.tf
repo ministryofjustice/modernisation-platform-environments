@@ -2229,6 +2229,25 @@ data "aws_iam_policy_document" "mdss_received_files_reconciler_policy_document" 
   }
 
   statement {
+    sid    = "ListMetadataBucketForReceivedManifestMarkers"
+    effect = "Allow"
+    actions = [
+      "s3:ListBucket",
+    ]
+    resources = [
+      module.s3-metadata-bucket.bucket.arn,
+    ]
+
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values = [
+        "mdss-received-manifest/current/${local.environment_shorthand}/*",
+      ]
+    }
+  }
+
+  statement {
     sid    = "ReadWriteReceivedManifestMarkers"
     effect = "Allow"
     actions = [
@@ -4801,4 +4820,3 @@ resource "aws_iam_policy" "trigger_cadt_daily_run_iam_policy" {
   name   = "trigger_cadt_daily_run_iam_policy"
   policy = data.aws_iam_policy_document.cadt_policy_document.json
 }
-
