@@ -62,7 +62,7 @@ resource "aws_iam_policy" "redshift_secret" {
 }
 
 data "aws_iam_policy_document" "redshift_secret" {
-  for_each = for_each = local.redshift_app_users
+  for_each = local.redshift_app_users
 
   statement {
     actions = [
