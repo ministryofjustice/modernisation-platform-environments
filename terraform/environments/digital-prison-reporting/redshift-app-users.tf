@@ -72,7 +72,7 @@ data "aws_iam_policy_document" "redshift_secret" {
       "secretsmanager:ListSecretVersionIds"
     ]
     resources = [
-      each.secret_arn
+      each.value.secret_arn
     ]
   }
 }

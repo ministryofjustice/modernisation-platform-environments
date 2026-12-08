@@ -89,7 +89,7 @@ module "redshift_table_expiry_lambda_split" {
 resource "aws_iam_policy" "redshift_expiry_lambda_dataapi_access" {
   name        = "${local.lambda_redshift_table_expiry_name}-redshift-dataapi-access"
   description = "Specific redshift dataapi access needed for redshift expiry lambda"
-  policy      = data.aws_iam_policy_document.redshift_expiry_lambda_dataapi_access
+  policy      = data.aws_iam_policy_document.redshift_expiry_lambda_dataapi_access.json
 }
 
 data "aws_iam_policy_document" "redshift_expiry_lambda_dataapi_access" {
