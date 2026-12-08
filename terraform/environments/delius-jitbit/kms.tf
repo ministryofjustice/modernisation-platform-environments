@@ -45,9 +45,7 @@ resource "aws_kms_key" "cloudwatch_logs" {
     ]
   })
 
-  tags = {
-    Name = "cloudwatch-logs"
-  }
+  tags = { Name = "cloudwatch-logs" }
 }
 
 resource "aws_kms_alias" "cloudwatch_logs" {

@@ -82,7 +82,6 @@ resource "aws_acm_certificate" "external" {
   domain_name               = "modernisation-platform.service.justice.gov.uk"
   validation_method         = "DNS"
   subject_alternative_names = ["*.${var.env_name}.${var.account_config.dns_suffix}"]
-  tags                      = local.tags
 
   lifecycle {
     create_before_destroy = true

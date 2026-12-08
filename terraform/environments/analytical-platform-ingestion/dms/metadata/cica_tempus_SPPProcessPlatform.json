@@ -10,6 +10,13 @@
     "dbo.LIVE_ACTIVITY_RESOURCE",
     "dbo.VARIABLE"
   ],
+  "filtered_views": [
+    {
+      "object_name": "dbo.VARIABLE",
+      "view_name": "dbo.VARIABLE_FILTERED",
+      "apply_to_environments": ["production"]
+    }
+  ],
   "blobs": [],
   "columns_to_exclude": [
     {

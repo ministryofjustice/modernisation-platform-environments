@@ -11,6 +11,13 @@ locals {
   gc_pdc_failure_topic_arn  = "arn:aws:sns:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:${local.gc_pdc_failure_topic_name}"
   gc_pdc_failure_alarm_arn  = "arn:aws:cloudwatch:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:alarm:${local.gc_pdc_rotator_role_name}-errors"
   gc_pdc_failure_rule_arn   = "arn:aws:events:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:rule/${local.gc_pdc_rotator_role_name}-rotation-failed"
+  gc_pdc_failure_alarm_arns = concat([local.gc_pdc_failure_alarm_arn], length(local.gc_pdc_enrolment_accounts) > 0 ? [
+    "arn:aws:cloudwatch:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:alarm:pdc-enrol-*-delivery-failed"
+  ] : [])
+  gc_pdc_secret_arn_pattern = "arn:aws:secretsmanager:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:secret:grafana-cloud/pdc/????????????-??????"
+
+  # The function depends on this role's policy. Derive its exact unqualified ARN without a cycle.
+  gc_pdc_function_arn = "arn:aws:lambda:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:function:${local.gc_pdc_rotator_role_name}"
 
   gc_pdc_usage_datasource_uid = "grafanacloud-usage"
   gc_pdc_rotator_ecr_repository_uri = format(
@@ -166,8 +173,8 @@ resource "aws_kms_key" "gc_pdc_failure_alerts" {
           StringEquals = {
             "aws:SourceAccount" = data.aws_caller_identity.current.account_id
           }
-          ArnEquals = {
-            "aws:SourceArn" = local.gc_pdc_failure_alarm_arn
+          ArnLike = {
+            "aws:SourceArn" = local.gc_pdc_failure_alarm_arns
           }
         }
       },
@@ -217,8 +224,8 @@ resource "aws_sns_topic_policy" "gc_pdc_failure_alerts" {
           StringEquals = {
             "aws:SourceAccount" = data.aws_caller_identity.current.account_id
           }
-          ArnEquals = {
-            "aws:SourceArn" = local.gc_pdc_failure_alarm_arn
+          ArnLike = {
+            "aws:SourceArn" = local.gc_pdc_failure_alarm_arns
           }
         }
       },
@@ -297,7 +304,8 @@ resource "aws_iam_policy" "gc_pdc_rotator" {
   description = "Rotate central PDC secrets and assume only opted-in tenant restart roles"
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    # Omit tenant-only statements at zero opt-ins; AWS rejects an empty Resource list.
+    Statement = [for statement in [
       {
         Sid    = "RotatePdcSecrets"
         Effect = "Allow"
@@ -308,7 +316,10 @@ resource "aws_iam_policy" "gc_pdc_rotator" {
           "secretsmanager:PutSecretValue",
           "secretsmanager:UpdateSecretVersionStage",
         ]
-        Resource = [for secret in aws_secretsmanager_secret.gc_pdc_token : secret.arn]
+        Resource = length(local.gc_pdc_accounts) > 0 ? [local.gc_pdc_secret_arn_pattern] : []
+        Condition = {
+          StringEquals = { "secretsmanager:ResourceTag/pdc:rotator-stack-id" = grafana_cloud_stack.observability_platform.id }
+        }
       },
       {
         Sid      = "ReadGrafanaCredential"
@@ -321,18 +332,6 @@ resource "aws_iam_policy" "gc_pdc_rotator" {
         Effect   = "Allow"
         Action   = ["secretsmanager:GetSecretValue"]
         Resource = [aws_secretsmanager_secret.gc_pdc_rotator_credential["stack-query-token"].arn]
-      },
-      {
-        Sid      = "UsePdcSecretKeys"
-        Effect   = "Allow"
-        Action   = ["kms:Decrypt", "kms:GenerateDataKey"]
-        Resource = [for key in aws_kms_key.gc_pdc_token : key.arn]
-        Condition = {
-          StringEquals = {
-            "kms:ViaService"                  = "secretsmanager.${data.aws_region.current.name}.amazonaws.com"
-            "kms:EncryptionContext:SecretARN" = [for secret in aws_secretsmanager_secret.gc_pdc_token : secret.arn]
-          }
-        }
       },
       {
         Sid      = "DecryptGrafanaCredential"
@@ -359,10 +358,33 @@ resource "aws_iam_policy" "gc_pdc_rotator" {
         }
       },
       {
-        Sid      = "AssumeTenantRestarters"
+        Sid      = "EnrolBootstrappedSecrets"
         Effect   = "Allow"
-        Action   = ["sts:AssumeRole"]
-        Resource = values(local.gc_pdc_restarter_role_arns)
+        Action   = ["secretsmanager:RotateSecret"]
+        Resource = length(local.gc_pdc_enrolment_accounts) > 0 ? [local.gc_pdc_secret_arn_pattern] : []
+        Condition = {
+          ArnEquals = { "secretsmanager:RotationLambdaARN" = local.gc_pdc_function_arn }
+          StringEquals = {
+            "secretsmanager:ResourceTag/pdc:rotator-stack-id" = grafana_cloud_stack.observability_platform.id
+            "secretsmanager:ResourceTag/pdc:bootstrap"        = "true"
+          }
+        }
+      },
+      {
+        Sid      = "InvokeEnrolmentRotationFunction"
+        Effect   = "Allow"
+        Action   = ["lambda:InvokeFunction"]
+        Resource = length(local.gc_pdc_enrolment_accounts) > 0 ? [local.gc_pdc_function_arn] : []
+      },
+      {
+        Sid    = "AssumeTenantRestarters"
+        Effect = "Allow"
+        Action = ["sts:AssumeRole"]
+        # Keep the exact opt-in boundary without repeating the role ARN for every account.
+        Resource = length(local.gc_pdc_enrolment_accounts) > 0 ? ["arn:aws:iam::*:role/grafana-pdc-agent-restarter"] : []
+        Condition = {
+          StringEquals = { "aws:ResourceAccount" = values(local.gc_pdc_enrolment_accounts) }
+        }
       },
       {
         Sid      = "ManageRotationJournal"
@@ -370,14 +392,10 @@ resource "aws_iam_policy" "gc_pdc_rotator" {
         Action   = ["dynamodb:GetItem", "dynamodb:PutItem"]
         Resource = [aws_dynamodb_table.gc_pdc_rotation_state[each.key].arn]
       },
-    ]
+    ] : statement if length(statement.Resource) > 0]
   })
 
   lifecycle {
-    precondition {
-      condition     = length(local.gc_pdc_accounts) > 0
-      error_message = "Configure the PDC rotator only in an environment with opted-in PDC accounts."
-    }
     precondition {
       condition     = can(regex("^sha256:[0-9a-f]{64}$", each.value.image_digest))
       error_message = "The PDC rotator image must be pinned to a sha256 digest."
@@ -410,16 +428,6 @@ module "grafana_pdc_token_rotator" {
   policy                            = aws_iam_policy.gc_pdc_rotator[each.key].arn
 
   environment_variables = local.gc_pdc_rotator_environment[each.key]
-
-  # Secrets Manager invokes the unqualified function, not an immutable published version.
-  create_current_version_allowed_triggers = false
-  allowed_triggers = {
-    for account_name, secret in aws_secretsmanager_secret.gc_pdc_token : account_name => {
-      principal      = "secretsmanager.amazonaws.com"
-      source_account = data.aws_caller_identity.current.account_id
-      source_arn     = secret.arn
-    }
-  }
 }
 
 resource "aws_cloudwatch_metric_alarm" "gc_pdc_rotator_errors" {

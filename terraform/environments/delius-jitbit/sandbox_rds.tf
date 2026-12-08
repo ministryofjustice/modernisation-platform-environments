@@ -16,12 +16,7 @@ resource "aws_security_group" "database_security_group_sandbox" {
     ]
   }
 
-  tags = merge(
-    local.tags,
-    {
-      Name = "${local.application_name}-sandbox-database_security_group-security-group"
-    }
-  )
+  tags = { Name = "${local.application_name}-sandbox-database_security_group-security-group" }
 }
 
 resource "aws_db_instance" "jitbit_sandbox" {
@@ -59,7 +54,7 @@ resource "aws_db_instance" "jitbit_sandbox" {
   allow_major_version_upgrade = local.application_data.accounts["sandbox"].db_allow_major_version_upgrade
   backup_window               = local.application_data.accounts["sandbox"].db_backup_window
   backup_retention_period     = local.application_data.accounts["sandbox"].db_retention_period
-  #checkov:skip=CKV_AWS_133: "backup_retention enabled, can be edited it application_variables.json"
+  #checkov:skip=CKV_AWS_133: "backup_retention enabled, can be edited in application_variables.json"
   iam_database_authentication_enabled = local.application_data.accounts["sandbox"].db_iam_database_authentication_enabled
   #checkov:skip=CKV_AWS_161: "iam auth enabled, but optional"
   db_subnet_group_name   = aws_db_subnet_group.jitbit.id
@@ -69,10 +64,5 @@ resource "aws_db_instance" "jitbit_sandbox" {
   storage_encrypted     = true
   copy_tags_to_snapshot = true
 
-  tags = merge(
-    local.tags,
-    {
-      Name = lower(format("%s-%s-database", local.application_name, "sandbox"))
-    }
-  )
+  tags = { Name = lower(format("%s-%s-database", local.application_name, "sandbox")) }
 }

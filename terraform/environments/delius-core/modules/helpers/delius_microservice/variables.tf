@@ -215,6 +215,7 @@ variable "db_ingress_security_groups" {
 variable "tags" {
   description = "Tags to apply to the instance"
   type        = map(string)
+  default     = {}
 }
 
 variable "platform_vars" {

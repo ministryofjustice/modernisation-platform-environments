@@ -14,7 +14,6 @@ resource "aws_dms_replication_task" "user_inbound_replication" {
   replication_instance_arn = aws_dms_replication_instance.dms_replication_instance.replication_instance_arn
 
   tags = merge(
-    var.tags,
     {
       "name" = "User Replication from ${var.dms_config.audit_target_endpoint.write_environment} to ${var.env_name}"
     },
@@ -46,7 +45,6 @@ resource "aws_dms_replication_task" "business_interaction_inbound_replication" {
   replication_instance_arn = aws_dms_replication_instance.dms_replication_instance.replication_instance_arn
 
   tags = merge(
-    var.tags,
     {
       "name" = "Business Interaction Replication from ${each.key} to ${var.env_name}"
     },
@@ -79,7 +77,6 @@ resource "aws_dms_replication_task" "audited_interaction_inbound_replication" {
   replication_instance_arn = aws_dms_replication_instance.dms_replication_instance.replication_instance_arn
 
   tags = merge(
-    var.tags,
     {
       "name" = "Audited Interaction Replication from ${each.key} to ${var.env_name}"
     },
@@ -111,7 +108,6 @@ resource "aws_dms_replication_task" "audited_interaction_checksum_inbound_replic
   replication_instance_arn = aws_dms_replication_instance.dms_replication_instance.replication_instance_arn
 
   tags = merge(
-    var.tags,
     {
       "name" = "Audited Interaction Checksum Replication from ${each.key} to ${var.env_name}"
     },

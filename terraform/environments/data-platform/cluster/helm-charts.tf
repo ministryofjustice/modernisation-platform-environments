@@ -56,7 +56,10 @@ resource "helm_release" "kyverno" {
   values = [
     templatefile(
       "${path.module}/configuration/helm/kyverno/values.yml.tftpl",
-      {}
+      {
+        tetragon_enabled   = local.tetragon_enabled
+        tetragon_namespace = local.tetragon_namespace
+      }
     )
   ]
 
@@ -78,7 +81,7 @@ resource "helm_release" "kyverno_policies" {
       "${path.module}/configuration/helm/kyverno-policies/values.yml.tftpl",
       {
         validation_action   = local.cluster_configuration.kyverno_policies.validation_action
-        excluded_namespaces = local.cluster_configuration.kyverno_policies.excluded_namespaces
+        excluded_namespaces = local.kyverno_excluded_namespaces
       }
     )
   ]
@@ -298,6 +301,8 @@ resource "helm_release" "fluent_bit" {
         cluster_name              = module.eks.cluster_name
         cloudwatch_log_group_name = module.eks_application_logs_log_group.cloudwatch_log_group_name
         eks_role_arn              = module.fluent_bit_iam_role.arn
+        tetragon_enabled          = local.tetragon_enabled
+        tetragon_namespace        = local.tetragon_namespace
       }
     )
   ]
@@ -350,10 +355,9 @@ resource "helm_release" "external_dns" {
     templatefile(
       "${path.module}/configuration/helm/external-dns/values.yml.tftpl",
       {
-        domain_filters                = local.cluster_configuration.route53_zones
-        eks_role_arn                  = module.external_dns_iam_role.arn
-        enable_compatibility_settings = contains(["development", "test", "preproduction"], local.environment)
-        txt_owner_id                  = module.eks.cluster_name
+        domain_filters = local.cluster_configuration.route53_zones
+        eks_role_arn   = module.external_dns_iam_role.arn
+        txt_owner_id   = module.eks.cluster_name
       }
     )
   ]
@@ -440,4 +444,41 @@ resource "helm_release" "metrics_server" {
     helm_release.cilium,
     helm_release.coredns
   ]
+}
+
+resource "helm_release" "tetragon" {
+  /* https://artifacthub.io/packages/helm/cilium/tetragon */
+  count = local.tetragon_enabled ? 1 : 0
+
+  name       = "tetragon"
+  repository = "https://helm.cilium.io"
+  chart      = "tetragon"
+  version    = local.cluster_configuration.helm_chart_versions.tetragon
+  namespace  = module.tetragon_namespace[0].name
+
+  values = [
+    templatefile(
+      "${path.module}/configuration/helm/tetragon/values.yml.tftpl",
+      {
+        cluster_name = module.eks.cluster_name
+      }
+    )
+  ]
+
+  depends_on = [
+    helm_release.cilium,
+    kubernetes_manifest.prometheus_operator_crd,
+    module.tetragon_log_group
+  ]
+}
+
+resource "helm_release" "tetragon_policies" {
+  count = local.tetragon_enabled ? 1 : 0
+
+  name      = "tetragon-policies"
+  chart     = "./src/helm/charts/tetragon-policies"
+  namespace = module.tetragon_namespace[0].name
+
+  # TracingPolicy CRDs are installed by the Tetragon chart
+  depends_on = [helm_release.tetragon]
 }

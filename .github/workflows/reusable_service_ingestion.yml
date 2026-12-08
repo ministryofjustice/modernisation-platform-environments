@@ -310,6 +310,14 @@ jobs:
           role-session-name: ingestionpublication
           aws-region: eu-west-2
 
+      - name: Check out the pinned publication implementation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ministryofjustice/terraform-aws-moj-data-factory-modules
+          ref: "ebcb10313d6929d6670174ad23ca8bc7326bbc03"
+          path: .ingestion-publication-modules
+          persist-credentials: false
+
       - name: Publish and register deployment references
         run: |
           set -euo pipefail
@@ -317,15 +325,62 @@ jobs:
 
           terraform output -json deployments \
             > .generated/deployments.json
+          terraform output -json raw_history_runtimes \
+            > .generated/raw-history-runtimes.json
+          terraform output -json publication_runtimes \
+            > .generated/publication-runtimes.json
+          terraform output -json batch_controllers \
+            > .generated/batch-controllers.json
+
+          jq -e \
+            --slurpfile active ../dms-core/onboarding/generations.json \
+            --slurpfile history .generated/raw-history-runtimes.json \
+            --slurpfile publication .generated/publication-runtimes.json \
+            --slurpfile controllers .generated/batch-controllers.json \
+            '
+              to_entries
+              | map(
+                  .value.compiled_artifact as $artifact
+                  | $artifact.runtime_configuration.source as $source
+                  | select($active[0][$source] == $artifact.extraction_generation)
+                  | select($controllers[0] | has($source))
+                  | ($history[0][$source].component_targets // {}) as $history_targets
+                  | ($publication[0][$source].component_targets // {}) as $publication_targets
+                  | (
+                      (if ($history_targets | length) > 0
+                       then {raw_history: $history_targets} else {} end)
+                      +
+                      (if ($publication_targets | length) > 0
+                       then {publication: $publication_targets} else {} end)
+                    ) as $targets
+                  | select($targets | length > 0)
+                  | {key, value: $targets}
+                )
+              | from_entries
+            ' .generated/deployments.json \
+            > .generated/component-targets.json
+
+          jq -e --slurpfile active ../dms-core/onboarding/generations.json \
+            '
+              .[
+                "sandbox-postgres/" + $active[0]["sandbox-postgres"]
+              ].publication.sandbox
+              | .kind == "lambda" and (.arn | test(":[1-9][0-9]*$"))
+            ' .generated/component-targets.json >/dev/null
+
+          publication_modules="${GITHUB_WORKSPACE}/.ingestion-publication-modules/modules/database-migration-service"
+          export PYTHONPATH="${publication_modules}/configuration/src:${publication_modules}/ingestion-registry/src"
 
           "${RUNNER_TEMP}/ingestion-deployment-venv/bin/python" \
             -m ingestion_config finalize-deployment \
             --deployments .generated/deployments.json \
+            --component-targets .generated/component-targets.json \
             --account-id "${ACCOUNT_NUMBER}" \
             --bucket-name "$(jq -er '.published_documents.bucket_name' .generated/foundations.json)" \
             --kms-key-arn "$(jq -er '.published_documents.kms_key_arns[0]' .generated/foundations.json)" \
             --registry-table-arn "$(jq -er '.registry.table_arn' .generated/foundations.json)" \
             --output .generated/deployment-receipt.json
 
-          echo "Deployment documents verified and references registered." \
+          catalogue_count="$(jq -er '(.component_catalogs // {}) | length' .generated/deployment-receipt.json)"
+          echo "Deployment documents verified and references registered. Component catalogues published: ${catalogue_count}." \
             >> "${GITHUB_STEP_SUMMARY}"

@@ -309,6 +309,8 @@ updates:
       - "terraform/environments/cloud-platform/cluster-observability"
       - "terraform/environments/cloud-platform/cluster/modules/argo-cd"
       - "terraform/environments/cloud-platform/network"
+      - "terraform/environments/cloud-platform/network/tests/pdc-tenant"
+      - "terraform/environments/cloud-platform/network/tests/pdc-tenant/cluster-vpc"
     schedule:
       interval: "daily"
     groups:
@@ -646,10 +648,12 @@ updates:
       - "terraform/environments/developer-experience/app"
       - "terraform/environments/developer-experience/auth0-event-stream"
       - "terraform/environments/developer-experience/dns"
+      - "terraform/environments/developer-experience/github-actions-runners"
       - "terraform/environments/developer-experience/github-audit-log-stream"
       - "terraform/environments/developer-experience/github-backup"
       - "terraform/environments/developer-experience/github-management"
       - "terraform/environments/developer-experience/github-sts"
+      - "terraform/environments/developer-experience/registry"
     schedule:
       interval: "daily"
     groups:
@@ -1240,6 +1244,7 @@ updates:
       - "terraform/environments/observability-platform/modules/observability-platform/tenant-configuration"
       - "terraform/environments/observability-platform/modules/prometheus/iam-role"
       - "terraform/environments/observability-platform/tests/pdc-rotation"
+      - "terraform/environments/observability-platform/tests/pdc-rotation/configuration"
     schedule:
       interval: "daily"
     groups:

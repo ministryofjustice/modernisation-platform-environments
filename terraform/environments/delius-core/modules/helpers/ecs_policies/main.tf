@@ -12,7 +12,6 @@ data "aws_iam_policy_document" "task" {
 resource "aws_iam_role" "task" {
   name               = "${var.env_name}-${var.service_name}-ecs-task"
   assume_role_policy = data.aws_iam_policy_document.task.json
-  tags               = var.tags
 }
 
 resource "aws_iam_role_policy" "task_actions" {
@@ -37,7 +36,6 @@ data "aws_iam_policy_document" "ecs_service" {
 resource "aws_iam_role" "service" {
   name               = "${var.env_name}-${var.service_name}-ecs-service"
   assume_role_policy = data.aws_iam_policy_document.ecs_service.json
-  tags               = var.tags
 }
 
 data "aws_iam_policy_document" "service_policy" {
@@ -134,5 +132,4 @@ resource "aws_iam_role_policy" "task_exec" {
 resource "aws_iam_role" "task_exec" {
   name               = "${var.env_name}-${var.service_name}-ecs-task-exec"
   assume_role_policy = data.aws_iam_policy_document.ecs_task_exec.json
-  tags               = var.tags
 }

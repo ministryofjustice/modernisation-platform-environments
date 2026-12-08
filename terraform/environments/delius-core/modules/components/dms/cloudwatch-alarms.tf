@@ -108,7 +108,6 @@ resource "aws_cloudwatch_metric_alarm" "dms_cdc_latency_source" {
     # We only need to final element of the replication task ID (after the last :)
     ReplicationTaskIdentifier = split(":", each.value.replication_task_arn)[length(split(":", each.value.replication_task_arn)) - 1]
   }
-  tags = var.tags
 }
 
 resource "aws_cloudwatch_metric_alarm" "dms_cdc_latency_target" {
@@ -130,7 +129,6 @@ resource "aws_cloudwatch_metric_alarm" "dms_cdc_latency_target" {
     # We only need to final element of the replication task ID (after the last :)
     ReplicationTaskIdentifier = split(":", each.value.replication_task_arn)[length(split(":", each.value.replication_task_arn)) - 1]
   }
-  tags = var.tags
 }
 
 # Pager duty integration
@@ -192,8 +190,6 @@ module "disable_out_of_hours_alarms" {
   disable_weekend = local.disable_latency_alarms.disable_weekend
 
   alarm_patterns = ["dms-cdc-latency-*", "dms-cdc-task-not-running-*"]
-
-  tags = var.tags
 }
 
 # IAM Role for Lambda

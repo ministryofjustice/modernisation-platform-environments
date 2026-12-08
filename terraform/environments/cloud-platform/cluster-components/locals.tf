@@ -43,8 +43,8 @@ locals {
 
   # Observability feature flags — resolved from variables (default false, opt-in via -var flags).
   # AMP + ADOT is on for BU clusters enabled in business-units.json (bu_amp_enabled); other clusters opt in via the variable.
-  # AMG is not deployed from this component; the centralised Grafana workspace
-  # lives in the standalone `observability` component.
+  # AMG is not deployed from this component; the per-tier AMG workspaces live
+  # in the cloud-platform root component (amg.tf).
   enable_amp_adot                 = var.enable_amp_adot || local.bu_amp_enabled
   enable_cloudwatch_observability = var.enable_cloudwatch_observability
 }

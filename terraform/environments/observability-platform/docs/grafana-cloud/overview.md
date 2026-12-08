@@ -117,10 +117,9 @@ or if the workspace ID or region is malformed.
 `grafana-cloud-tenant-environment-configurations.tf` with `pdc_enabled = true`
 (opt-in, matching the tenant module's `grafana_cloud.pdc_agent.enabled`):
 
-- a PDC network and a PDC network token, named
-  `<stack slug>-<account name>` and `<stack slug>-<account name>-agent`
+- a PDC network named `<stack slug>-<account name>`
 - a customer managed KMS key, aliased `alias/grafana-cloud-pdc-<account name>`
-- a `grafana-cloud/pdc/<account ID>` secret holding the token, written by Terraform
+- a `grafana-cloud/pdc/<account ID>` secret; Terraform owns the metadata, not the token value
 
 Networks are per account, not per tenant. PDC load-balances across every agent in
 a network, so every agent must reach the same targets, and a tenant's accounts
@@ -140,10 +139,23 @@ and token secret ARN, keyed by account name.
 PDC agents are not deployed from this environment. The tenant module provides them,
 together with the networking for each shared VPC.
 
-Automatic rotation is not enabled yet. The secrets carry rotation metadata and
-the bootstrap token resources block destructive replacement. See the
-[rotation contract and non-destructive state handoff](pdc-token-rotation.md)
-before changing token ownership or enabling a rotator.
+Every PDC opt-in follows the same sequence: the central apply invokes the rotator
+to issue the first `AWSCURRENT` token; the tenant starts its agents; an hourly
+readiness check enrols the secret in native 30-day rotation only when stable ECS
+agents are connected to that account's Grafana network. No team member supplies
+a token, and Terraform does not own the rotation schedule. For existing secrets,
+[migrate the native schedules before applying the shorter token lifetime](pdc-token-rotation.md#move-existing-schedules-to-30-days).
+For new accounts, see
+[First issuance for a new opt-in](pdc-token-rotation.md#first-issuance-for-a-new-opt-in).
+
+The [7 December 2026 development cutover](pdc-token-rotation.md#completed-development-cutover)
+enrolled Sprinkler and Cooker in 90-day rotation and removed Example from
+Grafana Cloud without retiring its AWS account. Cloud Platform development
+kept its existing secret, bootstrap marker and enrolment. Cloud Platform
+preproduction, nonlive and live, and all eight Container Platform accounts,
+belong on the production Grafana Cloud stack, not development. See the
+[development offboarding and cleanup instructions](pdc-token-rotation.md#retire-the-three-cp3-accounts-from-development).
+Production runs the same rotator runtime for the Cloud Platform and Container Platform accounts, added in a second apply once its credentials exist: see the [production rollout](pdc-token-rotation.md#production-rollout-for-cloud-platform-and-container-platform).
 
 Grafana Cloud management API calls, browser access and alert notifications
 go over public HTTPS.
@@ -227,8 +239,10 @@ Terraform reconciliation; it does not create data sources or onboard accounts.
 Existing AWS tenant grants and sharing still apply, and configured tenant teams
 retain Query on the shared GitHub source. GitHub queries use the stack's shared
 GitHub App installation; Grafana permissions do not filter results by the
-signed-in user's GitHub repository access. Production currently has no onboarded
-AWS accounts; the two teams can query the GitHub source but no AWS sources.
+signed-in user's GitHub repository access. Production's onboarded AWS accounts are
+the Cloud Platform and Container Platform accounts in the `cloud-platform` tenant,
+which has no `github_team`: the `cloud-platform` team can query their data sources
+and the `modernisation-platform` team can query the GitHub source but no AWS sources.
 Managing the GitHub source's permissions removes its default Viewer and Editor
 grants in both stacks; Admins retain access.
 

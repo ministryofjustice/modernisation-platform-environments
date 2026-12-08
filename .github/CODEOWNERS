@@ -13,7 +13,7 @@
 /terraform/environments/ccms-ebs-upgrade @ministryofjustice/laa-ccms-ebs-developers @ministryofjustice/laa-ccms-migration-team @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform-audit @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-ebs-upgrade/anonymisation @ministryofjustice/laa-ccms-migration-team @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-ebs-upgrade/sandbox @ministryofjustice/laa-ccms-migration-team @ministryofjustice/modernisation-platform
-/terraform/environments/ccms-ebs @ministryofjustice/laa-ccms-developers @ministryofjustice/laa-ccms-ebs-developers @ministryofjustice/laa-ccms-instance-access @ministryofjustice/laa-ccms-migration-team @ministryofjustice/laa-ccms-security-testing-kpmg @ministryofjustice/laa-soa-developers @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform-audit @ministryofjustice/octo-cyber @ministryofjustice/modernisation-platform
+/terraform/environments/ccms-ebs @ministryofjustice/laa-ccms-developers @ministryofjustice/laa-ccms-ebs-developers @ministryofjustice/laa-ccms-instance-access @ministryofjustice/laa-ccms-migration-team @ministryofjustice/laa-ccms-qat @ministryofjustice/laa-ccms-security-testing-kpmg @ministryofjustice/laa-soa-developers @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform-audit @ministryofjustice/octo-cyber @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-ebs/workspaces-secure-browser @ministryofjustice/aws-root-account-admin-team @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-ebs/ccms-ebs-ssogen @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-ebs/ccms-file-transfer @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform
@@ -26,11 +26,11 @@
 /terraform/environments/ccms-feasibility/ccms-soa @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-feasibility/ccms-edrms @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-feasibility/ccms-file-transfer @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform
-/terraform/environments/ccms-oia @ministryofjustice/laa-ccms-developers @ministryofjustice/laa-ccms-security-testing-kpmg @ministryofjustice/laa-dba @ministryofjustice/laa-oia-developers @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform-audit @ministryofjustice/octo-cyber @ministryofjustice/modernisation-platform
+/terraform/environments/ccms-oia @ministryofjustice/laa-ccms-developers @ministryofjustice/laa-ccms-qat @ministryofjustice/laa-ccms-security-testing-kpmg @ministryofjustice/laa-dba @ministryofjustice/laa-oia-developers @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform-audit @ministryofjustice/octo-cyber @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-oia/ccms-oia-sandbox @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-pui-internal @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform-audit @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-pui-internal/workspaces-secure-browser @ministryofjustice/aws-root-account-admin-team @ministryofjustice/modernisation-platform
-/terraform/environments/ccms-pui @ministryofjustice/laa-ccms-developers @ministryofjustice/laa-ccms-security-testing-kpmg @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform-audit @ministryofjustice/octo-cyber @ministryofjustice/modernisation-platform
+/terraform/environments/ccms-pui @ministryofjustice/laa-ccms-developers @ministryofjustice/laa-ccms-qat @ministryofjustice/laa-ccms-security-testing-kpmg @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform-audit @ministryofjustice/octo-cyber @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-upg @ministryofjustice/laa-ccms-feasibility @ministryofjustice/laa-dba @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-upg/ccms-ebs-ref @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-upg/ccms-ebs-fin @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform
@@ -133,7 +133,7 @@ prisons-de @ministryofjustice/modernisation-platform
 /terraform/environments/performance-hub @ministryofjustice/modernisation-platform-audit @ministryofjustice/performance-hub-developers @ministryofjustice/modernisation-platform
 /terraform/environments/planetfm @ministryofjustice/csr-application-support @ministryofjustice/hosting-migrations @ministryofjustice/modernisation-platform-audit @ministryofjustice/studio-webops @ministryofjustice/modernisation-platform
 /terraform/environments/platform-operations @ministryofjustice/platform-operations @ministryofjustice/modernisation-platform
-/terraform/environments/ppud @ministryofjustice/modernisation-platform @ministryofjustice/modernisation-platform-audit @ministryofjustice/ppud-replacement-devs @ministryofjustice/modernisation-platform
+/terraform/environments/ppud @ministryofjustice/modernisation-platform @ministryofjustice/modernisation-platform-audit @ministryofjustice/ppud-replacement-devs @ministryofjustice/ppud-replacement-live @ministryofjustice/modernisation-platform
 /terraform/environments/pra-register @ministryofjustice/dts-legacy @ministryofjustice/modernisation-platform-audit @ministryofjustice/modernisation-platform
 /terraform/environments/prison-retail @ministryofjustice/csr-application-support @ministryofjustice/hosting-migrations @ministryofjustice/modernisation-platform-audit @ministryofjustice/studio-webops @ministryofjustice/modernisation-platform
 /terraform/environments/property-cafm-data-migration @ministryofjustice/modernisation-platform-audit @ministryofjustice/property-datahub @ministryofjustice/modernisation-platform
@@ -152,7 +152,18 @@ prisons-de @ministryofjustice/modernisation-platform
 **/subnet_share.tf @ministryofjustice/modernisation-platform
 **/networking.auto.tfvars.json @ministryofjustice/modernisation-platform
 **/platform_*.tf @ministryofjustice/modernisation-platform
-*.zip *.tar *.gz *.tgz *.bz2 *.7z *.rar *.exe *.bin *.dll *.iso *.img @ministryofjustice/modernisation-platform
+*.zip @ministryofjustice/modernisation-platform
+*.tar @ministryofjustice/modernisation-platform
+*.gz @ministryofjustice/modernisation-platform
+*.tgz @ministryofjustice/modernisation-platform
+*.bz2 @ministryofjustice/modernisation-platform
+*.7z @ministryofjustice/modernisation-platform
+*.rar @ministryofjustice/modernisation-platform
+*.exe @ministryofjustice/modernisation-platform
+*.bin @ministryofjustice/modernisation-platform
+*.dll @ministryofjustice/modernisation-platform
+*.iso @ministryofjustice/modernisation-platform
+*.img @ministryofjustice/modernisation-platform
 /terraform/modules/probation-webops @ministryofjustice/modernisation-platform @ministryofjustice/hmpps-migration
 /terraform/modules
 .devcontainer @ministryofjustice/devcontainer-community
