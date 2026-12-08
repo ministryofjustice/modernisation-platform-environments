@@ -102,6 +102,11 @@ app:
         secretKeyRef:
           name: app-secrets
           key: notify-budget-limit-hit-template-id
+    - name: NOTIFY_MODEL_DEPRECATION_TEMPLATE_ID
+      valueFrom:
+        secretKeyRef:
+          name: app-secrets
+          key: notify_model_deprecation_template_id
     - name: E2E_AUTH_ENABLED
       value: "${app_e2e_auth_enabled}"
 %{ if app_e2e_auth_enabled }
