@@ -137,7 +137,7 @@ module "step_function_notification_lambda_trigger_split" {
 
   enable_lambda_trigger = local.lambda_redshift_table_expiry_enabled
 
-  event_name           = each.value.name
+  event_name           = "${local.lambda_redshift_table_expiry_name}-${each.key}"
   lambda_function_arn  = each.value.lambda_function
   lambda_function_name = each.value.lambda_name
 
