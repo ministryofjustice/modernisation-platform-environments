@@ -34,6 +34,7 @@ module "instance" {
   ebs_volumes_copy_all_from_ami = true
   ebs_volume_config             = var.ebs_volume_config
   ebs_volumes                   = var.ebs_volumes
+  ebs_volume_root_name          = var.ebs_volume_root_name
   # route53_records               = merge(local.ec2_test.route53_records, lookup(each.value, "route53_records", {})) # revist
   route53_records = {
     create_internal_record = false

@@ -133,6 +133,11 @@ variable "ebs_volume_config" {
   }))
 }
 
+variable "ebs_volume_root_name" {
+  description = "The name of the root volume e.g. /dev/sda1"
+  type        = string
+  default     = null
+}
 
 variable "environment_config" {
   type = object({

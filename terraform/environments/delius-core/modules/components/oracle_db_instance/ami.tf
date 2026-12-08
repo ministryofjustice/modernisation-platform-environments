@@ -1,8 +1,8 @@
 # this is generic code to find the latest AMI based on the name regex 
 # and owner provided in the variable. 
 data "aws_ami_ids" "oracle_db" {
-  owners      = [var.db_ami.owner]
-  name_regex  = var.db_ami.name_regex
+  owners     = [var.db_ami.owner]
+  name_regex = var.db_ami.name_regex
 
   filter {
     name   = "name"
