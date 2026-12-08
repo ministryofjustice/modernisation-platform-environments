@@ -106,7 +106,7 @@ app:
       valueFrom:
         secretKeyRef:
           name: app-secrets
-          key: notify_model_deprecation_template_id
+          key: notify-model-deprecation-template-id
     - name: E2E_AUTH_ENABLED
       value: "${app_e2e_auth_enabled}"
 %{ if app_e2e_auth_enabled }
