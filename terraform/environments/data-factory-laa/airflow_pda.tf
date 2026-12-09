@@ -1,6 +1,6 @@
 locals {
-  # role exists in laa-test only; the test workspace trusts the development airflow cluster
-  airflow_pda_enabled = local.environment == "test"
+  # Both workspaces trust the test Airflow cluster through their own OIDC provider.
+  airflow_pda_enabled = contains(["test", "preproduction"], local.environment)
 
   # condition-key prefix derived from the provider arn, e.g. oidc.eks.eu-west-2.amazonaws.com/id/<id>
   airflow_pda_oidc_issuer = element(split("oidc-provider/", module.airflow_oidc.oidc_arn), 1)
