@@ -19,6 +19,16 @@ variable "waf_acl_rules" {
   description = "A map of values to be used in a dynamic WAF ACL rule block."
 }
 
+variable "rule_group_references" {
+  type = list(object({
+    name     = string
+    arn      = string
+    priority = number
+  }))
+  description = "Optional WAF rule groups (by ARN) to add to the Shield web ACL. Each group's own rule actions apply."
+  default     = []
+}
+
 variable "enable_logging" {
   type        = bool
   default     = true

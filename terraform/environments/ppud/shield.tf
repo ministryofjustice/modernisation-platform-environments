@@ -25,6 +25,13 @@ module "shield" {
       arn    = aws_lb.WAM-ALB.arn
     }
   }
+  rule_group_references = [
+    {
+      name     = "nemesiis-block"
+      arn      = aws_wafv2_rule_group.nemesiis_block.arn
+      priority = 1
+    }
+  ]
   waf_acl_rules = {
     example = {
       "action"    = "block",
