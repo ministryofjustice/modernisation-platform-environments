@@ -1,7 +1,6 @@
 locals {
   security_group_cidrs_devtest = {
     http7xxx = flatten([
-      module.ip_addresses.azure_fixngo_cidrs.devtest,
       module.ip_addresses.mp_cidr[module.environment.vpc_name],
     ])
     enduserclient_internal = [
@@ -11,23 +10,19 @@ locals {
       module.ip_addresses.moj_cidrs.trusted_moj_digital_staff_public,
     ])
     enduserclient_public2 = flatten([
-      module.ip_addresses.azure_fixngo_cidrs.internet_egress,
       module.ip_addresses.mp_cidrs.non_live_eu_west_nat,
     ])
     oracle_db = flatten([
-      module.ip_addresses.azure_fixngo_cidrs.devtest,
       module.ip_addresses.moj_cidr.aws_cloud_platform_vpc,
       module.ip_addresses.mp_cidr[module.environment.vpc_name],
     ])
     cms_ingress = flatten([
-      module.ip_addresses.azure_fixngo_cidrs.devtest,
       module.ip_addresses.mp_cidr[module.environment.vpc_name],
     ])
   }
 
   security_group_cidrs_preprod_prod = {
     http7xxx = flatten([
-      module.ip_addresses.azure_fixngo_cidrs.prod,
       module.ip_addresses.mp_cidr[module.environment.vpc_name],
     ])
     enduserclient_internal = [
@@ -37,16 +32,13 @@ locals {
       module.ip_addresses.moj_cidrs.trusted_moj_digital_staff_public,
     ])
     enduserclient_public2 = flatten([
-      module.ip_addresses.azure_fixngo_cidrs.internet_egress,
       module.ip_addresses.mp_cidrs.live_eu_west_nat,
     ])
     oracle_db = flatten([
-      module.ip_addresses.azure_fixngo_cidrs.prod,
       module.ip_addresses.moj_cidr.aws_cloud_platform_vpc,
       module.ip_addresses.mp_cidr[module.environment.vpc_name],
     ])
     cms_ingress = flatten([
-      module.ip_addresses.azure_fixngo_cidrs.prod,
       module.ip_addresses.mp_cidr[module.environment.vpc_name],
     ])
   }

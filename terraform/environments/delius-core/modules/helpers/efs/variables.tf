@@ -38,8 +38,7 @@ variable "throughput_mode" {
 variable "tags" {
   description = "tags to add for all resources"
   type        = map(string)
-  default = {
-  }
+  default     = {}
 }
 
 variable "source_security_group_id" {

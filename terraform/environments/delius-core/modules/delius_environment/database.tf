@@ -52,6 +52,7 @@ module "oracle_db_primary" {
   count             = try(var.db_config.primary_instance_count, 1)
   db_count_index    = count.index + 1
   ec2_instance_type = var.db_config.instance_type
+  server_type_tag   = var.env_name == "training" ? "delius_core_training_db" : "delius_core_db"
 
   security_group_ids = [module.oracle_db_shared.security_group.id]
 
@@ -67,7 +68,7 @@ module "oracle_db_primary" {
   subnet_id          = var.account_config.ordered_private_subnet_ids[count.index % 3]
   availability_zone  = "eu-west-2${lookup(local.availability_zone_map, count.index % 3, "a")}"
 
-  tags = merge(local.tags, { "Patch Group" = "oracle_db_patchgroup" })
+  tags = { "Patch Group" = "oracle_db_patchgroup" }
   user_data = templatefile(
     "${path.module}/templates/userdata.sh.tftpl",
     var.db_config.ansible_user_data_config
@@ -98,7 +99,7 @@ module "oracle_db_standby" {
   }
   db_type         = "standby"
   db_suffix       = "db"
-  server_type_tag = "delius_core_db"
+  server_type_tag = var.env_name == "training" ? "delius_core_training_db" : "delius_core_db"
 
   count          = var.db_config.standby_count
   db_count_index = count.index + 1
@@ -118,7 +119,7 @@ module "oracle_db_standby" {
   environment_config = var.environment_config
   subnet_id          = var.account_config.ordered_private_subnet_ids[(count.index + length(module.oracle_db_primary)) % 3]
   availability_zone  = "eu-west-2${lookup(local.availability_zone_map, (count.index + length(module.oracle_db_primary)) % 3, "a")}"
-  tags               = merge(local.tags, { "Patch Group" = "oracle_db_patchgroup" })
+  tags               = { "Patch Group" = "oracle_db_patchgroup" }
   user_data = templatefile(
     "${path.module}/templates/userdata.sh.tftpl",
     var.db_config.ansible_user_data_config
@@ -157,4 +158,17 @@ resource "aws_secretsmanager_secret_policy" "database_application_passwords" {
   count      = lookup(var.environment_config, "has_mis_environment", false) ? 1 : 0
   secret_arn = module.oracle_db_shared.database_application_passwords_secret_arn
   policy     = data.aws_iam_policy_document.database_application_passwords[0].json
+}
+
+module "xsiam_oracle_logs" {
+  count  = var.enable_xsiam_cloudwatch_logs ? 1 : 0
+  source = "../components/xsiam"
+
+  providers = {
+    aws.bucket-replication = aws.bucket-replication
+  }
+
+  env_name        = var.env_name
+  app_name        = "oracle-db"
+  log_group_names = ["cwagent-oracle-listener-log"]
 }

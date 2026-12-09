@@ -91,7 +91,7 @@ jobs:
       component: "root"
       account_name: ${{ inputs.account_name }}
       secrets_prefetched: ${{ inputs.secrets_prefetched }}
-      runner: "octo-production"
+      runner: "octo-production-xl"
       terraform_version: ${{ inputs.terraform_version }}
       # Root manages the centralised AMG workspace and its Grafana-internal
       # objects (teams, data sources, permissions), so the Grafana provider needs
@@ -114,7 +114,7 @@ jobs:
       component: "network"
       account_name: ${{ inputs.account_name }}
       secrets_prefetched: ${{ inputs.secrets_prefetched }}
-      runner: "octo-production"
+      runner: "octo-production-xl"
       terraform_version: ${{ inputs.terraform_version }}
     secrets:
       MODERNISATION_PLATFORM_ACCOUNT_ID: ${{ secrets.MODERNISATION_PLATFORM_ACCOUNT_ID }}
@@ -134,7 +134,7 @@ jobs:
       component: "cluster"
       account_name: ${{ inputs.account_name }}
       secrets_prefetched: ${{ inputs.secrets_prefetched }}
-      runner: "octo-production"
+      runner: "octo-production-xl"
       terraform_version: ${{ inputs.terraform_version }}
     secrets:
       MODERNISATION_PLATFORM_ACCOUNT_ID: ${{ secrets.MODERNISATION_PLATFORM_ACCOUNT_ID }}
@@ -153,7 +153,7 @@ jobs:
       component: "cluster-base"
       account_name: ${{ inputs.account_name }}
       secrets_prefetched: ${{ inputs.secrets_prefetched }}
-      runner: "octo-production"
+      runner: "octo-production-xl"
       terraform_version: ${{ inputs.terraform_version }}
     secrets:
       MODERNISATION_PLATFORM_ACCOUNT_ID: ${{ secrets.MODERNISATION_PLATFORM_ACCOUNT_ID }}
@@ -172,7 +172,7 @@ jobs:
       component: "cluster-core"
       account_name: ${{ inputs.account_name }}
       secrets_prefetched: ${{ inputs.secrets_prefetched }}
-      runner: "octo-production"
+      runner: "octo-production-xl"
       terraform_version: ${{ inputs.terraform_version }}
     secrets:
       MODERNISATION_PLATFORM_ACCOUNT_ID: ${{ secrets.MODERNISATION_PLATFORM_ACCOUNT_ID }}
@@ -191,7 +191,7 @@ jobs:
       component: "cluster-components"
       account_name: ${{ inputs.account_name }}
       secrets_prefetched: ${{ inputs.secrets_prefetched }}
-      runner: "octo-production"
+      runner: "octo-production-xl"
       terraform_version: ${{ inputs.terraform_version }}
     secrets:
       MODERNISATION_PLATFORM_ACCOUNT_ID: ${{ secrets.MODERNISATION_PLATFORM_ACCOUNT_ID }}

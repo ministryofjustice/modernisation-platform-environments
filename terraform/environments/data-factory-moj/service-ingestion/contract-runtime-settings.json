@@ -26,7 +26,7 @@
         "automatically_accept_compatible": false
       }
     },
-    "authorised_reviewers": ["fred83200@digital.justice.gov.uk"],
+    "authorised_reviewers": ["fred83200@digital.justice.gov.uk", "lalitha.nagarur3@justice.gov.uk", "lalitha.nagarur@digital.justice.gov.uk"],
     "execution_policy": {
       "Version": "2012-10-17",
       "Statement": [

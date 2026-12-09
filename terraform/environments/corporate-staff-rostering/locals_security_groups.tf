@@ -4,7 +4,6 @@ locals {
       "10.0.0.0/8"
     ]
     oracle_db = flatten([
-      module.ip_addresses.azure_fixngo_cidrs.devtest,
       module.ip_addresses.moj_cidr.aws_cloud_platform_vpc,
       module.ip_addresses.moj_cidr.aws_analytical_platform_aggregate,
       module.ip_addresses.mp_cidr[module.environment.vpc_name],
@@ -16,7 +15,6 @@ locals {
       "10.0.0.0/8"
     ]
     oracle_db = flatten([
-      module.ip_addresses.azure_fixngo_cidrs.prod,
       module.ip_addresses.moj_cidr.aws_cloud_platform_vpc,
       module.ip_addresses.moj_cidr.aws_analytical_platform_aggregate,
       module.ip_addresses.mp_cidr[module.environment.vpc_name],

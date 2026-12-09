@@ -14,9 +14,7 @@ resource "aws_vpc_security_group_egress_rule" "dms_db_conn_out" {
   to_port                      = local.db_port
   ip_protocol                  = "tcp"
   referenced_security_group_id = var.db_ec2_sg_id
-  tags = merge(var.tags,
-    { Name = "oracle-out" }
-  )
+  tags                         = { Name = "oracle-out" }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "dms_db_conn_in" {
@@ -26,9 +24,7 @@ resource "aws_vpc_security_group_ingress_rule" "dms_db_conn_in" {
   to_port                      = local.db_port
   ip_protocol                  = "tcp"
   referenced_security_group_id = var.db_ec2_sg_id
-  tags = merge(var.tags,
-    { Name = "oracle-in" }
-  )
+  tags                         = { Name = "oracle-in" }
 }
 
 resource "aws_vpc_security_group_egress_rule" "db_dms_conn_out" {
@@ -38,9 +34,7 @@ resource "aws_vpc_security_group_egress_rule" "db_dms_conn_out" {
   to_port                      = local.db_port
   ip_protocol                  = "tcp"
   referenced_security_group_id = aws_security_group.dms.id
-  tags = merge(var.tags,
-    { Name = "dms-out" }
-  )
+  tags                         = { Name = "dms-out" }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "db_dms_conn_in" {
@@ -50,9 +44,7 @@ resource "aws_vpc_security_group_ingress_rule" "db_dms_conn_in" {
   to_port                      = local.db_port
   ip_protocol                  = "tcp"
   referenced_security_group_id = aws_security_group.dms.id
-  tags = merge(var.tags,
-    { Name = "dms-in" }
-  )
+  tags                         = { Name = "dms-in" }
 }
 
 resource "aws_vpc_security_group_egress_rule" "dms_s3_conn_out" {
@@ -62,7 +54,5 @@ resource "aws_vpc_security_group_egress_rule" "dms_s3_conn_out" {
   to_port           = 443
   ip_protocol       = "tcp"
   prefix_list_id    = data.aws_prefix_list.s3.prefix_list_id
-  tags = merge(var.tags,
-    { Name = "s3-out" }
-  )
+  tags              = { Name = "s3-out" }
 }

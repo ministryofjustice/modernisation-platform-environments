@@ -31,7 +31,6 @@ locals {
     log_retention               = 7
   }
 
-
   db_config_preprod = {
     instance_type  = "r7i.4xlarge"
     ami_name_regex = "^delius_core_ol_8_5_oracle_db_19c_patch_2024-06-04T11-24-58.162Z"

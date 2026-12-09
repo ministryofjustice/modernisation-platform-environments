@@ -1,9 +1,10 @@
 #------------------------------------------------------------------------------
-# Amazon Managed Prometheus (AMP) — Option A metrics backend
+# Amazon Managed Prometheus (AMP) workspace
 #
-# Single AMP workspace per cluster for the PoC. In production, each BU account
-# would have its own AMP workspace; AMG queries cross-account via IAM roles.
-# For the PoC, everything is in the same account (cloud-platform-development).
+# Enabled BU clusters create a workspace in the BU account, named for that BU
+# and tier. Other enabled clusters use a cluster-specific workspace. The AMG
+# workspace for the matching tier (cloud-platform-live or cloud-platform-nonlive)
+# queries BU workspaces through the cross-account role below.
 #------------------------------------------------------------------------------
 
 resource "aws_prometheus_workspace" "this" {
@@ -104,7 +105,7 @@ resource "aws_eks_pod_identity_association" "adot_amp" {
 }
 
 #------------------------------------------------------------------------------
-# Cross-account query role — assumed by the central AMG workspace role in the
+# Cross-account query role — assumed by the tier's AMG workspace role in the
 # hub account (cloud-platform-<tier>) to query this BU's AMP workspace. Scoped to
 # this cluster's workspace only; created only on enabled BU clusters. The name
 # must match local.bu_amp_query_role_name in the root component.
@@ -157,7 +158,7 @@ resource "aws_iam_role_policy" "amg_amp_query" {
 }
 
 #------------------------------------------------------------------------------
-# Publish the workspace ID for the hub Grafana (root component), which cannot
+# Publish the workspace ID for the tier's AMG (root component), which cannot
 # see this account's AMP workspaces. Stored in core-shared-services-production
 # under the business-unit prefix permitted by the shared-configuration-access role.
 #------------------------------------------------------------------------------

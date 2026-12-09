@@ -53,3 +53,41 @@ resource "aws_lakeformation_permissions" "data_engineer_pda_raw_table" {
 
   depends_on = [module.databases]
 }
+
+# Access for CaDeT role (Used by Airflow)
+resource "aws_lakeformation_permissions" "airflow_dbs" {
+  for_each    = toset([for db in local.databases : db if db != "aws-athena-query-results"])
+  permissions = ["CREATE_TABLE", "ALTER", "DROP", "DESCRIBE"]
+  principal   = module.cadet_role.role_arn
+
+  database {
+    name = each.value
+  }
+
+  depends_on = [module.databases, module.cadet_role]
+}
+
+resource "aws_lakeformation_permissions" "airflow_tables" {
+  for_each    = toset([for db in local.databases : db if db != "aws-athena-query-results"])
+  permissions = ["SELECT", "INSERT", "DELETE", "ALTER", "DROP", "DESCRIBE"]
+  principal   = module.cadet_role.role_arn
+
+  table {
+    database_name = each.value
+    wildcard      = true
+  }
+
+  depends_on = [module.databases, module.cadet_role]
+}
+
+
+resource "aws_lakeformation_permissions" "airflow_data_location" {
+  permissions = ["DATA_LOCATION_ACCESS"]
+  principal   = module.cadet_role.role_arn
+
+  data_location {
+    arn = module.data_lake_buckets["derived"].bucket.arn
+  }
+
+  depends_on = [module.cadet_role]
+}

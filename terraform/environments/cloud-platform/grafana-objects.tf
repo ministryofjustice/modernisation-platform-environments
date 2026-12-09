@@ -13,8 +13,8 @@
 # Folder permissions alone would not achieve this; they gate dashboard
 # visibility, not querying.
 #
-# All resources are gated by local.enable_amg, so workspaces that do not host
-# AMG create nothing here.
+# All resources are keyed on local.grafana_bus, which is empty unless the
+# workspace hosts AMG and has at least one BU with grafana_enabled for its tier.
 #------------------------------------------------------------------------------
 
 locals {

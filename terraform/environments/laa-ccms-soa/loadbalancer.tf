@@ -137,7 +137,7 @@ resource "aws_lb_listener" "alb_managed_http_listener" {
     redirect {
       protocol    = "HTTPS"
       port        = "443"
-      host        = "#{host}"
+      host        = "${local.application_data.accounts[local.environment].managed_hostname}.${trimsuffix(data.aws_route53_zone.external.name, ".")}"
       path        = "/#{path}"
       query       = "#{query}"
       status_code = "HTTP_301"

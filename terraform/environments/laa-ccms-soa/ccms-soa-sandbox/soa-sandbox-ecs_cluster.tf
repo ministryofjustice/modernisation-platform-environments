@@ -108,7 +108,7 @@ resource "aws_ecs_service" "soasandbox-admin" {
   deployment_minimum_healthy_percent = 0
   launch_type                        = "EC2"
 
-  health_check_grace_period_seconds = 1800
+  health_check_grace_period_seconds = 2700
 
   ordered_placement_strategy {
     field = "attribute:ecs.availability-zone"
