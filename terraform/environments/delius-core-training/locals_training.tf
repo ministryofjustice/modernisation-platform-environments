@@ -31,8 +31,8 @@ locals {
 
   db_config_training = {
     instance_type  = "r7i.large"
-    ami_name_regex = "^HMPPS Delius-Core OracleDB master 1574571119"
-    pinned_ami_id  = "ami-09f566e3973ebbb33"
+    ami_name_regex = "^delius_core_training_ol_8_5_oracle_db_19c_patch_2026-12-09T12-20-41.571Z"
+    pinned_ami_id  = "ami-077bb19661e358ec3"
     instance_policies = {
       "business_unit_kms_key_access" = aws_iam_policy.business_unit_kms_key_access
     }
