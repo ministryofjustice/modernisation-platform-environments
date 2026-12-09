@@ -98,7 +98,7 @@ resource "aws_vpc_security_group_ingress_rule" "cp_oracle" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "cortex_broker_oracle" {
-  for_each = toset(var.environment_config.cortex_broker_cidrs)
+  for_each = toset(try(var.environment_config.cortex_broker_cidrs, []))
 
   security_group_id = aws_security_group.db_ec2.id
   cidr_ipv4         = each.key
