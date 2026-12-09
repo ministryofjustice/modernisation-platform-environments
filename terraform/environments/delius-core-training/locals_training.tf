@@ -31,22 +31,22 @@ locals {
 
   db_config_training = {
     instance_type  = "r7i.large"
-    ami_name_regex = "^HMPPS Delius-Core OracleDB master 1574571119"
-    pinned_ami_id  = "ami-09f566e3973ebbb33"
+    ami_name_regex = "^delius_core_training_ol_8_5_oracle_db_19c_patch_2026-12-09T12-20-41.571Z"
+    pinned_ami_id  = "ami-077bb19661e358ec3"
     instance_policies = {
       "business_unit_kms_key_access" = aws_iam_policy.business_unit_kms_key_access
     }
     primary_instance_count = 1
     standby_count          = 0
     ebs_volumes = {
-      "/dev/xvdb" = { label = "app", size = 256 }    # /u01
+      "/dev/xvdb"  = { label = "app", size = 256 }   # /u01
       "/dev/xvdca" = { label = "data", size = 500 }  # DATA
       "/dev/xvdcb" = { label = "flash", size = 500 } # FLASH
     }
     ebs_volume_config = {
       app = {
-        iops       = 12800
-        type       = "io1"
+        iops = 12800
+        type = "io1"
       }
       data = {
         type       = "gp3"
@@ -66,7 +66,7 @@ locals {
       ansible_repo_basedir = "ansible"
       ansible_args         = "oracle_19c_install"
     }
-    database_name = "change_me"
+    database_name = "TRNDA"
     database_port = local.db_port
   }
 
