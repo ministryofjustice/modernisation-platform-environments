@@ -3,10 +3,6 @@
 # Separate per environment to allow different versions
 ##
 
-module "ip_addresses" {
-  source = "../../modules/ip_addresses"
-}
-
 module "environment_stage" {
   #  We're in preproduction account and stage environment
   source = "./modules/delius_environment"
