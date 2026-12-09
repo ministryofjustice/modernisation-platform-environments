@@ -31,33 +31,37 @@ locals {
 
   db_config_training = {
     instance_type  = "r7i.large"
-    ami_name_regex = "^delius_core_training_ol_8_5_oracle_db_19c_patch_2026-12-09T12-20-41.571Z"
-    pinned_ami_id  = "ami-077bb19661e358ec3"
+    ami_name_regex = "^delius_core_ol_8_5_oracle_db_19c_patch_2026-12-09T16-11-31.857Z"
+    pinned_ami_id  = "ami-0f4e527ba7246bdb3"
     instance_policies = {
       "business_unit_kms_key_access" = aws_iam_policy.business_unit_kms_key_access
     }
     primary_instance_count = 1
     standby_count          = 0
     ebs_volumes = {
-      "/dev/xvdb"  = { label = "app", size = 256 }   # /u01
-      "/dev/xvdca" = { label = "data", size = 500 }  # DATA
-      "/dev/xvdcb" = { label = "flash", size = 500 } # FLASH
+      "/dev/sdb" = { label = "app", size = 200 } # /u01
+      "/dev/sdc" = { label = "app", size = 100 } # /u02
+      "/dev/sde" = { label = "data" }            # DATA
+      "/dev/sdf" = { label = "flash" }           # FLASH
+      "/dev/sds" = { label = "swap" }
     }
     ebs_volume_config = {
       app = {
-        iops = 12800
-        type = "io1"
+        iops       = 3000
+        throughput = 125
+        type       = "gp3"
       }
       data = {
+        iops       = 8000
+        throughput = 700
         type       = "gp3"
-        iops       = 16000
-        throughput = 1000
+        total_size = 10000
       }
-
       flash = {
+        iops       = 8000
+        throughput = 700
         type       = "gp3"
-        iops       = 3000
-        throughput = 400
+        total_size = 6000
       }
     }
     ansible_user_data_config = {
