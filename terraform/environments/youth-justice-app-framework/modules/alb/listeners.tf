@@ -49,7 +49,7 @@ resource "aws_lb_listener" "this" {
   port                                 = each.value.port
   protocol                             = each.value.protocol
   certificate_arn                      = try(each.value.certificate_arn, null)
-  ssl_policy                           = contains(["HTTPS", "TLS"], each.value.protocol) ? try(each.value.ssl_policy, "ELBSecurityPolicy-TLS13-1-2-Res-2021-06") : try(each.value.ssl_policy, null)
+  ssl_policy                           = contains(["HTTPS", "TLS"], each.value.protocol) ? try(each.value.ssl_policy, "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09") : try(each.value.ssl_policy, null)
   routing_http_response_server_enabled = try(each.value.routing_http_response_server_enabled, true)
 
   tags = local.all_tags
