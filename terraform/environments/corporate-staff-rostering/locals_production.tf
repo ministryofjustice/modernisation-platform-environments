@@ -237,10 +237,11 @@ locals {
         instance = merge(local.ec2_instances.db.instance, {
         })
         tags = merge(local.ec2_instances.db.tags, {
-          ami           = "base_ol_8_5"
-          description   = "PD CSR Oracle primary DB server"
-          pre-migration = "PDCDL00013"
-          oracle-sids   = "PIWFM"
+          ami                 = "base_ol_8_5"
+          description         = "PD CSR Oracle primary DB server"
+          pre-migration       = "PDCDL00013"
+          oracle-sids         = "PIWFM"
+          update-ssm-agent    = "patchgroup2"
         })
       })
 
@@ -268,10 +269,11 @@ locals {
         instance = merge(local.ec2_instances.db.instance, {
         })
         tags = merge(local.ec2_instances.db.tags, {
-          ami           = "base_ol_8_5"
-          description   = "PD CSR Oracle secondary DB server"
-          pre-migration = "PDCDL00014"
-          oracle-sids   = "DIWFM"
+          ami                 = "base_ol_8_5"
+          description         = "PD CSR Oracle secondary DB server"
+          pre-migration       = "PDCDL00014"
+          oracle-sids         = "DIWFM"
+          update-ssm-agent    = "patchgroup1"
         })
       })
 
