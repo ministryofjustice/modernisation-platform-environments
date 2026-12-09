@@ -97,6 +97,18 @@ resource "aws_vpc_security_group_ingress_rule" "cp_oracle" {
   tags              = { Name = "cp-oracle-in-asg" }
 }
 
+resource "aws_vpc_security_group_ingress_rule" "cortex_broker_oracle" {
+  for_each = toset(var.environment_config.cortex_broker_cidrs)
+
+  security_group_id = aws_security_group.db_ec2.id
+  cidr_ipv4         = each.key
+  from_port         = local.db_port
+  to_port           = local.db_port
+  ip_protocol       = "tcp"
+  description       = "Allow communication in on port 1521 from Cortex broker instances"
+  tags              = { Name = "cortex-broker-oracle-in" }
+}
+
 resource "aws_vpc_security_group_egress_rule" "db_inter_conn" {
   security_group_id            = aws_security_group.db_ec2.id
   description                  = "Allow communication between delius db instances"
