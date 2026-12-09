@@ -9,6 +9,9 @@ resource "aws_secretsmanager_secret" "datadog_api" {
 resource "aws_secretsmanager_secret_version" "datadog_api" {
   secret_id     = aws_secretsmanager_secret.datadog_api.id
   secret_string = "changeme"
+  lifecycle {
+    ignore_changes = [secret_string]
+  }
 }
 
 ##Another secret for the apikey but this time it is just plaintext and not a key value pair
@@ -23,6 +26,9 @@ resource "aws_secretsmanager_secret" "plain_datadog_api" {
 resource "aws_secretsmanager_secret_version" "plain_datadog_api" {
   secret_id     = aws_secretsmanager_secret.plain_datadog_api.id
   secret_string = "changeme"
+  lifecycle {
+    ignore_changes = [secret_string]
+  }
 }
 
 resource "aws_secretsmanager_secret_policy" "allow_firehose_access" {
