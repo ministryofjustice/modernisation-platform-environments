@@ -122,7 +122,7 @@ resource "aws_lb" "http_redirect_managed_alb" {
     { Name = lower(format("lb-%s-managed-http-redirect", local.application_data.accounts[local.environment].app_name)) }
   )
 
-  depends_on = [module.s3-bucket-logging]
+  depends_on = [module.s3-bucket-logging, aws_lb_target_group.managed_alb_http]
 }
 
 resource "aws_lb_listener" "alb_managed_http_listener" {
