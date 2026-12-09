@@ -52,7 +52,6 @@ module "oracle_db_primary" {
   count             = try(var.db_config.primary_instance_count, 1)
   db_count_index    = count.index + 1
   ec2_instance_type = var.db_config.instance_type
-  server_type_tag   = var.env_name == "training" ? "delius_core_training_db" : "delius_core_db"
 
   security_group_ids = [module.oracle_db_shared.security_group.id]
 
@@ -99,7 +98,6 @@ module "oracle_db_standby" {
   }
   db_type         = "standby"
   db_suffix       = "db"
-  server_type_tag = var.env_name == "training" ? "delius_core_training_db" : "delius_core_db"
 
   count          = var.db_config.standby_count
   db_count_index = count.index + 1
