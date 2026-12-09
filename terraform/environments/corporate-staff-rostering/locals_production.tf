@@ -273,7 +273,7 @@ locals {
           description         = "PD CSR Oracle secondary DB server"
           pre-migration       = "PDCDL00014"
           oracle-sids         = "DIWFM"
-          update-ssm-agent    = "patchgroup2"
+          update-ssm-agent    = "patchgroup1"
         })
       })
 
