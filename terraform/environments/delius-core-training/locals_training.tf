@@ -39,14 +39,14 @@ locals {
     primary_instance_count = 1
     standby_count          = 0
     ebs_volumes = {
-      "/dev/xvdb" = { label = "app", size = 256 }    # /u01
+      "/dev/xvdb"  = { label = "app", size = 256 }   # /u01
       "/dev/xvdca" = { label = "data", size = 500 }  # DATA
       "/dev/xvdcb" = { label = "flash", size = 500 } # FLASH
     }
     ebs_volume_config = {
       app = {
-        iops       = 12800
-        type       = "io1"
+        iops = 12800
+        type = "io1"
       }
       data = {
         type       = "gp3"
