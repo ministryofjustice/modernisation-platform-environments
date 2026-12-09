@@ -4,6 +4,14 @@ locals {
     "/test",
     "/config/yaml",
   ]
+
+  waf_logging_redacted_fields = [
+    {
+      single_header = {
+        name = "authorization"
+      }
+    }
+  ]
 }
 
 data "aws_lb" "ai_gateway" {
@@ -283,6 +291,7 @@ module "waf_ai_gateway" {
 
   create_logging_configuration    = true
   logging_log_destination_configs = [module.waf_ai_gateway_log_group.cloudwatch_log_group_arn]
+  logging_redacted_fields         = local.waf_logging_redacted_fields
 }
 
 module "waf_ip_set_ai_gateway_internal_allowlist" {
@@ -452,4 +461,5 @@ module "waf_ai_gateway_internal" {
 
   create_logging_configuration    = true
   logging_log_destination_configs = [module.waf_ai_gateway_internal_log_group.cloudwatch_log_group_arn]
+  logging_redacted_fields         = local.waf_logging_redacted_fields
 }
