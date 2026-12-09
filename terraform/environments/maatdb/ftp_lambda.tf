@@ -5,7 +5,7 @@ locals {
   ftp_job = {
     job_name       = "xerox-outbound"
     bucket_name    = try(module.s3_bucket.outbound.bucket.bucket, "")
-    bucket_folder  = "export/home/ccmtdb/central_print/rep_orders/xerox_”testing_12_2026"
+    bucket_folder  = "export/home/ccmtdb/central_print/rep_orders/xerox_testing_12_2026"
     remote_path    = local.environment == "production" ? "/Production/outbound/RepDocs/" : local.environment == "preproduction" ? "/Test/Outbound/RepDocs/" : "/"
     ftp_protocol   = "SFTP"
     ftp_type       = "SFTP_UPLOAD"
@@ -18,7 +18,7 @@ locals {
   zip_job = {
     job_name       = "xerox-outbound"
     bucket_name    = try(module.s3_bucket.outbound.bucket.bucket, "")
-    bucket_folder  = "export/home/ccmtdb/central_print/rep_orders/xerox_”testing_12_2026"
+    bucket_folder  = "export/home/ccmtdb/central_print/rep_orders/xerox_testing_12_2026"
     file_remove    = "YES"
     zip_file_types = "pdf,PDF,xml"
     cron_rule      = local.application_data.accounts[local.environment].zip_lambda_eventbridge_cron
