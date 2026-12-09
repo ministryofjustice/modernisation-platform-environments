@@ -31,7 +31,7 @@ resource "aws_security_group" "ftp_sg" {
   }
 
   dynamic "egress" {
-    for_each = var.lambda_name == lower("LAA-ftp-1stlocate-ccms-inbound-${var.env}") ? [1] : []
+    for_each = contains(["preproduction", "production"], var.env) && var.lambda_name == lower("LAA-ftp-1stlocate-ccms-inbound-${var.env}") ? [1] : []
 
     content {
       from_port   = 8022
@@ -42,7 +42,7 @@ resource "aws_security_group" "ftp_sg" {
   }
 
   dynamic "egress" {
-    for_each = contains([
+    for_each = contains(["preproduction", "production"], var.env) && contains([
       lower("LAA-ftp-xerox-ccms-outbound-${var.env}"),
       lower("LAA-ftp-xerox-ccms-outbound-peterborough-${var.env}")
     ], var.lambda_name) ? [1] : []
@@ -56,7 +56,7 @@ resource "aws_security_group" "ftp_sg" {
   }
 
   dynamic "egress" {
-    for_each = contains([
+    for_each = contains(["preproduction", "production"], var.env) && contains([
       lower("LAA-ftp-eckoh-inbound-ccms-${var.env}"),
       lower("LAA-ftp-eckoh-outbound-ccms-${var.env}")
     ], var.lambda_name) ? [1] : []
@@ -70,7 +70,7 @@ resource "aws_security_group" "ftp_sg" {
   }
 
   dynamic "egress" {
-    for_each = contains([
+    for_each = contains(["preproduction", "production"], var.env) && contains([
       lower("LAA-ftp-allpay-inbound-ccms-${var.env}"),
       lower("LAA-ftp-allpay-outbound-ccms-${var.env}")
     ], var.lambda_name) ? [1] : []
@@ -84,7 +84,7 @@ resource "aws_security_group" "ftp_sg" {
   }
 
   dynamic "egress" {
-    for_each = var.lambda_name == lower("LAA-ftp-rossendales-ccms-inbound-${var.env}") ? [1] : []
+    for_each = contains(["preproduction", "production"], var.env) && var.lambda_name == lower("LAA-ftp-rossendales-ccms-inbound-${var.env}") ? [1] : []
 
     content {
       from_port   = 22
