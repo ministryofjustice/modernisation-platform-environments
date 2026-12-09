@@ -110,7 +110,7 @@ resource "aws_lb" "http_redirect_managed_alb" {
   load_balancer_type         = "application"
   subnets                    = data.aws_subnets.shared-private.ids
   security_groups            = [aws_security_group.alb_http_managed[count.index].id]
-  enable_deletion_protection = true
+  enable_deletion_protection = false
 
   access_logs {
     bucket  = module.s3-bucket-logging.bucket.id
