@@ -132,7 +132,7 @@ resource "aws_lakeformation_permissions" "em_compliance_db_access" {
   }
 }
 
-resource "aws_lakeformation_permissions" "em_compliance_device_activation_access" {
+resource "aws_lakeformation_permissions" "em_compliance_device_activation_view_access" {
   count       = local.compliance_accounts
   principal   = module.compliance_role[0].arn
   permissions = ["DESCRIBE", "SELECT"]
