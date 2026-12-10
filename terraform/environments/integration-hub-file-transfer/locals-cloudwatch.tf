@@ -551,7 +551,7 @@ locals {
       metric_name        = "Duration"
       namespace          = "AWS/Lambda"
       period             = 300
-      statistic          = "Average"
+      statistic          = "Maximum"
       threshold          = 840000
     }
     "lambda-route-errors" = {
@@ -630,7 +630,7 @@ locals {
       metric_name        = "Duration"
       namespace          = "AWS/Lambda"
       period             = 300
-      statistic          = "Average"
+      statistic          = "Maximum"
       threshold          = 840000
     }
     "lambda-stage-errors" = {

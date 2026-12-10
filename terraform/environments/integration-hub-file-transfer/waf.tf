@@ -26,7 +26,7 @@ module "waf_web_app" {
       }
     }
     allow-service-hostname = {
-      priority = max(values(local.transfer_web_app_managed_rules)...) + 1
+      priority = max([for rule in values(local.transfer_web_app_managed_rules) : rule.priority]...) + 1
       action   = "allow"
       statement = {
         byte_match_statement = {
@@ -52,9 +52,9 @@ module "waf_web_app" {
       }
     }
     }, {
-    for name, priority in local.transfer_web_app_managed_rules : name => {
-      priority        = priority
-      override_action = "none"
+    for name, rule in local.transfer_web_app_managed_rules : name => {
+      priority        = rule.priority
+      override_action = rule.override_action
       statement = {
         managed_rule_group_statement = {
           name        = name
