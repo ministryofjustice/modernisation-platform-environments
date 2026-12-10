@@ -4,7 +4,7 @@ module "observability_platform_tenant" {
   # Only the development workspace exists for this account
   count = local.is-development ? 1 : 0
 
-  source = "github.com/ministryofjustice/terraform-aws-observability-platform-tenant?ref=3b85e0a3e4f5b1f7a5df13f170a1a412633e11c9" # v3.0.0
+  source = "github.com/ministryofjustice/terraform-aws-observability-platform-tenant?ref=e61362a47f4ffa35f9e3a610313a9f16480de98a" # v3.2.1
 
   observability_platform_account_id = local.environment_management.account_ids["observability-platform-development"]
 

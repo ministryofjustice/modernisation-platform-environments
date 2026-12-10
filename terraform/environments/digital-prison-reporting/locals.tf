@@ -427,16 +427,6 @@ locals {
     port     = "0"
   }
 
-  # ndmis Secrets PlaceHolder
-  ndmis_secrets_placeholder = {
-    db_name  = "ndmis"
-    password = "placeholder"
-    user     = "placeholder"
-    username = "placeholder"
-    endpoint = "0.0.0.0"
-    port     = "0"
-  }
-
   # DPS Secrets PlaceHolder
   dps_domains_list = local.application_data.accounts[local.environment].dps_domains
   dps_secrets_placeholder = {
@@ -489,6 +479,12 @@ locals {
   dbt_k8s_secrets_placeholder = {
     oidc_cluster_identifier = "placeholder"
   }
+
+  # Redshift dbt users (IAM auth). Gated per env; users map is keyed for reuse
+  # (generic today, per-domain entries later). See modules/dbt_redshift_user.
+  enable_dbt_users = try(local.application_data.accounts[local.environment].enable_dbt_users, false)
+  dbt_users        = try(local.application_data.accounts[local.environment].dbt_users, {})
+
 
   sonatype_secrets_placeholder = {
     user     = "placeholder"

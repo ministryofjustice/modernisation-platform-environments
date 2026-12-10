@@ -43,7 +43,6 @@ resource "aws_route53_record" "alb_frontend_data" {
 }
 
 resource "aws_route53_record" "alb_ancillary" {
-  count    = contains(local.pwm_migrated_envs, var.env_name) ? 1 : 0
   provider = aws.core-vpc
 
   zone_id = var.account_config.route53_external_zone.zone_id
@@ -83,7 +82,6 @@ resource "aws_acm_certificate" "external" {
   domain_name               = "modernisation-platform.service.justice.gov.uk"
   validation_method         = "DNS"
   subject_alternative_names = ["*.${var.env_name}.${var.account_config.dns_suffix}"]
-  tags                      = local.tags
 
   lifecycle {
     create_before_destroy = true

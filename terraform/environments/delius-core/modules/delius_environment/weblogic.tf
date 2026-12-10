@@ -77,7 +77,6 @@ module "weblogic" {
   frontend_lb_arn_suffix = aws_lb.delius_core_frontend.arn_suffix
 
   platform_vars = var.platform_vars
-  tags          = var.tags
 }
 
 resource "aws_launch_template" "weblogic" {
@@ -152,7 +151,7 @@ resource "aws_security_group" "ecs_host_sg" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
-  tags = merge(var.tags, { Name = "weblogic-${var.env_name}-ecscluster-private-sg" })
+  tags = { Name = "weblogic-${var.env_name}-ecscluster-private-sg" }
 }
 
 resource "aws_autoscaling_group" "weblogic" {
@@ -253,7 +252,6 @@ resource "aws_acm_certificate" "legacy" {
 
   domain_name       = "ndelius.${var.environment_config.migration_environment_short_name}.probation.service.justice.gov.uk"
   validation_method = "DNS"
-  tags              = var.tags
 
   subject_alternative_names = concat(
     ["interface.${var.environment_config.migration_environment_short_name}.probation.service.justice.gov.uk"],
@@ -277,7 +275,6 @@ resource "aws_acm_certificate" "legacy_prod" {
 
   domain_name       = "ndelius.probation.service.justice.gov.uk"
   validation_method = "DNS"
-  tags              = var.tags
 
   subject_alternative_names = [
     "interface.probation.service.justice.gov.uk"
@@ -310,15 +307,15 @@ module "ecs_nightly_restart_weblogic" {
   task_count   = data.aws_ssm_parameter.weblogic_task_count.value
 }
 
-module "xsiam_cloudwatch_logs"  {
-  count  = var.enable_xsiam_cloudwatch_logs ? 1 : 0
+module "xsiam_cloudwatch_logs" {
+  count  = (var.enable_xsiam_cloudwatch_logs && var.env_name != "preprod") ? 1 : 0
   source = "../components/xsiam"
 
   providers = {
     aws.bucket-replication = aws.bucket-replication
   }
 
-  env_name         = var.env_name
-  app_name         = "weblogic"
-  log_group_names  = ["delius-core-${var.env_name}-weblogic", "delius-core-${var.env_name}-weblogic-access-logs"]
+  env_name        = var.env_name
+  app_name        = "weblogic"
+  log_group_names = ["delius-core-${var.env_name}-weblogic", "delius-core-${var.env_name}-weblogic-access-logs"]
 }

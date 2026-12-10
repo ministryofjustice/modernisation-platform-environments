@@ -60,9 +60,10 @@ data "aws_iam_policy_document" "dms_events_topic" {
       test     = "ArnEquals"
       variable = "aws:SourceArn"
       values = [
-        aws_cloudwatch_event_rule.dms_task_events.arn,
+        aws_cloudwatch_event_rule.dms_task_events_notify.arn,
         aws_cloudwatch_event_rule.dms_task_events_by_category.arn,
         aws_cloudwatch_event_rule.dms_instance_events.arn,
+        aws_cloudwatch_event_rule.dms_alarms.arn,
       ]
     }
   }
@@ -85,7 +86,7 @@ resource "aws_sns_topic_subscription" "slack" {
   endpoint  = data.aws_secretsmanager_secret_version.slack_webhook[0].secret_string
 }
 
-# Started / stopped / reload / reading paused+resumed / deleted; DMS auto-retry "resume" starts are skipped
+# All started / stopped / reload / reading paused+resumed / deleted events, for the audit log; DMS auto-retry "resume" starts are skipped
 resource "aws_cloudwatch_event_rule" "dms_task_events" {
   name        = "${var.db}-dms-task-events"
   description = "DMS replication task state changes for ${var.db}"
@@ -97,6 +98,25 @@ resource "aws_cloudwatch_event_rule" "dms_task_events" {
     detail = {
       category      = ["StateChange", "Deletion"]
       detailMessage = [{ "anything-but" = { wildcard = "*resume*" } }]
+    }
+  })
+
+  tags = var.tags
+}
+
+# Slack only gets unexpected state changes: routine starts and successful full-load finishes are covered by the daily summary
+resource "aws_cloudwatch_event_rule" "dms_task_events_notify" {
+  name        = "${var.db}-dms-task-events-notify"
+  description = "Unexpected DMS replication task state changes for ${var.db}"
+
+  event_pattern = jsonencode({
+    source        = ["aws.dms"]
+    "detail-type" = ["DMS Replication Task State Change"]
+    resources     = local.dms_alert_task_arns
+    detail = {
+      category      = ["StateChange", "Deletion"]
+      eventType     = [{ "anything-but" = ["REPLICATION_TASK_STARTED"] }]
+      detailMessage = [{ "anything-but" = { wildcard = ["*resume*", "*FULL_LOAD_ONLY_FINISHED*"] } }]
     }
   })
 
@@ -135,7 +155,7 @@ resource "aws_cloudwatch_event_rule" "dms_instance_events" {
 }
 
 resource "aws_cloudwatch_event_target" "dms_task_events" {
-  rule      = aws_cloudwatch_event_rule.dms_task_events.name
+  rule      = aws_cloudwatch_event_rule.dms_task_events_notify.name
   target_id = "DMSTaskAlertToSNS"
   arn       = aws_sns_topic.dms_events.arn
 
@@ -175,4 +195,63 @@ resource "aws_cloudwatch_event_target" "dms_instance_events" {
 "<message>"
 TEMPLATE
   }
+}
+
+# CloudWatch alarms reach Slack via EventBridge (not alarm_actions) so they get readable text and reuse the topic's existing permissions
+resource "aws_cloudwatch_event_rule" "dms_alarms" {
+  name        = "${var.db}-dms-alarms"
+  description = "CloudWatch alarms for ${var.db} entering ALARM state"
+
+  event_pattern = jsonencode({
+    source        = ["aws.cloudwatch"]
+    "detail-type" = ["CloudWatch Alarm State Change"]
+    resources     = [{ prefix = "arn:aws:cloudwatch:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:alarm:${var.db}-" }]
+    detail = {
+      state = { value = ["ALARM"] }
+    }
+  })
+
+  tags = var.tags
+}
+
+resource "aws_cloudwatch_event_target" "dms_alarms" {
+  rule      = aws_cloudwatch_event_rule.dms_alarms.name
+  target_id = "DMSAlarmToSNS"
+  arn       = aws_sns_topic.dms_events.arn
+
+  input_transformer {
+    input_paths = {
+      alarm       = "$.detail.alarmName"
+      description = "$.detail.configuration.description"
+      reason      = "$.detail.state.reason"
+    }
+    input_template = <<TEMPLATE
+"🚨 <alarm>"
+"<description>"
+"<reason>"
+TEMPLATE
+  }
+}
+
+# Audit trail of every DMS event; the shared log resource policy lives in the calling environment
+#trivy:ignore:AVD-AWS-0017 CMK not used here
+resource "aws_cloudwatch_log_group" "dms_events" {
+  #checkov:skip=CKV_AWS_158:KMS not used here
+  #checkov:skip=CKV_AWS_338:Retention set via variable
+  name              = "/aws/events/dms/${var.db}"
+  retention_in_days = var.dms_events_log_retention_days
+
+  tags = var.tags
+}
+
+resource "aws_cloudwatch_event_target" "dms_events_to_logs" {
+  for_each = {
+    task_events             = aws_cloudwatch_event_rule.dms_task_events.name
+    task_events_by_category = aws_cloudwatch_event_rule.dms_task_events_by_category.name
+    instance_events         = aws_cloudwatch_event_rule.dms_instance_events.name
+  }
+
+  rule      = each.value
+  target_id = "DMSEventsToLogs"
+  arn       = aws_cloudwatch_log_group.dms_events.arn
 }

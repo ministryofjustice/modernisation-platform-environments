@@ -142,19 +142,13 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "resources_sse" {
   }
 }
 
-data "template_file" "s3_resource_bucket_policy" {
-  template = file("${path.module}/s3_bucket_policy.json.tpl")
-
-  vars = {
+resource "aws_s3_bucket_policy" "allow_access_from_codebuild" {
+  bucket = aws_s3_bucket.codebuild_resources.id
+  policy = templatefile("${path.module}/s3_bucket_policy.json.tpl", {
     account_id          = var.account_id,
     s3_resource_name    = aws_s3_bucket.codebuild_resources.id,
     codebuild_role_name = aws_iam_role.codebuild_s3.id
-  }
-}
-
-resource "aws_s3_bucket_policy" "allow_access_from_codebuild" {
-  bucket = aws_s3_bucket.codebuild_resources.id
-  policy = data.template_file.s3_resource_bucket_policy.rendered
+  })
 }
 
 ######################################################
@@ -172,21 +166,15 @@ resource "aws_iam_role" "codebuild_s3" {
   )
 }
 
-data "template_file" "codebuild_policy" {
-  template = file("${path.module}/codebuild_iam_policy.json.tpl")
-
-  vars = {
+resource "aws_iam_role_policy" "codebuild_s3" {
+  name = "${var.app_name}-CodeBuildPolicy"
+  role = aws_iam_role.codebuild_s3.name
+  policy = templatefile("${path.module}/codebuild_iam_policy.json.tpl", {
     s3_report_bucket_name                      = aws_s3_bucket.deployment_report.id
     core_shared_services_production_account_id = var.core_shared_services_production_account_id
     account_id                                 = var.account_id
     app_name                                   = var.app_name
-  }
-}
-
-resource "aws_iam_role_policy" "codebuild_s3" {
-  name   = "${var.app_name}-CodeBuildPolicy"
-  role   = aws_iam_role.codebuild_s3.name
-  policy = data.template_file.codebuild_policy.rendered
+  })
 }
 
 resource "aws_codebuild_project" "app-build" {

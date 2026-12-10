@@ -1,0 +1,76 @@
+{
+  "table_name": "procurement_areas",
+  "endpoint_name": "procurement_areas",
+  "description": "GET /api/v1/ref-data/procurement-areas",
+  "iceberg_version": 2,
+  "required_business_columns": ["code", "description"],
+  "columns": [
+    {
+      "id": 1,
+      "name": "code",
+      "athena_type": "string",
+      "required": true,
+      "source": "code"
+    },
+    {
+      "id": 2,
+      "name": "description",
+      "athena_type": "string",
+      "required": false,
+      "source": "description"
+    },
+    {
+      "id": 3,
+      "name": "enabled_flag",
+      "athena_type": "boolean",
+      "required": false,
+      "source": "enabled_flag"
+    },
+    {
+      "id": 4,
+      "name": "start_date",
+      "athena_type": "date",
+      "required": false,
+      "source": "start_date"
+    },
+    {
+      "id": 5,
+      "name": "end_date",
+      "athena_type": "date",
+      "required": false,
+      "source": "end_date"
+    },
+    {
+      "id": 6,
+      "name": "_row_id",
+      "athena_type": "string",
+      "required": true,
+      "source": "_row_id",
+      "description": "Per-run UUID4 for the row"
+    },
+    {
+      "id": 7,
+      "name": "_source_endpoint",
+      "athena_type": "string",
+      "required": true,
+      "source": "_source_endpoint",
+      "description": "API endpoint or Athena source reference"
+    },
+    {
+      "id": 8,
+      "name": "_mojap_timestamp",
+      "athena_type": "timestamp",
+      "required": false,
+      "source": "_mojap_timestamp",
+      "description": "AIRFLOW_TIMESTAMP of the run (UTC)"
+    },
+    {
+      "id": 9,
+      "name": "_image_version",
+      "athena_type": "string",
+      "required": false,
+      "source": "_image_version",
+      "description": "MOJAP_IMAGE_VERSION of the extractor"
+    }
+  ]
+}

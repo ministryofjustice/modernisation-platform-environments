@@ -11,8 +11,7 @@ variable "account_config" {
 variable "tags" {
   description = "tags to add for all resources"
   type        = map(string)
-  default = {
-  }
+  default     = {}
 }
 
 variable "account_info" {

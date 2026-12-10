@@ -7,6 +7,7 @@ locals {
     migration_environment_private_cidr     = ["10.160.16.0/22", "10.160.20.0/22", "10.160.24.0/22"]
     migration_environment_vpc_cidr         = "10.160.16.0/20"
     migration_environment_db_cidr          = ["10.160.28.0/24", "10.160.29.0/24", "10.160.30.0/25"]
+    cortex_broker_cidrs                    = []
     migration_environment_full_name        = "del-prod"
     migration_environment_abbreviated_name = "del"
     migration_environment_short_name       = "prod"
@@ -79,7 +80,7 @@ locals {
       ansible_repo_basedir = "ansible"
       ansible_args         = "oracle_19c_install"
     }
-    database_name = "change_me"
+    database_name = "PRDNDA"
     database_port = local.db_port
   }
 
@@ -107,7 +108,7 @@ locals {
     }
 
     ldap = {
-      image_tag        = "6.1.5-latest"
+      image_tag        = "6.8.4-latest"
       container_port   = 389
       slapd_log_level  = "conns,config,stats,stats2"
       container_cpu    = 16384

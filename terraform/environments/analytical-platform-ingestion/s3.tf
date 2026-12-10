@@ -353,6 +353,9 @@ module "datasync_opg_bucket" {
       }
     }
   }
+
+  # Replicated to analytical-platform-data-production; MP backup is redundant
+  tags = merge(local.tags, { backup = "false" })
 }
 
 data "aws_iam_policy_document" "laa_data_analysis_bucket_policy" {
@@ -509,7 +512,8 @@ module "laa_data_analysis_bucket" {
     }
   }
 
-  tags = local.tags
+  # Opted out of MP daily backup (agreed with LAA): static data, replicated to APDP; backup scans cost ~$2k/month
+  tags = merge(local.tags, { backup = "false" })
 }
 
 data "aws_iam_policy_document" "shared_services_client_team_gov_29148_egress" {

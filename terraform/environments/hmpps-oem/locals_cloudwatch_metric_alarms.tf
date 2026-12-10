@@ -31,6 +31,7 @@ locals {
       #csr-r5-pp  = ["r5.pp.csr.service.justice.gov.uk", false, "corporate-staff-rostering-preproduction-pagerduty"]
       #csr-r6-pp  = ["r6.pp.csr.service.justice.gov.uk", false, "corporate-staff-rostering-preproduction-pagerduty"]
       csr-traina = ["traina.csr.service.justice.gov.uk", false, "corporate-staff-rostering-production-pagerduty"]
+      csr-trainb = ["trainb.csr.service.justice.gov.uk", false, "corporate-staff-rostering-production-pagerduty"]
 
       # hmpps-domain-services
       rdgateway = ["rdgateway1.preproduction.hmpps-domain.service.justice.gov.uk", true, "hmpps-domain-services-preproduction-pagerduty"]
@@ -138,7 +139,6 @@ locals {
     ["dso-infra-azure-ad", "send-reminders", "dso-pipelines-pagerduty", {}],
     ["dso-infra-azure-fixngo", "terragrunt-DigitalStudioDevTestEnvironments", "dso-pipelines-pagerduty", {}],
     ["dso-infra-azure-fixngo", "terragrunt-NOMSDigitalStudioProduction1", "dso-pipelines-pagerduty", {}],
-    ["dso-infra-azure-fixngo", "terragrunt-NOMSProduction1", "dso-pipelines-pagerduty", {}],
     ["dso-infra-azure-fixngo", "stale", "dso-pipelines-pagerduty", {}],
     ["dso-modernisation-platform-automation", "ssm_command_monitoring", "dso-pipelines-pagerduty", { threshold = "10" }], # pipeline sometimes fails due to API errors hence only alarm if it continually fails
     ["dso-modernisation-platform-automation", "github_workflow_monitoring", "dso-pipelines-pagerduty", { threshold = "10" }],

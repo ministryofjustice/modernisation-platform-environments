@@ -145,3 +145,114 @@ resource "aws_iam_role_policy_attachment" "attach_readonly" {
   role       = aws_iam_role.eks_access_readonly.name
   policy_arn = aws_iam_policy.eks_access_readonly.arn
 }
+
+// Terraform state bucket policy
+
+
+data "aws_iam_policy_document" "user_terraform_plan_policy" {
+  count = contains(keys(local.bu_all_accounts), terraform.workspace) && local.current_bu_live_account != null ? 1 : 0
+  #Read Terraform state
+
+  statement {
+    sid    = "TerraformStateReadOnly"
+    effect = "Allow"
+    actions = [
+      "s3:GetObject"
+    ]
+    resources = local.current_bu_live_account != null ? ["arn:aws:s3:::${local.current_bu_live_account}-tf-state/*"] : []
+  }
+  # List Terraform state buckets objects
+  statement {
+    sid    = "TerraformStateBucketListings"
+    effect = "Allow"
+    actions = [
+      "s3:ListBucket"
+    ]
+    resources = local.current_bu_live_account != null ? ["arn:aws:s3:::${local.current_bu_live_account}-tf-state"] : []
+  }
+
+  # Allow Terraform to acquire and release S3 locks
+  statement {
+    sid    = "TerraformStateLockfileAccess"
+    effect = "Allow"
+
+    actions = [
+      "s3:GetObject",
+      "s3:PutObject",
+      "s3:DeleteObject"
+    ]
+
+    resources = local.current_bu_live_account != null ? ["arn:aws:s3:::${local.current_bu_live_account}-tf-state/*.tflock"] : []
+  }
+
+  statement {
+    sid    = "KMSKeyDecrypt"
+    effect = "Allow"
+    actions = [
+      "kms:Decrypt",
+      "kms:GenerateDataKey",
+      "kms:DescribeKey"
+    ]
+    resources = local.current_bu_live_account_id != null ? ["arn:aws:kms:eu-west-2:${local.current_bu_live_account_id}:key/*"] : []
+  }
+}
+
+  
+data "aws_iam_policy_document" "user_terraform_apply_policy" {
+  count = contains(keys(local.bu_all_accounts), terraform.workspace) && local.current_bu_live_account != null ? 1 : 0
+
+  # Read and write Terraform state
+  statement {
+    sid    = "TerraformStateBucketReadWrite"
+    effect = "Allow"
+
+    actions = [
+      "s3:GetObject",
+      "s3:PutObject",
+      "s3:DeleteObject"
+    ]
+
+    resources = local.current_bu_live_account != null ? ["arn:aws:s3:::${local.current_bu_live_account}-tf-state/*"] : []
+  }
+
+  # List Terraform state bucket objects
+  statement {
+    sid    = "TerraformStateBucketListings"
+    effect = "Allow"
+
+    actions = [
+      "s3:ListBucket"
+    ]
+
+    resources = local.current_bu_live_account != null ? ["arn:aws:s3:::${local.current_bu_live_account}-tf-state"] : []
+  }
+
+    # Allow Terraform to acquire and release S3 locks
+  statement {
+    sid    = "TerraformStateLockfileAccess"
+    effect = "Allow"
+
+    actions = [
+      "s3:GetObject",
+      "s3:PutObject",
+      "s3:DeleteObject"
+    ]
+
+    resources = local.current_bu_live_account != null ? ["arn:aws:s3:::${local.current_bu_live_account}-tf-state/*.tflock"] : []
+  }
+
+  # KMS access for encrypted Terraform state
+  statement {
+    sid    = "KMSKeyAccess"
+    effect = "Allow"
+
+    actions = [
+      "kms:Decrypt",
+      "kms:Encrypt",
+      "kms:GenerateDataKey",
+      "kms:DescribeKey"
+    ]
+
+    resources = local.current_bu_live_account_id != null ? ["arn:aws:kms:eu-west-2:${local.current_bu_live_account_id}:key/*"] : []
+  }
+}

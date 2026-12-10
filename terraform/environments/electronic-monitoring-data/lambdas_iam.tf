@@ -19,7 +19,8 @@ locals {
 
   dlt_iceberg_maintenance_databases = [
     "allied_mdss${local.db_suffix}",
-    "serco_fms${local.db_suffix}"
+    "serco_fms${local.db_suffix}",
+    "allied_gems${local.db_suffix}"
   ]
 
   dlt_iceberg_maintenance_table_prefixes = toset([
@@ -896,6 +897,172 @@ module "share_db_with_mdss_lambda_role" {
 resource "aws_lakeformation_permissions" "add_create_db" {
   permissions      = ["CREATE_DATABASE", "DROP"]
   principal        = aws_iam_role.load_mdss.arn
+  catalog_resource = true
+}
+
+#-----------------------------------------------------------------------------------
+# Load GEMS Data IAM Role
+#-----------------------------------------------------------------------------------
+
+data "aws_iam_policy_document" "load_gems_lambda_role_policy_document" {
+  statement {
+    sid    = "S3Permissions"
+    effect = "Allow"
+    actions = [
+      "s3:PutObject",
+      "s3:GetObjectAttributes",
+      "s3:GetObject",
+      "s3:DeleteObject",
+    ]
+    resources = [
+      "${module.s3-create-a-derived-table-bucket.bucket.arn}/staging/allied_gems${local.db_suffix}_pipeline/*",
+      "${module.s3-athena-bucket.bucket.arn}/output/*",
+      "${module.s3-athena-bucket.bucket.arn}/*",
+      "${module.s3-raw-formatted-data-bucket.bucket.arn}/allied/gems/validation_rejected/*",
+      "${module.s3-metadata-bucket.bucket.arn}/schemas/allied/gems*",
+
+    ]
+  }
+  statement {
+    sid    = "S3GetPermissions"
+    effect = "Allow"
+    actions = [
+      "s3:GetObjectAttributes",
+      "s3:GetObject",
+      "s3:GetObjectTagging",
+      "s3:PutObject",
+      "s3:PutObjectTagging",
+    ]
+    resources = [
+      "${module.s3-raw-formatted-data-bucket.bucket.arn}/allied/gems*"
+    ]
+  }
+  statement {
+    sid    = "S3ListingPermissions"
+    effect = "Allow"
+    actions = [
+      "s3:ListBucket",
+    ]
+    resources = [
+      module.s3-raw-formatted-data-bucket.bucket.arn,
+      module.s3-create-a-derived-table-bucket.bucket.arn,
+      module.s3-metadata-bucket.bucket.arn
+    ]
+  }
+  statement {
+    sid    = "AthenaPermissionsForLoadData"
+    effect = "Allow"
+    actions = [
+      "athena:StartQueryExecution",
+      "athena:GetQueryExecution",
+      "athena:GetQueryResults",
+      "athena:StopQueryExecution"
+    ]
+    resources = [
+      "arn:aws:athena:${data.aws_region.current.region}:${data.aws_caller_identity.current.id}:workgroup/${data.aws_caller_identity.current.id}-default",
+    ]
+  }
+  statement {
+    sid    = "GluePermissionsForLoad"
+    effect = "Allow"
+    actions = [
+      "glue:GetTable",
+      "glue:GetDatabase",
+      "glue:GetDatabases",
+      "glue:CreateTable",
+      "glue:DeleteTable",
+      "glue:CreateDatabase",
+      "glue:DeleteDatabase",
+      "glue:UpdateTable",
+      "glue:GetPartition",
+      "glue:GetPartitions",
+      "glue:GetCatalog"
+    ]
+    resources = [
+      "arn:aws:glue:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:catalog",
+      "arn:aws:glue:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:database/*",
+      "arn:aws:glue:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:table/*/*",
+      "arn:aws:glue:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:userDefinedFunction/*/*",
+    ]
+  }
+  statement {
+    sid    = "GetDataAccessAndTagsForLakeFormation"
+    effect = "Allow"
+    actions = [
+      "lakeformation:GetDataAccess",
+      "lakeformation:GetResourceLFTags",
+    ]
+    resources = ["*"]
+  }
+  statement {
+    sid       = "ListAccountAlias"
+    effect    = "Allow"
+    actions   = ["iam:ListAccountAliases"]
+    resources = ["*"]
+  }
+  statement {
+    sid       = "ListAllBucket"
+    effect    = "Allow"
+    actions   = ["s3:ListAllMyBuckets", "s3:GetBucketLocation"]
+    resources = ["*"]
+  }
+  statement {
+    sid    = "AllowCleanupQueueAccess"
+    effect = "Allow"
+    actions = [
+      "sqs:SendMessage",
+      "sqs:ReceiveMessage",
+      "sqs:DeleteMessage",
+      "sqs:GetQueueAttributes",
+      "sqs:GetQueueUrl",
+    ]
+    resources = [aws_sqs_queue.clean_dlt_load_queue.arn]
+  }
+  statement {
+    sid    = "AllowPublishToAlertsTopic"
+    effect = "Allow"
+    actions = [
+      "sns:Publish",
+    ]
+    resources = [aws_sns_topic.emds_alerts.arn]
+  }
+  statement {
+    sid    = "AllowLambdaToUseKey"
+    effect = "Allow"
+    actions = [
+      "kms:GenerateDataKey",
+      "kms:Decrypt"
+    ]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role" "load_gems" {
+  name               = "load_gems_lambda_role"
+  assume_role_policy = data.aws_iam_policy_document.lambda_assume_role.json
+}
+
+resource "aws_iam_policy" "load_gems_lambda_role_policy" {
+  name   = "load_gems_lambda_policy"
+  policy = data.aws_iam_policy_document.load_gems_lambda_role_policy_document.json
+}
+
+resource "aws_iam_role_policy_attachment" "load_gems_output_lambda_policy_attachment" {
+  role       = aws_iam_role.load_gems.name
+  policy_arn = aws_iam_policy.load_gems_lambda_role_policy.arn
+}
+
+module "share_db_with_gems_lambda_role" {
+  source                  = "./modules/lakeformation_database_share"
+  dbs_to_grant            = toset(["allied_gems${local.db_suffix}"])
+  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
+  role_arn                = aws_iam_role.load_gems.arn
+  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+}
+
+resource "aws_lakeformation_permissions" "gems_add_create_db" {
+  permissions      = ["CREATE_DATABASE", "DROP"]
+  principal        = aws_iam_role.load_gems.arn
   catalog_resource = true
 }
 
@@ -2062,6 +2229,25 @@ data "aws_iam_policy_document" "mdss_received_files_reconciler_policy_document" 
   }
 
   statement {
+    sid    = "ListMetadataBucketForReceivedManifestMarkers"
+    effect = "Allow"
+    actions = [
+      "s3:ListBucket",
+    ]
+    resources = [
+      module.s3-metadata-bucket.bucket.arn,
+    ]
+
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values = [
+        "mdss-received-manifest/current/${local.environment_shorthand}/*",
+      ]
+    }
+  }
+
+  statement {
     sid    = "ReadWriteReceivedManifestMarkers"
     effect = "Allow"
     actions = [
@@ -2651,6 +2837,77 @@ resource "aws_iam_role_policy_attachment" "merge_load_emdi_attach" {
   policy_arn = aws_iam_policy.merge_load.arn
 }
 
+data "aws_iam_policy_document" "merge_load_emdi_queue_policy_document" {
+  statement {
+    sid    = "ConsumeEmdiMergeQueue"
+    effect = "Allow"
+
+    actions = [
+      "sqs:DeleteMessage",
+      "sqs:GetQueueAttributes",
+      "sqs:ReceiveMessage",
+    ]
+
+    resources = [
+      aws_sqs_queue.merge_emdi_position.arn,
+    ]
+  }
+
+  statement {
+    sid    = "CompleteEmdiMergeCallback"
+    effect = "Allow"
+
+    actions = [
+      "states:SendTaskFailure",
+      "states:SendTaskSuccess",
+    ]
+
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_policy" "merge_load_emdi_queue" {
+  name   = "merge_load_emdi_queue_policy"
+  policy = data.aws_iam_policy_document.merge_load_emdi_queue_policy_document.json
+}
+
+resource "aws_iam_role_policy_attachment" "merge_load_emdi_queue_attach" {
+  role       = aws_iam_role.merge_load_emdi.name
+  policy_arn = aws_iam_policy.merge_load_emdi_queue.arn
+}
+
+data "aws_iam_policy_document" "merge_load_emdi_test_tag_allowlist" {
+  count = local.is-test ? 1 : 0
+
+  statement {
+    sid    = "ReadEmdiTestTagAllowlist"
+    effect = "Allow"
+
+    actions = [
+      "secretsmanager:DescribeSecret",
+      "secretsmanager:GetSecretValue",
+    ]
+
+    resources = [
+      aws_secretsmanager_secret.emdi_test_tag_allowlist[0].arn,
+    ]
+  }
+}
+
+resource "aws_iam_policy" "merge_load_emdi_test_tag_allowlist" {
+  count = local.is-test ? 1 : 0
+
+  name   = "merge_load_emdi_test_tag_allowlist_policy"
+  policy = data.aws_iam_policy_document.merge_load_emdi_test_tag_allowlist[0].json
+}
+
+resource "aws_iam_role_policy_attachment" "merge_load_emdi_test_tag_allowlist" {
+  count = local.is-test ? 1 : 0
+
+  role       = aws_iam_role.merge_load_emdi.name
+  policy_arn = aws_iam_policy.merge_load_emdi_test_tag_allowlist[0].arn
+}
+
 
 resource "aws_lakeformation_permissions" "merge_load_emdi_lambda_database_access" {
   for_each    = toset(local.load_lambda_databases)
@@ -3196,6 +3453,17 @@ module "trigger_cpr_job_iam_role" {
         type        = "Service"
         identifiers = ["lambda.amazonaws.com"]
     }] }
+  }
+}
+
+data "aws_iam_policy_document" "trigger_cpr" {
+  statement {
+    effect = "Allow"
+    actions = [
+      "secretsmanager:DescribeSecret",
+      "secretsmanager:GetSecretValue",
+    ]
+    resources = [module.cpr_api_trigger.secret_arn]
   }
 }
 
@@ -3949,6 +4217,22 @@ data "aws_iam_policy_document" "merge_redrive_planner_policy_document" {
   }
 
   statement {
+    sid    = "DescribeReconciliationExecutions"
+    effect = "Allow"
+
+    actions = [
+      "states:DescribeExecution",
+    ]
+
+    resources = [
+      "${replace(module.merge_into_mdss_staged_position.arn, ":stateMachine:", ":execution:")}:*",
+      "${replace(module.merge_into_mdss_ac_position.arn, ":stateMachine:", ":execution:")}:*",
+      "${replace(module.merge_into_emdi_position.arn, ":stateMachine:", ":execution:")}:*",
+      "${replace(module.downstream_reconciliation_audit.arn, ":stateMachine:", ":execution:")}:*",
+    ]
+  }
+
+  statement {
     sid    = "StartHistoricalAssuranceAudit"
     effect = "Allow"
 
@@ -4437,13 +4721,13 @@ resource "aws_iam_role_policy" "dlt_iceberg_maintenance_start" {
 # register athena role
 
 resource "aws_iam_role" "register_athena" {
-  count              = local.is-production ? 0 : 1
+  count              = 1
   name               = "register_athena_lambda_role"
   assume_role_policy = data.aws_iam_policy_document.lambda_assume_role.json
 }
 
 data "aws_iam_policy_document" "register_athena_policy_document" {
-  count = local.is-production ? 0 : 1
+  count = 1
   statement {
     sid       = "ListS3Bucket"
     effect    = "Allow"
@@ -4496,19 +4780,19 @@ data "aws_iam_policy_document" "register_athena_policy_document" {
 
 
 resource "aws_iam_policy" "register_athena" {
-  count  = local.is-production ? 0 : 1
+  count  = 1
   name   = "register_athena_policy"
   policy = data.aws_iam_policy_document.register_athena_policy_document[0].json
 }
 
 resource "aws_iam_role_policy_attachment" "register_athena" {
-  count      = local.is-production ? 0 : 1
+  count      = 1
   role       = aws_iam_role.register_athena[0].name
   policy_arn = aws_iam_policy.register_athena[0].arn
 }
 
 resource "aws_lakeformation_permissions" "api_int_db_level_perms" {
-  for_each    = local.is-production ? {} : local.api_integration_databases
+  for_each    = local.api_integration_databases
   permissions = ["DESCRIBE", "CREATE_TABLE"]
   principal   = aws_iam_role.register_athena[0].arn
 
@@ -4518,7 +4802,7 @@ resource "aws_lakeformation_permissions" "api_int_db_level_perms" {
 }
 
 resource "aws_lakeformation_permissions" "api_int_table_level_perms" {
-  for_each    = local.is-production ? {} : local.api_integration_databases
+  for_each    = local.api_integration_databases
   permissions = ["ALTER", "DESCRIBE"]
   principal   = aws_iam_role.register_athena[0].arn
 
@@ -4533,7 +4817,7 @@ resource "aws_lakeformation_permissions" "api_int_table_level_perms" {
 # ------------------------------------------------------------
 
 module "trigger_cadt_daily_run_iam_role" {
- source  = "terraform-aws-modules/iam/aws//modules/iam-role"
+  source = "terraform-aws-modules/iam/aws//modules/iam-role"
 
   name = "trigger_cadt_daily_run"
 
@@ -4575,4 +4859,3 @@ resource "aws_iam_policy" "trigger_cadt_daily_run_iam_policy" {
   name   = "trigger_cadt_daily_run_iam_policy"
   policy = data.aws_iam_policy_document.cadt_policy_document.json
 }
-

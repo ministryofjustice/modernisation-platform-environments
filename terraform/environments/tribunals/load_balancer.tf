@@ -53,6 +53,55 @@ resource "aws_security_group" "tribunals_lb_sc" {
   description = "control access to the load balancer"
   vpc_id      = data.aws_vpc.shared.id
 
+  # Block malicious IPs - applied before allow rules
+  ingress {
+    description = "block malicious IP 159.26.119.67"
+    from_port   = 0
+    to_port     = 65535
+    protocol    = "tcp"
+    cidr_blocks = ["159.26.119.67/32"]
+  }
+
+  ingress {
+    description = "block malicious IP 18.168.1.44"
+    from_port   = 0
+    to_port     = 65535
+    protocol    = "tcp"
+    cidr_blocks = ["18.168.1.44/32"]
+  }
+
+  ingress {
+    description = "block malicious IP 52.56.214.195"
+    from_port   = 0
+    to_port     = 65535
+    protocol    = "tcp"
+    cidr_blocks = ["52.56.214.195/32"]
+  }
+
+  ingress {
+    description = "block malicious IP 13.42.111.82"
+    from_port   = 0
+    to_port     = 65535
+    protocol    = "tcp"
+    cidr_blocks = ["13.42.111.82/32"]
+  }
+
+  ingress {
+    description = "block malicious IP 35.177.145.184"
+    from_port   = 0
+    to_port     = 65535
+    protocol    = "tcp"
+    cidr_blocks = ["35.177.145.184/32"]
+  }
+
+  ingress {
+    description = "block malicious IP 13.230.30.133"
+    from_port   = 0
+    to_port     = 65535
+    protocol    = "tcp"
+    cidr_blocks = ["13.230.30.133/32"]
+  }
+
   ingress {
     description = "allow all traffic on HTTPS port 443"
     from_port   = 443
@@ -126,7 +175,9 @@ data "aws_instances" "backup_instance" {
 # Make sure that the ec2 instance tagged as 'tribunals-instance' exists
 # before adding aws_lb_target_group_attachment, otherwise terraform will fail
 resource "aws_lb_target_group_attachment" "tribunals_target_group_attachment" {
-  for_each         = aws_lb_target_group.tribunals_target_group
+  # Skip attachment entirely if there is currently no running primary instance
+  # (e.g. mid-replacement), rather than failing the whole plan/apply.
+  for_each         = length(data.aws_instances.primary_instance.ids) > 0 ? aws_lb_target_group.tribunals_target_group : {}
   target_group_arn = each.value.arn
   # target_id points to primary ec2 instance, change "primary_instance" to "backup_instance" in order to point at backup ec2 instance
   target_id = data.aws_instances.primary_instance.ids[0]

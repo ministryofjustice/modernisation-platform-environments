@@ -2,7 +2,6 @@ resource "aws_elasticache_subnet_group" "this" {
   count      = var.create_elasticache ? 1 : 0
   name       = "elasticache-subnet-group-${var.name}-${var.env_name}"
   subnet_ids = var.account_config.ordered_private_subnet_ids
-  tags       = var.tags
 }
 
 resource "aws_elasticache_cluster" "this" {
@@ -22,59 +21,13 @@ resource "aws_elasticache_cluster" "this" {
   security_group_ids         = [aws_security_group.elasticache[0].id]
 }
 
-# module "elasticache_default_user_password" {
-#   count = var.create_elasticache ? 1 : 0
-#   source                   = "../secret"
-#   name                     = "${var.name}-elasticache-password"
-#   description              = "Elasticache Default User Password"
-#   tags                     = var.tags
-#   kms_key_id               = var.account_config.kms_keys.general_shared
-#   generate_random_password = true
-# }
-
-# data "aws_secretsmanager_secret_version" "elasticache_default_user_password" {
-#   count = var.create_elasticache ? 1 : 0
-#   secret_id = module.elasticache_default_user_password[0].secret.id
-# }
-
-# resource "aws_elasticache_user" "app_default" {
-#   count = var.create_elasticache ? 1 : 0
-
-#   user_id       = var.name
-#   user_name     = var.name
-#   access_string = "on ~* +@all"
-#   engine        = "REDIS"
-
-#   authentication_mode {
-#     type      = "password"
-#     passwords = [data.aws_secretsmanager_secret_version.elasticache_default_user_password[0].secret_string]
-#   }
-# }
-
-# resource "aws_elasticache_user_group" "app_default" {
-#   count = var.create_elasticache ? 1 : 0
-
-#   user_group_id = var.name
-#   engine        = "REDIS"
-#   user_ids      = ["default", aws_elasticache_user.app_default[0].id]
-#   lifecycle {
-#     ignore_changes = [user_ids]
-#   }
-# }
-
-
 resource "aws_security_group" "elasticache" {
   count       = var.create_elasticache ? 1 : 0
   name        = "${var.name}-${var.env_name}-elasticache-security-group"
   description = "controls access to elasticache"
   vpc_id      = var.account_config.shared_vpc_id
 
-  tags = merge(
-    var.tags,
-    {
-      Name = "${var.name}-${var.env_name}-database_security_group"
-    }
-  )
+  tags = { Name = "${var.name}-${var.env_name}-database_security_group" }
 
   lifecycle {
     create_before_destroy = true

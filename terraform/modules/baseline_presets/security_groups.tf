@@ -92,7 +92,6 @@ locals {
             to_port     = 135
             protocol    = "TCP"
             cidr_blocks = flatten([
-              var.ip_addresses.active_directory_cidrs[local.ad_netbios_name].jumpservers,
               var.ip_addresses.mp_cidr[var.environment.vpc_name],
             ])
           }
@@ -102,7 +101,6 @@ locals {
             to_port     = 445
             protocol    = "TCP"
             cidr_blocks = flatten([
-              var.ip_addresses.active_directory_cidrs[local.ad_netbios_name].jumpservers,
               var.ip_addresses.mp_cidr[var.environment.vpc_name],
             ])
           }
@@ -112,8 +110,6 @@ locals {
             to_port     = 3389
             protocol    = "TCP"
             cidr_blocks = flatten([
-              var.ip_addresses.active_directory_cidrs[local.ad_netbios_name].rdgateways,
-              var.ip_addresses.active_directory_cidrs[local.ad_netbios_name].jumpservers,
               var.ip_addresses.mp_cidr[var.environment.vpc_name],
             ])
           }
@@ -123,8 +119,6 @@ locals {
             to_port     = 3389
             protocol    = "UDP"
             cidr_blocks = flatten([
-              var.ip_addresses.active_directory_cidrs[local.ad_netbios_name].rdgateways,
-              var.ip_addresses.active_directory_cidrs[local.ad_netbios_name].jumpservers,
               var.ip_addresses.mp_cidr[var.environment.vpc_name],
             ])
           }
@@ -134,7 +128,6 @@ locals {
             to_port     = 5986
             protocol    = "TCP"
             cidr_blocks = flatten([
-              var.ip_addresses.active_directory_cidrs[local.ad_netbios_name].jumpservers,
               var.ip_addresses.mp_cidr[var.environment.vpc_name],
             ])
           }
@@ -144,7 +137,6 @@ locals {
             to_port     = 65535
             protocol    = "TCP"
             cidr_blocks = flatten([
-              var.ip_addresses.active_directory_cidrs[local.ad_netbios_name].jumpservers,
               var.ip_addresses.mp_cidr[var.environment.vpc_name],
             ])
           }

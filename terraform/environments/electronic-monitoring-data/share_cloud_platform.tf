@@ -285,10 +285,14 @@ module "emd_test_tags_role" {
 data "aws_iam_policy_document" "em_dashboard_update_p1_permissions" {
   count = local.is-preproduction || local.is-production ? 1 : 0
   statement {
-    sid       = "AllowAccessToTriggerUpdateP1API"
-    effect    = "Allow"
-    actions   = ["execute-api:Invoke"]
-    resources = ["${aws_api_gateway_rest_api.update_p1_export[0].execution_arn}/*"]
+    sid     = "AllowAccessToTriggerUpdateP1API"
+    effect  = "Allow"
+    actions = ["execute-api:Invoke"]
+    resources = [
+      "${aws_api_gateway_rest_api.update_p1_export[0].execution_arn}/*",
+      "${aws_api_gateway_rest_api.ops_api.execution_arn}/*/POST/add",
+      "${aws_api_gateway_rest_api.ops_api.execution_arn}/*/POST/remove",
+    ]
   }
   statement {
     sid       = "ListAccountAliasForEnvironmentClass"
@@ -335,6 +339,25 @@ resource "aws_lakeformation_permissions" "em_data_validation_table" {
   permissions = ["DESCRIBE", "SELECT"]
   table {
     database_name = "validation${local.dbt_suffix}"
+    wildcard      = true
+  }
+}
+
+resource "aws_lakeformation_permissions" "em_data_metrics_db" {
+  count       = local.is-test || local.is-production ? 1 : 0
+  principal   = module.emd_validation_db_role[0].iam_role_arn
+  permissions = ["DESCRIBE"]
+  database {
+    name = "metrics${local.dbt_suffix}"
+  }
+}
+
+resource "aws_lakeformation_permissions" "em_data_metrics_table" {
+  count       = local.is-test || local.is-production ? 1 : 0
+  principal   = module.emd_validation_db_role[0].iam_role_arn
+  permissions = ["DESCRIBE", "SELECT"]
+  table {
+    database_name = "metrics${local.dbt_suffix}"
     wildcard      = true
   }
 }
@@ -426,6 +449,7 @@ data "aws_iam_policy_document" "em_data_validation_permissions" {
     ]
     resources = [
       "arn:aws:glue:${data.aws_region.current.name}:${local.env_account_id}:database/validation${local.dbt_suffix}",
+      "arn:aws:glue:${data.aws_region.current.name}:${local.env_account_id}:database/metrics${local.dbt_suffix}",
     ]
   }
   statement {
@@ -438,6 +462,7 @@ data "aws_iam_policy_document" "em_data_validation_permissions" {
     ]
     resources = [
       "arn:aws:glue:${data.aws_region.current.name}:${local.env_account_id}:table/validation${local.dbt_suffix}/*",
+      "arn:aws:glue:${data.aws_region.current.name}:${local.env_account_id}:table/metrics${local.dbt_suffix}/*",
     ]
   }
 }
@@ -504,10 +529,13 @@ data "aws_iam_policy_document" "em_data_api_permissions" {
 data "aws_iam_policy_document" "em_dashboard_ear_sar_permissions" {
   count = local.is-preproduction || local.is-production ? 1 : 0
   statement {
-    sid       = "AllowAccessToTriggerEARSARAPI"
-    effect    = "Allow"
-    actions   = ["execute-api:Invoke"]
-    resources = ["arn:aws:execute-api:${data.aws_region.current.name}:${local.env_account_id}:${module.ears_sars_api[0].api_gateway_id}/*"]
+    sid     = "AllowAccessToTriggerEARSARAPI"
+    effect  = "Allow"
+    actions = ["execute-api:Invoke"]
+    resources = [
+      "arn:aws:execute-api:${data.aws_region.current.name}:${local.env_account_id}:${module.ears_sars_api[0].api_gateway_id}/*",
+      "${aws_api_gateway_rest_api.ops_api.execution_arn}/v1/POST/ears-sars",
+    ]
   }
   statement {
     sid       = "ListAccountAliasForEnvironmentClass"

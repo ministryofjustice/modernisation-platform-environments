@@ -5,7 +5,7 @@ resource "aws_autoscaling_group" "cluster-scaling-group-managed" {
   name                = "${local.component_name}-${local.environment}-auto-scaling-group-managed"
   vpc_zone_identifier = data.aws_subnets.shared-private.ids
   desired_capacity    = local.application_data.accounts[local.environment].managed_ec2_desired_capacity
-  max_size            = 1
+  max_size            = local.application_data.accounts[local.environment].managed_ec2_max_size
   min_size            = 1
 
   launch_template {
@@ -82,7 +82,7 @@ resource "aws_launch_template" "ec2-launch-template-managed" {
     }
   }
 
-  user_data = base64encode(data.template_file.launch-template-managed.rendered)
+  user_data = base64encode(templatefile("${path.module}/templates/user-data.sh", { cluster_name = "${local.component_name}-${local.environment}-cluster", efs_id = aws_efs_file_system.storage.id, server = "managed", inbound_bucket = local.application_data.accounts[local.environment].inbound_s3_bucket_name, outbound_bucket = local.application_data.accounts[local.environment].outbound_s3_bucket_name, deploy_environment = local.environment }))
 
   tag_specifications {
     resource_type = "instance"
@@ -140,7 +140,7 @@ resource "aws_launch_template" "ec2-launch-template-admin" {
     }
   }
 
-  user_data = base64encode(data.template_file.launch-template-admin.rendered)
+  user_data = base64encode(templatefile("${path.module}/templates/user-data.sh", { cluster_name = "${local.component_name}-${local.environment}-cluster", efs_id = aws_efs_file_system.storage.id, server = "admin", inbound_bucket = local.application_data.accounts[local.environment].inbound_s3_bucket_name, outbound_bucket = local.application_data.accounts[local.environment].outbound_s3_bucket_name, deploy_environment = local.environment }))
 
   tag_specifications {
     resource_type = "instance"
@@ -162,29 +162,4 @@ resource "aws_launch_template" "ec2-launch-template-admin" {
     local.tags,
     { "Name" = "${local.component_name}-${local.environment}-ecs-cluster-template-admin" },
   )
-}
-
-# Datafile to generate the user-data for the EC2
-data "template_file" "launch-template-managed" {
-  template = file("${path.module}/templates/user-data.sh")
-  vars = {
-    cluster_name       = "${local.component_name}-${local.environment}-cluster"
-    efs_id             = aws_efs_file_system.storage.id
-    server             = "managed"
-    inbound_bucket     = local.application_data.accounts[local.environment].inbound_s3_bucket_name
-    outbound_bucket    = local.application_data.accounts[local.environment].outbound_s3_bucket_name
-    deploy_environment = local.environment
-  }
-}
-
-data "template_file" "launch-template-admin" {
-  template = file("${path.module}/templates/user-data.sh")
-  vars = {
-    cluster_name       = "${local.component_name}-${local.environment}-cluster"
-    efs_id             = aws_efs_file_system.storage.id
-    server             = "admin"
-    inbound_bucket     = local.application_data.accounts[local.environment].inbound_s3_bucket_name
-    outbound_bucket    = local.application_data.accounts[local.environment].outbound_s3_bucket_name
-    deploy_environment = local.environment
-  }
 }

@@ -26,7 +26,7 @@
       "enable_operational_datastore_job_access": true,
       "bastion_host_autoscale": false,
       "ec2_instance_type": "t3.small",
-      "ami_image_id": "ami-00cc4c3fee6bb6c22",
+      "ami_image_id": "",
       "setup_redshift": true,
       "setup_dms_instance": true,
       "enable_dms_replication_task": true,
@@ -103,7 +103,6 @@
         "dps-offences",
         "dps-visits",
         "dps-body-scans",
-        "dps-prisoner-property",
         "dps-prisoner-prop",
         "dps-csra"
       ],
@@ -191,6 +190,14 @@
       "enable_cp_k8s_secrets": true,
       "enable_cp_bodmis_k8s_secrets": true,
       "enable_dbt_k8s_secrets": true,
+      "enable_dbt_users": true,
+      "dbt_users": {
+        "generic": {
+          "username": "datahub_dbt_generic",
+          "grant_create_on_database": true,
+          "source_schemas": ["prisons", "probation"]
+        }
+      },
       "dpr_generic_athena_workgroup": true,
       "analytics_generic_athena_workgroup": true,
       "analytical_platform_share": [
@@ -219,7 +226,7 @@
       },
       "enable_s3_data_migrate_lambda": true,
       "create_postgres_load_generator_job": true,
-      "enable_probation_discovery_node": true,
+      "enable_probation_discovery_node": false,
       "dpr_ods_db": {
         "engine_version": "16.15"
       },
@@ -281,7 +288,7 @@
       "enable_operational_datastore_job_access": true,
       "bastion_host_autoscale": true,
       "ec2_instance_type": "t3.small",
-      "ami_image_id": "ami-00cc4c3fee6bb6c22",
+      "ami_image_id": "",
       "setup_redshift": true,
       "setup_dms_instance": true,
       "enable_dms_replication_task": true,
@@ -352,7 +359,6 @@
         "dps-offences",
         "dps-visits",
         "dps-body-scans",
-        "dps-prisoner-property",
         "dps-prisoner-prop",
         "dps-csra"
       ],
@@ -440,6 +446,14 @@
       "enable_cp_k8s_secrets": false,
       "enable_cp_bodmis_k8s_secrets": false,
       "enable_dbt_k8s_secrets": true,
+      "enable_dbt_users": false,
+      "dbt_users": {
+        "generic": {
+          "username": "datahub_dbt_generic",
+          "grant_create_on_database": true,
+          "source_schemas": ["prisons", "probation"]
+        }
+      },
       "dpr_generic_athena_workgroup": true,
       "analytics_generic_athena_workgroup": true,
       "redshift_table_expiry_days": 7,
@@ -511,7 +525,7 @@
       "enable_operational_datastore_job_access": true,
       "bastion_host_autoscale": true,
       "ec2_instance_type": "t3.small",
-      "ami_image_id": "ami-00cc4c3fee6bb6c22",
+      "ami_image_id": "",
       "setup_redshift": true,
       "setup_dms_instance": true,
       "enable_dms_replication_task": true,
@@ -584,7 +598,6 @@
         "dps-offences",
         "dps-visits",
         "dps-body-scans",
-        "dps-prisoner-property",
         "dps-prisoner-prop",
         "dps-csra"
       ],
@@ -672,6 +685,14 @@
       "enable_cp_k8s_secrets": false,
       "enable_cp_bodmis_k8s_secrets": false,
       "enable_dbt_k8s_secrets": true,
+      "enable_dbt_users": false,
+      "dbt_users": {
+        "generic": {
+          "username": "datahub_dbt_generic",
+          "grant_create_on_database": true,
+          "source_schemas": ["prisons", "probation"]
+        }
+      },
       "dpr_generic_athena_workgroup": true,
       "analytics_generic_athena_workgroup": true,
       "analytical_platform_share": [
@@ -758,7 +779,7 @@
       "enable_operational_datastore_job_access": false,
       "bastion_host_autoscale": true,
       "ec2_instance_type": "t3.small",
-      "ami_image_id": "ami-00cc4c3fee6bb6c22",
+      "ami_image_id": "",
       "setup_redshift": true,
       "setup_dms_instance": true,
       "enable_dms_replication_task": true,
@@ -829,7 +850,6 @@
         "dps-offences",
         "dps-visits",
         "dps-body-scans",
-        "dps-prisoner-property",
         "dps-prisoner-prop",
         "dps-csra"
       ],
@@ -917,6 +937,14 @@
       "enable_cp_k8s_secrets": false,
       "enable_cp_bodmis_k8s_secrets": false,
       "enable_dbt_k8s_secrets": true,
+      "enable_dbt_users": false,
+      "dbt_users": {
+        "generic": {
+          "username": "datahub_dbt_generic",
+          "grant_create_on_database": true,
+          "source_schemas": ["prisons", "probation"]
+        }
+      },
       "dpr_generic_athena_workgroup": true,
       "analytics_generic_athena_workgroup": true,
       "analytical_platform_share": [

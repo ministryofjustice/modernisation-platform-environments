@@ -40,8 +40,6 @@ resource "aws_iam_policy" "secrets_manager" {
   path        = "/"
   description = "Allow ec2 instance to read secrets"
   policy      = data.aws_iam_policy_document.secrets_manager.json
-
-  tags = local.tags
 }
 
 data "aws_iam_policy_document" "ec2_automation" {
@@ -85,8 +83,6 @@ resource "aws_iam_policy" "ec2_automation" {
   path        = "/"
   description = "Allow ec2 instance to run automation"
   policy      = data.aws_iam_policy_document.ec2_automation.json
-
-  tags = local.tags
 }
 
 locals {
@@ -225,9 +221,7 @@ resource "aws_iam_policy" "ec2_nextcloud" {
   description = "Allow ec2 instance to access NextCloud"
   policy      = data.aws_iam_policy_document.ec2_nextcloud.json
 
-  tags = merge(local.tags, {
-    Name = "${var.env_name}-ec2-nextcloud"
-  })
+  tags = { Name = "${var.env_name}-ec2-nextcloud" }
 }
 
 # AWS Backup Role

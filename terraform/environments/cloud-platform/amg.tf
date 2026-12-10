@@ -1,16 +1,14 @@
 #------------------------------------------------------------------------------
-# Amazon Managed Grafana (AMG) — centralised dashboard and alerting layer
+# Amazon Managed Grafana (AMG) — dashboard and alerting layer
 #
-# A single AMG workspace serves the whole platform (ADR-005, updated
-# 2026-09-07): it is deployed in the cloud-platform-live account in production
-# (and in cloud-platform-development for testing), and queries per-cluster
-# metrics backends (AMP workspaces and CloudWatch) as data sources. Metric data
-# stays in the source accounts; AMG is a query and visualisation layer only.
+# One AMG workspace per tier, in cloud-platform-live and cloud-platform-nonlive
+# (ADR-005, cloud-platform#8560). Each queries its own tier's AMP workspaces and
+# CloudWatch; metric data stays in the source accounts.
 #
-# BU app engineers receive read-only (Viewer) access scoped to their BU's
-# folder. Logical separation of metrics between BUs is provided by folder
-# permissions and curated data sources, per the security team's requirement
-# for default-deny visibility across BUs.
+# BU users get the workspace Viewer role, plus View (live) or Edit (non-live)
+# on their BU's folder. Metric separation between BUs is enforced by per-BU
+# data-source Query permissions (grafana-objects.tf), per the security team's
+# requirement for default-deny visibility across BUs.
 #
 # Authentication: IAM Identity Center (SSO) — aligned with ADR-004.
 #------------------------------------------------------------------------------
@@ -50,13 +48,13 @@ resource "aws_iam_role" "amg" {
 #------------------------------------------------------------------------------
 # AMG data source permissions — AMP read + CloudWatch read
 #
-# Both are granted unconditionally: the central AMG must be able to query
+# Both are granted unconditionally: each AMG workspace must be able to query
 # whichever metrics backend a cluster runs (AMP for Option A, CloudWatch for
 # Option D), and both remain in play until the ADR-005 decision gate.
 #------------------------------------------------------------------------------
 
 resource "aws_iam_role_policy" "amg_amp_read" {
-  # checkov:skip=CKV_AWS_355:AMG must query multiple AMP workspaces across BU accounts, and aps:ListWorkspaces is not resource-scopable. Per-BU resource scoping via dedicated data-source assume-roles is tracked in cloud-platform#8509 (BU metric isolation).
+  # checkov:skip=CKV_AWS_355:AMG must query multiple AMP workspaces, and aps:ListWorkspaces is not resource-scopable. Cross-account BU AMP access is scoped per BU via the amg-amp-query assume-roles (amg_bu_amp_assume, cloud-platform#8509).
   count = local.enable_amg ? 1 : 0
 
   name = "amp-query"
