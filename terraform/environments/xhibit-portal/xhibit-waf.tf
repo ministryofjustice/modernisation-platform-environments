@@ -1,5 +1,5 @@
 module "waf" {
-  source                   = "git::https://github.com/ministryofjustice/modernisation-platform-terraform-aws-waf?ref=178c6b090cb6ab3b32277795deb2939ea699fd33" # v2.1.0
+  source                   = "git::https://github.com/ministryofjustice/modernisation-platform-terraform-aws-waf?ref=c1bc86d18d582a1dbac6e573a6fb4dd81bf376e2" # v2.2.0
   enable_ddos_protection   = true
   ddos_rate_limit          = 3000
   block_non_uk_traffic     = true
@@ -27,6 +27,27 @@ module "waf" {
     AWSManagedRulesLinuxRuleSet          = 14
     AWSManagedRulesBotControlRuleSet     = 15
   }
+
+  # Temporary protection for CVE-2026-142748 while Windows patching is arranged.
+  # Count the other Windows rules so this change only enforces the CVE rule.
+  additional_managed_rules = [{
+    name            = "AWSManagedRulesWindowsRuleSet"
+    vendor_name     = "AWS"
+    version         = "Version_2.7"
+    priority        = 16
+    override_action = "none"
+    rule_action_overrides = {
+      ASPNetDynamicCompilationRCE_URIPATH = "block"
+      WindowsShellCommands_HEADER         = "count"
+      WindowsShellCommands_QUERYARGUMENTS = "count"
+      WindowsShellCommands_QUERYSTRING    = "count"
+      WindowsShellCommands_URIPATH        = "count"
+      WindowsShellCommands_BODY           = "count"
+      PowerShellCommands_COOKIE           = "count"
+      PowerShellCommands_QUERYARGUMENTS   = "count"
+      PowerShellCommands_BODY             = "count"
+    }
+  }]
 
   core_logging_account_id = local.environment_management.account_ids["core-logging-production"]
 
