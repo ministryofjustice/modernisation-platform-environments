@@ -12,6 +12,11 @@ terraform {
       version = "2.8.1"
       source  = "hashicorp/archive"
     }
+    template = {
+      version = "2.2.0"
+      source  = "hashicorp/template"
+    }
+
   }
   required_version = "~> 1.10"
 }
