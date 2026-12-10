@@ -1,6 +1,6 @@
 locals {
   name      = "laa-data-factory"
-  databases = ["aws-athena-query-results", "raw", "processedraw", "staging", "intermediate", "datamarts", "derived", "pda-raw"]
+  databases = ["aws-athena-query-results", "raw", "processedraw", "staging", "intermediate", "datamarts", "derived", "pda-raw", "sabc_raw", "sabc_processedraw", "staging_sabc", "sabc_intermediate", "sabc_datamarts", "sabc_derived", "pda_raw"]
   environments = {
     development = {
       lakeformation_admins = [
