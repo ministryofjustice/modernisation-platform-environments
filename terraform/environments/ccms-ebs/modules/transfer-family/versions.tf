@@ -5,7 +5,7 @@ terraform {
       version = "1.49.0"
     }
     null = {
-      version = "~> 3.2"
+      version = "3.3.2"
       source  = "hashicorp/null"
     }
   }
