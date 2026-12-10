@@ -21,5 +21,6 @@ terraform {
       version = "3.2.4"
     }
   }
-  required_version = "1.17.3"
+  # The pipeline doesn't use this version as it use workflow version
+  required_version = "1.0.0"
 }
