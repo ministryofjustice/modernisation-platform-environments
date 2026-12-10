@@ -114,31 +114,61 @@ class TestSettledTableStatistics(unittest.TestCase):
         self.assertEqual(table_statistics.call_count, main.SETTLE_ATTEMPTS)
 
 
-class TestDmsCostLine(unittest.TestCase):
+class TestCostLines(unittest.TestCase):
+    @staticmethod
+    def day(date, **amounts):
+        return {
+            "TimePeriod": {"Start": date},
+            "Groups": [
+                {"Keys": [main.COST_SERVICES[label]], "Metrics": {"UnblendedCost": {"Amount": amount}}}
+                for label, amount in amounts.items()
+            ],
+        }
+
     @mock.patch.object(main, "ce")
-    def test_formats_yesterday_and_month_to_date(self, ce):
+    def test_formats_yesterday_change_and_month_to_date_per_service(self, ce):
         ce.get_cost_and_usage.return_value = {
             "ResultsByTime": [
-                {"Total": {"UnblendedCost": {"Amount": "14.10"}}},
-                {"Total": {"UnblendedCost": {"Amount": "14.20"}}},
+                self.day("2026-11-23", DMS="14.10", S3="16.50", GuardDuty="1.30"),
+                self.day("2026-11-24", DMS="14.20", S3="16.40", CloudWatch="10.36"),
             ]
         }
 
         self.assertEqual(
-            main.dms_cost_line(TODAY),
-            "💷 DMS cost yesterday: $14.20 · November to date: $28.30",
+            main.cost_lines(TODAY),
+            [
+                "💷 Cost yesterday (vs day before) · November to date",
+                "    • CloudWatch: $10.36 (+$10.36) · $10.36",
+                "    • CloudTrail: $0.00 (+$0.00) · $0.00",
+                "    • S3: $16.40 (-$0.10) · $32.90",
+                "    • Backup: $0.00 (+$0.00) · $0.00",
+                "    • GuardDuty: $0.00 (-$1.30) · $1.30",
+                "    • DMS: $14.20 (+$0.10) · $28.30",
+            ],
         )
         self.assertEqual(ce.get_cost_and_usage.call_args.kwargs["TimePeriod"], {"Start": "2026-11-01", "End": "2026-11-25"})
+
+    @mock.patch.object(main, "ce")
+    def test_first_of_month_compares_with_previous_month_but_totals_only_this_month(self, ce):
+        ce.get_cost_and_usage.return_value = {
+            "ResultsByTime": [self.day("2026-11-30", DMS="14.00"), self.day("2026-12-01", DMS="14.50")]
+        }
+
+        lines = main.cost_lines(datetime(2026, 12, 2, tzinfo=timezone.utc))
+
+        self.assertEqual(lines[0], "💷 Cost yesterday (vs day before) · December to date")
+        self.assertEqual(lines[-1], "    • DMS: $14.50 (+$0.50) · $14.50")
+        self.assertEqual(ce.get_cost_and_usage.call_args.kwargs["TimePeriod"], {"Start": "2026-11-30", "End": "2026-12-02"})
 
     @mock.patch.object(main, "ce")
     def test_omitted_when_cost_explorer_fails(self, ce):
         ce.get_cost_and_usage.side_effect = RuntimeError("AccessDenied")
 
-        self.assertIsNone(main.dms_cost_line(TODAY))
+        self.assertEqual(main.cost_lines(TODAY), [])
 
 
 class TestDigest(unittest.TestCase):
-    @mock.patch.object(main, "dms_cost_line", return_value="💷 DMS cost yesterday: $14.20 · November to date: $28.30")
+    @mock.patch.object(main, "cost_lines", return_value=["💷 Cost yesterday · November to date", "    • DMS: $14.20 · $28.30"])
     @mock.patch.object(main, "publish")
     @mock.patch.object(main, "metric_values")
     @mock.patch.object(main, "table_statistics")
@@ -173,7 +203,8 @@ class TestDigest(unittest.TestCase):
             publish.call_args[0][0],
             [
                 "📋 DMS daily summary 2026-11-25",
-                "💷 DMS cost yesterday: $14.20 · November to date: $28.30",
+                "💷 Cost yesterday · November to date",
+                "    • DMS: $14.20 · $28.30",
                 "",
                 "⚠️ tariff-production (cica-ap-tariff-production-full-load)",
                 "Finished 01:00 UTC in 30m (usual 20m), 900 rows, 2 tables",
