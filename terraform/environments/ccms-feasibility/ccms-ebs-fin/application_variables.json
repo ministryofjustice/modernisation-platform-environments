@@ -1,0 +1,60 @@
+{
+  "accounts": {
+    "development": {
+      "key_name": "",
+      "ec2_instance_type_ebsdb": "m5d.4xlarge",
+      "ebsdb_ami_id": "ami-099f1ece0115a78b1",
+      "ec2_instance_type_ebsapps": "m5d.2xlarge",
+      "ebsapps_count": 2,
+      "ebsapps_ami_ids": ["ami-099f1ece0115a78b1", "ami-099f1ece0115a78b1"],
+      "tg_apps_port": 8000,
+      "ebs_size_ebsdb_swap": 20,
+      "ebs_iops_ebsdb_swap": 3000,
+      "ebs_size_ebsdb_techst": 200,
+      "ebs_size_ebsdb_arch": 500,
+      "ebs_size_ebsdb_dbf01": 4000,
+      "ebs_iops_ebsdb_dbf01": 3000,
+      "ebs_size_ebsdb_dbf02": 6000,
+      "ebs_iops_ebsdb_dbf02": 3000,
+      "ebs_size_ebsdb_dbf03": 3000,
+      "ebs_iops_ebsdb_dbf03": 3000,
+      "ebs_size_ebsdb_dbf04": 2000,
+      "ebs_iops_ebsdb_dbf04": 3000,
+      "ebs_size_ebsdb_redoA": 100,
+      "ebs_size_ebsdb_backup": 9000,
+      "ebs_size_ebsdb_redoB": 50,
+      "ebs_size_ebsdb_diag": 50,
+      "ebs_size_ebsdb_home": 25,
+      "ebs_size_ebsdb_temp": 25,
+
+      "ebs_snapshots_ebsdb": {
+        "swap": "snap-05a74c06f4c50aafd",
+        "dbf01": "snap-0074645b0d2995b0f",
+        "dbf02": "snap-03f55f51a5e9dbcab",
+        "dbf03": "snap-063e156f42dca286e",
+        "techst": "snap-069b3af454bdf1728",
+        "arch": "snap-01de8dfb99d15cb38",
+        "redoA": "snap-0a4fdb0a9d8f799f8",
+        "backup": "snap-041b8ba26eb2882dd",
+        "redoB": "snap-0ede57234048a245c",
+        "diag": "snap-0e4fa22afe46d2817",
+        "home": "snap-0000e2f794de16ae9",
+        "temp": "snap-0a0762a4d8ecc0bcb",
+        "dbf04": "snap-0ff8181db5f31808c"
+      },
+
+      "ebsapps_swap_size": 20,
+      "ebsapps_temp_size": 25,
+      "ebs_snapshots_ebsapps": [
+        { "swap": "snap-0d4c04684a201caa6", "temp": "snap-0dda9c1e6e5ccd70f", "home": "snap-028be221e8e6da3a9" },
+        { "swap": "snap-054b87524b2ab9e03", "temp": "snap-04e397cfd914674e8", "home": "snap-0b1258548529d2160" }
+      ],
+
+      "lz_aws_workspace_nonprod_prod": "10.200.0.0/19",
+      "mojo_devices": "10.184.0.0/14",
+      "dom1_devices": "10.172.68.144/29",
+      "moj_wifi": "10.148.0.0/14",
+      "cloud_platform_subnet": "172.20.0.0/16"
+    }
+  }
+}
