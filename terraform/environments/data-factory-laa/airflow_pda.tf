@@ -227,9 +227,9 @@ resource "aws_lakeformation_permissions" "airflow_pda_source_database" {
   }
 }
 
-# lake formation: athena resolves unqualified names against "default"
 resource "aws_lakeformation_permissions" "airflow_pda_default_database" {
-  count = local.airflow_pda_enabled ? 1 : 0
+  # Only test has a default Glue database.
+  count = local.is-test ? 1 : 0
 
   principal   = aws_iam_role.airflow_pda[0].arn
   permissions = ["DESCRIBE"]
