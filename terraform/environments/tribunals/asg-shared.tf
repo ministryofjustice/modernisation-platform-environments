@@ -168,7 +168,7 @@ resource "aws_launch_template" "tribunals-all-lt" {
   update_default_version = true
 
   lifecycle {
-    ignore_changes = [default_version, image_id]
+    ignore_changes = [default_version]
   }
 
   iam_instance_profile {
@@ -179,7 +179,7 @@ resource "aws_launch_template" "tribunals-all-lt" {
     device_name = "/dev/sda1"
 
     ebs {
-      volume_size = 120
+      volume_size = 250
       volume_type = "gp2"
       encrypted   = true
     }
@@ -224,7 +224,7 @@ resource "aws_launch_template" "tribunals-backup-lt" {
     device_name = "/dev/sda1"
 
     ebs {
-      volume_size = 120
+      volume_size = 250
       volume_type = "gp2"
       encrypted   = true
     }

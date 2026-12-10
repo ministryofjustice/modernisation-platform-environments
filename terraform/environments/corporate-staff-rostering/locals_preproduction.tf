@@ -243,6 +243,7 @@ locals {
           oracle-sids         = "PPIWFM"
           pre-migration       = "PPCDL00019"
           server-type         = "csr-db"
+          update-ssm-agent    = "patchgroup1"
         })
       })
 

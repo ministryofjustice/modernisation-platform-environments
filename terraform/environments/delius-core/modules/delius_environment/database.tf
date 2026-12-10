@@ -98,7 +98,6 @@ module "oracle_db_standby" {
   }
   db_type         = "standby"
   db_suffix       = "db"
-  server_type_tag = "delius_core_db"
 
   count          = var.db_config.standby_count
   db_count_index = count.index + 1
