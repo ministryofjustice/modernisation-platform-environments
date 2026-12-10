@@ -37,7 +37,7 @@ module "waf" {
       version               = "Version_2.7"
       override_action       = "none"
       rule_action_overrides = { ASPNetDynamicCompilationRCE_URIPATH = "block" }
-      priority              = 16
+      priority              = 0 # before the NCSC allow list at priority 1, so allowed IPs are still checked
     }
   ]
 
