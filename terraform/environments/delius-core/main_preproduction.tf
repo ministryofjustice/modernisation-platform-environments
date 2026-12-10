@@ -87,5 +87,7 @@ module "environment_preprod" {
   env_name_to_dms_config_map = local.env_name_to_dms_config_map
 
   db_backup_config = local.db_backup_config_preprod
+
+  enable_xsiam_cloudwatch_logs = true
 }
 

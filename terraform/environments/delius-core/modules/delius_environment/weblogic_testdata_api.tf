@@ -75,7 +75,6 @@ module "weblogic_testdata_api" {
   enable_platform_backups = var.enable_platform_backups
 
   platform_vars = var.platform_vars
-  tags          = var.tags
 }
 
 resource "aws_launch_template" "weblogic_testdata_api" {

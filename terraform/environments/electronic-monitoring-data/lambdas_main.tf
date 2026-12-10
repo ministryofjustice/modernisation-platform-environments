@@ -186,6 +186,25 @@ module "mdss_raw_file_stager" {
   }
 }
 
+module "gems_raw_file_stager" {
+  source                         = "./modules/lambdas"
+  function_name                  = "gems_raw_file_stager"
+  image_name                     = "copy_data"
+  is_image                       = true
+  role_name                      = aws_iam_role.copy_mdss_data.name
+  role_arn                       = aws_iam_role.copy_mdss_data.arn
+  memory_size                    = 1024
+  timeout                        = 900
+  security_group_ids             = [aws_security_group.lambda_generic.id]
+  subnet_ids                     = data.aws_subnets.shared-private.ids
+  reserved_concurrent_executions = 1000
+  core_shared_services_id        = local.environment_management.account_ids["core-shared-services-production"]
+  production_dev                 = local.is-production ? "prod" : "dev"
+  environment_variables = {
+    DESTINATION_BUCKET = module.s3-raw-formatted-data-bucket.bucket.id
+  }
+}
+
 #-----------------------------------------------------------------------------------
 # Clean after MDSS load
 #-----------------------------------------------------------------------------------
@@ -328,6 +347,42 @@ module "load_mdss_lambda" {
     STUCK_STARTED_MINUTES                   = "60"
     AUTO_REDRIVE_TRANSIENT_COOLDOWN_MINUTES = "60"
     AUTO_REDRIVE_UNKNOWN_COOLDOWN_MINUTES   = "60"
+  }
+}
+
+#-----------------------------------------------------------------------------------
+# dlt load gems
+#-----------------------------------------------------------------------------------
+
+
+module "load_gems_lambda" {
+  source                         = "./modules/lambdas"
+  is_image                       = true
+  function_name                  = "load_gems"
+  role_name                      = aws_iam_role.load_gems.name
+  role_arn                       = aws_iam_role.load_gems.arn
+  handler                        = "load_gems.handler"
+  memory_size                    = 10240
+  timeout                        = 900
+  reserved_concurrent_executions = 500
+  ephemeral_storage_size         = 10240
+  core_shared_services_id        = local.environment_management.account_ids["core-shared-services-production"]
+  production_dev                 = local.is-production ? "prod" : local.is-preproduction ? "preprod" : local.is-test ? "test" : "dev"
+  security_group_ids             = [aws_security_group.lambda_generic.id]
+  subnet_ids                     = data.aws_subnets.shared-private.ids
+  cloudwatch_retention_days      = 7
+  environment_variables = {
+    ATHENA_QUERY_BUCKET     = module.s3-athena-bucket.bucket.id
+    ACCOUNT_NUMBER          = data.aws_caller_identity.current.account_id
+    STAGING_BUCKET          = module.s3-create-a-derived-table-bucket.bucket.id
+    ENVIRONMENT_NAME        = local.environment_shorthand
+    CLEANUP_QUEUE_URL       = aws_sqs_queue.clean_dlt_load_queue.id
+    SNS_TOPIC_ARN           = aws_sns_topic.emds_alerts.arn
+    MAX_RECEIVE_COUNT       = tostring(local.load_sqs_max_receive_count)
+    SCHEMA_BUCKET           = module.s3-metadata-bucket.bucket.id
+    SCHEMA_PATH             = "schemas/allied/gems/",
+    MOD_PLAT_ACCOUNT_ALIAS  = terraform.workspace
+    MOD_PLAT_ACCOUNT_NUMBER = local.env_account_id
   }
 }
 
@@ -500,10 +555,12 @@ module "live_feed_daily_handover" {
 
     LOAD_MDSS_QUEUE_NAME = module.load_mdss_event_queue.sqs_queue.name
     LOAD_FMS_QUEUE_NAME  = module.load_fms_event_queue.sqs_queue.name
+    LOAD_GEMS_QUEUE_NAME = module.load_gems_event_queue.sqs_queue.name
 
     LOAD_MDSS_DLQ_NAME = module.load_mdss_event_queue.sqs_dlq.name
     CLEAN_DLT_DLQ_NAME = aws_sqs_queue.clean_dlt_load_dlq.name
     LOAD_FMS_DLQ_NAME  = module.load_fms_event_queue.sqs_dlq.name
+    LOAD_GEMS_DLQ_NAME = module.load_gems_event_queue.sqs_dlq.name
 
     PROCESS_LANDING_BUCKET_FILES_FMS_GENERAL_DLQ_NAME  = local.live_feed_dlq_names.process_landing_bucket_files_fms_general
     PROCESS_LANDING_BUCKET_FILES_FMS_HO_DLQ_NAME       = local.live_feed_dlq_names.process_landing_bucket_files_fms_ho
@@ -512,6 +569,8 @@ module "live_feed_daily_handover" {
     PROCESS_LANDING_BUCKET_FILES_MDSS_GENERAL_DLQ_NAME  = local.live_feed_dlq_names.process_landing_bucket_files_mdss_general
     PROCESS_LANDING_BUCKET_FILES_MDSS_HO_DLQ_NAME       = local.live_feed_dlq_names.process_landing_bucket_files_mdss_ho
     PROCESS_LANDING_BUCKET_FILES_MDSS_SPECIALS_DLQ_NAME = local.live_feed_dlq_names.process_landing_bucket_files_mdss_specials
+
+    PROCESS_LANDING_BUCKET_FILES_GEMS_GENERAL_DLQ_NAME = local.live_feed_dlq_names.process_landing_bucket_files_gems_general
 
     SCAN_DLQ_NAME                   = local.live_feed_dlq_names.scan
     PROCESS_FMS_METADATA_DLQ_NAME   = local.live_feed_dlq_names.process_fms_metadata
@@ -539,6 +598,10 @@ module "live_feed_daily_handover" {
 
     FMS_DASHBOARD_NAME = (
       "fms-ops-${local.environment_shorthand}"
+    )
+
+    GEMS_DASHBOARD_NAME = (
+      "gems-ops-${local.environment_shorthand}"
     )
 
     LANDING_DASHBOARD_NAME = (
@@ -783,6 +846,41 @@ module "mdss_load_redrive_controller" {
 }
 
 #-----------------------------------------------------------------------------------
+# MDSS received-files reconciler (scheduled scan backstop)
+#-----------------------------------------------------------------------------------
+
+module "mdss_received_files_reconciler" {
+  source                         = "./modules/lambdas"
+  is_image                       = true
+  function_name                  = "mdss_received_files_reconciler"
+  image_name                     = "mdss_received_files_reconciler"
+  handler                        = "mdss_received_files_reconciler.handler"
+  role_name                      = aws_iam_role.mdss_received_files_reconciler.name
+  role_arn                       = aws_iam_role.mdss_received_files_reconciler.arn
+  memory_size                    = 512
+  timeout                        = 300
+  reserved_concurrent_executions = 1
+
+  core_shared_services_id = local.environment_management.account_ids["core-shared-services-production"]
+  production_dev          = local.is-production ? "prod" : local.is-preproduction ? "preprod" : local.is-test ? "test" : "dev"
+
+  security_group_ids = [aws_security_group.lambda_generic.id]
+  subnet_ids         = data.aws_subnets.shared-private.ids
+
+  environment_variables = {
+    ENVIRONMENT_NAME              = local.environment_shorthand
+    RECEIVED_FILES_BUCKET         = module.s3-received-files-bucket.bucket.id
+    SCAN_QUEUE_URL                = module.virus_scan_file_sqs.sqs_queue.id
+    MDSS_RECEIVED_MANIFEST_BUCKET = module.s3-metadata-bucket.bucket.id
+    MDSS_RECEIVED_MANIFEST_PREFIX = "mdss-received-manifest/current"
+    MDSS_PREFIX                   = "allied/mdss/"
+    MIN_OBJECT_AGE_MINUTES        = "20"
+    REDRIVE_COOLDOWN_MINUTES      = "10"
+    MAX_REDRIVE_ATTEMPTS          = "2"
+  }
+}
+
+#-----------------------------------------------------------------------------------
 # Create P1 Export
 #-----------------------------------------------------------------------------------
 
@@ -998,6 +1096,22 @@ module "merge_ac_position" {
   }
 }
 
+#-----------------------------------------------------------------------------------
+# EMDI test tag allowlist
+#-----------------------------------------------------------------------------------
+
+resource "aws_secretsmanager_secret" "emdi_test_tag_allowlist" {
+  #checkov:skip=CKV2_AWS_57: Allowlist identifiers are updated manually when required
+  #checkov:skip=CKV_AWS_149: AWS managed encryption is sufficient for this test secret
+  count = local.is-test ? 1 : 0
+
+  name                    = "emdi-test-tag-allowlist-${local.environment_shorthand}"
+  description             = "Approved EMDI test tag identifiers"
+  recovery_window_in_days = 7
+
+  tags = local.tags
+}
+
 module "merge_emdi_position" {
   count                          = 1
   source                         = "./modules/lambdas"
@@ -1014,10 +1128,15 @@ module "merge_emdi_position" {
   security_group_ids             = [aws_security_group.lambda_generic.id]
   subnet_ids                     = data.aws_subnets.shared-private.ids
   cloudwatch_retention_days      = 7
-  environment_variables = {
-    MOD_PLAT_ACCOUNT_ALIAS  = terraform.workspace
-    MOD_PLAT_ACCOUNT_NUMBER = local.env_account_id
-  }
+  environment_variables = merge(
+    {
+      MOD_PLAT_ACCOUNT_ALIAS  = terraform.workspace
+      MOD_PLAT_ACCOUNT_NUMBER = local.env_account_id
+    },
+    local.is-test ? {
+      EMDI_TEST_TAG_ALLOWLIST_SECRET_ARN = aws_secretsmanager_secret.emdi_test_tag_allowlist[0].arn
+    } : {},
+  )
 }
 
 #-----------------------------------------------------------------------------------
@@ -1176,6 +1295,7 @@ locals {
     PLV2QS6 = "lucy-astley-jones"
     PREPU2L = "mrixson-moj"
     PY6LVCP = "gwionap"
+    PYPRPTZ = "joelpaull"
   }
 }
 
@@ -1259,7 +1379,7 @@ module "live_feed_incident_manager" {
 #-----------------------------------------------------------------------------------
 
 module "trigger_api_integration" {
-  count                   = local.is-development || local.is-test || local.is-preproduction ? 1 : 0
+  count                   = 1
   source                  = "./modules/lambdas"
   is_image                = true
   function_name           = "trigger_cpr_job"
@@ -1274,7 +1394,7 @@ module "trigger_api_integration" {
   subnet_ids              = data.aws_subnets.shared-private.ids
 
   environment_variables = {
-    API_BASE_URL     = local.is-development || local.is-test ? "https://electronic-monitoring-data-person-match-api-dev.internal-non-prod.cloud-platform.service.justice.gov.uk" : local.is-preproduction ? "https://electronic-monitoring-data-person-match-api-preprod.internal-non-prod.cloud-platform.service.justice.gov.uk" : ""
+    API_BASE_URL     = local.is-development || local.is-test ? "https://electronic-monitoring-data-person-match-api-dev.internal-non-prod.cloud-platform.service.justice.gov.uk" : local.is-preproduction ? "https://electronic-monitoring-data-person-match-api-preprod.internal-non-prod.cloud-platform.service.justice.gov.uk" : "https://electronic-monitoring-data-person-match-api.internal.cloud-platform.service.justice.gov.uk"
     ENVIRONMENT_NAME = local.environment_shorthand
   }
 }
@@ -1695,7 +1815,7 @@ module "poll_dlt_iceberg_maintenance" {
 }
 
 module "register_athena" {
-  count                          = local.is-production ? 0 : 1
+  count                          = 1
   source                         = "./modules/lambdas"
   is_image                       = true
   function_name                  = "register_athena"

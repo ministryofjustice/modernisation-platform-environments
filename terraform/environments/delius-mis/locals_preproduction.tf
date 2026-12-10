@@ -69,10 +69,7 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = merge(
-        local.tags,
-        { backup = true }
-      )
+      tags = { backup = true }
     }
   }
 
@@ -100,10 +97,7 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = merge(
-        local.tags,
-        { backup = true }
-      )
+      tags = { backup = true }
     }
   }
 
@@ -131,10 +125,7 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = merge(
-        local.tags,
-        { backup = true }
-      )
+      tags = { backup = true }
     }
   }
 
@@ -179,10 +170,7 @@ locals {
         hostname_type                        = "resource-name"
       }
 
-      tags = merge(
-        local.tags,
-        { backup = true }
-      )
+      tags = { backup = true }
     }
   }
 
@@ -223,11 +211,7 @@ locals {
         hostname_type                        = "resource-name"
       }
 
-      tags = merge(
-        local.tags,
-        { backup = true
-        }
-      )
+      tags = { backup = true }
     }
   }
 
@@ -272,10 +256,7 @@ locals {
         hostname_type                        = "resource-name"
       }
 
-      tags = merge(
-        local.tags,
-        { backup = true }
-      )
+      tags = { backup = true }
     }
   }
 
@@ -382,19 +363,22 @@ locals {
       "business_unit_kms_key_access" = aws_iam_policy.business_unit_kms_key_access
     }
 
+    ebs_volume_root_name = "/dev/sda1"
+
     ebs_volumes = {
-      "/dev/sdb" = { label = "app", size = 200 } # /u01
-      "/dev/sdc" = { label = "app", size = 100 } # /u02
-      "/dev/sdd" = { label = "data" }            # DATA
-      "/dev/sde" = { label = "data" }            # DATA
-      "/dev/sdf" = { label = "data" }            # DATA
-      "/dev/sdg" = { label = "data" }            # DATA
-      "/dev/sdh" = { label = "data" }            # DATA
-      "/dev/sdi" = { label = "flash" }           # FLASH
-      "/dev/sdj" = { label = "flash" }           # FLASH
-      "/dev/sdk" = { label = "flash" }           # FLASH
-      "/dev/sdl" = { label = "flash" }           # FLASH
-      "/dev/sds" = { label = "swap" }
+      "/dev/sda1" = { label = "root", size = 50 } # ROOT
+      "/dev/sdb"  = { label = "app", size = 200 } # /u01
+      "/dev/sdc"  = { label = "app", size = 100 } # /u02
+      "/dev/sdd"  = { label = "data" }            # DATA
+      "/dev/sde"  = { label = "data" }            # DATA
+      "/dev/sdf"  = { label = "data" }            # DATA
+      "/dev/sdg"  = { label = "data" }            # DATA
+      "/dev/sdh"  = { label = "data" }            # DATA
+      "/dev/sdi"  = { label = "flash" }           # FLASH
+      "/dev/sdj"  = { label = "flash" }           # FLASH
+      "/dev/sdk"  = { label = "flash" }           # FLASH
+      "/dev/sdl"  = { label = "flash" }           # FLASH
+      "/dev/sds"  = { label = "swap" }
     }
     ebs_volume_config = {
       app = {

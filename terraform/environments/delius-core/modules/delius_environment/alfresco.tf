@@ -9,7 +9,6 @@ module "alfresco_efs" {
   kms_key_arn                     = var.account_config.kms_keys.general_shared
   throughput_mode                 = "elastic"
   provisioned_throughput_in_mibps = null
-  tags                            = var.tags
   enable_platform_backups         = false
 
   vpc_id       = var.account_config.shared_vpc_id
@@ -72,7 +71,6 @@ module "alfresco_sfs_ecs" {
   cluster_security_group_id = aws_security_group.cluster.id
 
   bastion_sg_id = module.bastion_linux.bastion_security_group
-  tags          = var.tags
 
   platform_vars   = var.platform_vars
   container_image = "ghcr.io/ministryofjustice/hmpps-delius-alfresco-shared-file-store:2.1.2-4"
@@ -214,7 +212,6 @@ resource "aws_security_group" "alfresco_sfs_alb" {
   name        = "${var.env_name}-alf-sfs-alb"
   description = "controls access to and from alfresco sfs load balancer"
   vpc_id      = var.account_config.shared_vpc_id
-  tags        = local.tags
   lifecycle {
     create_before_destroy = true
   }

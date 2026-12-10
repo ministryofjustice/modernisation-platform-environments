@@ -3,11 +3,11 @@
 # Sample data
 # tags demonstrate inheritance due to merges in the module
 locals {
-
   environment_config_test = {
     migration_environment_private_cidr     = ["10.162.8.0/22", "10.162.4.0/22", "10.162.0.0/22"]
     migration_environment_vpc_cidr         = "10.162.0.0/20"
     migration_environment_db_cidr          = ["10.162.14.0/25", "10.162.13.0/24", "10.162.12.0/24"]
+    cortex_broker_cidrs                    = []
     migration_environment_full_name        = "del-test"
     migration_environment_abbreviated_name = "del"
     migration_environment_short_name       = "test"
@@ -110,7 +110,7 @@ locals {
     }
 
     ldap = {
-      image_tag        = "6.2.4-latest"
+      image_tag        = "6.10.1-44522887123-1"
       container_port   = 389
       slapd_log_level  = "conns,config,stats,stats2"
       container_cpu    = 2048

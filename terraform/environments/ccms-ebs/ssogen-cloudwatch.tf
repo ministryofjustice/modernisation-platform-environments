@@ -5,6 +5,7 @@ resource "aws_cloudwatch_log_group" "ssogen_groups" {
   for_each          = local.ssogen_enabled ? local.application_data.ssogen_cw_log_groups : {}
   name              = each.key
   retention_in_days = each.value.retention_days
+  kms_key_id        = aws_kms_key.cloudwatch_logs.arn
 
   tags = merge(
     local.tags,
@@ -20,11 +21,13 @@ resource "aws_ssm_parameter" "ssogen_1_cw_agent_config" {
   name        = "ssogen-1-cloud-watch-config"
   type        = "String"
   value = templatefile("./templates/cw_agent_config_ssogen.json", {
-    ADMIN_LOG_PATH_1   = "/u01/shared/product/runtime/Domain/aserver/domains/EAGDomain/servers/AdminServer/logs/*.log"
-    ADMIN_LOG_PATH_2   = "/u01/shared/product/runtime/Domain/aserver/domains/EAGDomain/servers/AdminServer/logs/*.out"
+    ADMIN_LOG_PATH_1   = "/u01/shared/product/runtime/Domain/aserver/domains/EAGDomain/servers/AdminServer/logs/AdminServer.log"
+    ADMIN_LOG_PATH_2   = "/u01/shared/product/runtime/Domain/aserver/domains/EAGDomain/servers/AdminServer/logs/AdminServer.out"
+    ADMIN_LOG_PATH_3   = "/u01/shared/product/runtime/Domain/aserver/domains/EAGDomain/servers/AdminServer/logs/EAGDomain.log"
     OHS_LOG_PATH       = "/u01/product/runtime/Domain/mserver/instances/OHS_inst1/diagnostics/logs/OHS/ohs1/*?log"
-    MSERVER_LOG_PATH_1 = "/u01/product/runtime/Domain/mserver/domains/EAGDomain/servers/WLS_EAG1/logs/WLS_EAG*"
+    MSERVER_LOG_PATH_1 = "/u01/product/runtime/Domain/mserver/domains/EAGDomain/servers/WLS_EAG1/logs/*.out"
     MSERVER_LOG_PATH_2 = "/u01/product/runtime/Domain/mserver/domains/EAGDomain/servers/WLS_EAG1/logs/access.log"
+    MSERVER_LOG_PATH_3 = "/u01/product/runtime/Domain/mserver/domains/EAGDomain/servers/WLS_EAG1/logs/WLS_EAG1.log"
   })
 
   tags = merge(local.tags,
@@ -43,11 +46,13 @@ resource "aws_ssm_parameter" "ssogen_2_cw_agent_config" {
   name        = "ssogen-2-cloud-watch-config"
   type        = "String"
   value = templatefile("./templates/cw_agent_config_ssogen.json", {
-    ADMIN_LOG_PATH_1   = "/u01/shared/product/runtime/Domain/aserver/domains/EAGDomain/servers/AdminServer/logs/*.log"
-    ADMIN_LOG_PATH_2   = "/u01/shared/product/runtime/Domain/aserver/domains/EAGDomain/servers/AdminServer/logs/*.out"
+    ADMIN_LOG_PATH_1   = "/u01/shared/product/runtime/Domain/aserver/domains/EAGDomain/servers/AdminServer/logs/AdminServer.log"
+    ADMIN_LOG_PATH_2   = "/u01/shared/product/runtime/Domain/aserver/domains/EAGDomain/servers/AdminServer/logs/AdminServer.out"
+    ADMIN_LOG_PATH_3   = "/u01/shared/product/runtime/Domain/aserver/domains/EAGDomain/servers/AdminServer/logs/EAGDomain.log"
     OHS_LOG_PATH       = "/u01/product/runtime/Domain/mserver/instances/OHS_inst2/diagnostics/logs/OHS/ohs2/*?log"
-    MSERVER_LOG_PATH_1 = "/u01/product/runtime/Domain/mserver/domains/EAGDomain/servers/WLS_EAG2/logs/WLS_EAG*"
+    MSERVER_LOG_PATH_1 = "/u01/product/runtime/Domain/mserver/domains/EAGDomain/servers/WLS_EAG2/logs/*.out"
     MSERVER_LOG_PATH_2 = "/u01/product/runtime/Domain/mserver/domains/EAGDomain/servers/WLS_EAG2/logs/access.log"
+    MSERVER_LOG_PATH_3 = "/u01/product/runtime/Domain/mserver/domains/EAGDomain/servers/WLS_EAG2/logs/WLS_EAG2.log"
   })
 
   tags = merge(local.tags,

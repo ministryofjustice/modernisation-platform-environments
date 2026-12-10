@@ -50,12 +50,13 @@ module "eks" {
         }
       }
     }
-    ## MP Environments Actions (github-actions-plan) access to cluster
+    ## MP Environments Actions (github-actions-plan) read-only access to cluster.
+    ## Plans run PR-authored code, so this role must not have write access.
     github-actions-plan = {
       principal_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/github-actions-plan"
       policy_associations = {
-        eks-admin = {
-          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+        eks-view = {
+          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSAdminViewPolicy"
           access_scope = {
             type = "cluster"
           }
@@ -87,7 +88,20 @@ module "eks" {
         }
       }
     }
-  } : {})
+    } : {}, {
+    wiz-access = {
+      principal_arn = "arn:aws:iam::${local.environment_management.account_ids[local.cp_vpc_name]}:role/WizAccess-Role"
+      user_name     = "arn:aws:sts::${local.environment_management.account_ids[local.cp_vpc_name]}:assumed-role/WizAccess-Role/{{SessionName}}"
+      policy_associations = {
+        eks-view = {
+          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSAdminViewPolicy"
+          access_scope = {
+            type = "cluster"
+          }
+        }
+      }
+    }
+  })
 
   # Hardcode the KMS principals otherwise they fall back to current identity
   kms_key_administrators = [

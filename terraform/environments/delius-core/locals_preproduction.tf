@@ -7,13 +7,14 @@ locals {
     migration_environment_private_cidr     = ["10.160.0.0/22", "10.160.4.0/22", "10.160.8.0/22"]
     migration_environment_vpc_cidr         = "10.160.0.0/20"
     migration_environment_db_cidr          = ["10.160.12.0/24", "10.160.13.0/24", "10.160.14.0/25"]
+    cortex_broker_cidrs                    = [local.account_info.cortex_xsiam_vpc_cidr]
     migration_environment_full_name        = "del-pre-prod"
     migration_environment_abbreviated_name = "del"
     migration_environment_short_name       = "pre-prod"
     legacy_engineering_vpc_cidr            = "10.160.98.0/25"
     ec2_user_ssh_key                       = file("${path.module}/files/.ssh/preprod/ec2-user.pub")
     homepage_path                          = "/NDelius-war/delius/JSP/homepage.xhtml"
-    has_mis_environment                    = false
+    has_mis_environment                    = true
   }
 
   ldap_config_preprod = {
@@ -28,9 +29,8 @@ locals {
     port                        = 389
     tls_port                    = 636
     desired_count               = 1
-    log_retention               = 0
+    log_retention               = 7
   }
-
 
   db_config_preprod = {
     instance_type  = "r7i.4xlarge"
@@ -107,7 +107,7 @@ locals {
     }
 
     ldap = {
-      image_tag        = "6.2.4-latest"
+      image_tag        = "6.9.4-latest"
       container_port   = 389
       slapd_log_level  = "conns,config,stats,stats2"
       container_cpu    = 16384

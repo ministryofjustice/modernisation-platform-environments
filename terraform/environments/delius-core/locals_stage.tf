@@ -7,6 +7,7 @@ locals {
     migration_environment_private_cidr     = ["10.160.32.0/22", "10.160.36.0/22", "10.160.40.0/22"]
     migration_environment_vpc_cidr         = "10.160.32.0/20"
     migration_environment_db_cidr          = ["10.160.44.0/24", "10.160.45.0/24", "10.160.46.0/25"]
+    cortex_broker_cidrs                    = []
     migration_environment_full_name        = "del-stage"
     migration_environment_abbreviated_name = "del"
     migration_environment_short_name       = "stage"
@@ -28,7 +29,7 @@ locals {
     port                        = 389
     tls_port                    = 636
     desired_count               = 1
-    log_retention               = 0
+    log_retention               = 7
   }
 
 
@@ -107,7 +108,7 @@ locals {
     }
 
     ldap = {
-      image_tag        = "6.2.3-latest"
+      image_tag        = "6.10.1-latest"
       container_port   = 389
       slapd_log_level  = "conns,config,stats,stats2"
       container_cpu    = 8192
