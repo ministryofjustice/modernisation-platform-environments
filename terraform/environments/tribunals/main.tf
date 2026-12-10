@@ -144,7 +144,11 @@ module "employment_appeals" {
   curserver                    = local.application_data.accounts[local.environment].curserver
   task_definition_volume       = local.application_data.accounts[local.environment].task_definition_volume
   appscaling_min_capacity      = local.application_data.accounts[local.environment].appscaling_min_capacity
-  appscaling_max_capacity      = local.application_data.accounts[local.environment].appscaling_max_capacity
+  # Capped at 1 (not the shared default) - this task uses a static host port
+  # on a single shared EC2 host, so a 2nd task can never actually be placed.
+  # Scaling out past 1 just causes a repeating ECS deployment circuit-breaker
+  # rollback (RST-cve-2026-142748 follow-up, seen in prod since 2026-11-28).
+  appscaling_max_capacity      = 1
   ecs_scaling_cpu_threshold    = local.application_data.accounts[local.environment].ecs_scaling_cpu_threshold
   ecs_scaling_mem_threshold    = local.application_data.accounts[local.environment].ecs_scaling_mem_threshold
   app_count                    = local.application_data.accounts[local.environment].app_count
