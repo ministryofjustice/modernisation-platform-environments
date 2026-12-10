@@ -50,7 +50,7 @@
 /terraform/environments/dacp @ministryofjustice/dts-legacy @ministryofjustice/dts-nfd @ministryofjustice/modernisation-platform-audit @ministryofjustice/modernisation-platform
 /terraform/environments/data-factory-corporate @ministryofjustice/corporate-data-factory-admins @ministryofjustice/modernisation-platform
 /terraform/environments/data-factory-corporate/people @ministryofjustice/corporate-data-factory-admins @ministryofjustice/modernisation-platform
-/terraform/environments/data-factory-laa @ministryofjustice/laa-data-factory-engineering @ministryofjustice/modernisation-platform
+/terraform/environments/data-factory-laa @ministryofjustice/laa-data-factory-engineering @ministryofjustice/octo-cyber @ministryofjustice/modernisation-platform
 /terraform/environments/data-factory-moj @ministryofjustice/data-engineering @ministryofjustice/data-platform-engineering @ministryofjustice/modernisation-platform
 /terraform/environments/data-factory-moj/streaming-poc @ministryofjustice/justice-data-factory-administrators @ministryofjustice/modernisation-platform
 /terraform/environments/data-factory-moj/streaming-poc-msk @ministryofjustice/justice-data-factory-administrators @ministryofjustice/modernisation-platform

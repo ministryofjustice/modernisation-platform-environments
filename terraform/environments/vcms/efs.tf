@@ -10,6 +10,14 @@ resource "aws_efs_file_system" "vcms" {
     replication_overwrite = "DISABLED"
   }
 
+  lifecycle_policy {
+    transition_to_ia = local.app_config.efs_transition_to_ia_after_days
+  }
+
+  lifecycle_policy {
+    transition_to_primary_storage_class = "AFTER_1_ACCESS"
+  }
+
   tags = local.tags
 }
 
