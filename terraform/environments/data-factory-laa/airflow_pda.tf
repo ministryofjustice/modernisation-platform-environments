@@ -45,7 +45,7 @@ data "aws_iam_policy_document" "airflow_pda_trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.airflow_pda_oidc_issuer}:sub"
-      values   = ["system:serviceaccount:mwaa:laa-df-pda"]
+      values   = ["system:serviceaccount:mwaa:laa-df-pda${local.environment == "preproduction" ? "-pprod" : ""}"]
     }
   }
 }
