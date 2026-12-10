@@ -1,5 +1,5 @@
 locals {
-  secret_prefix = "${var.account_info.application_name}-${var.env_name}-oracle-${var.db_suffix}"
+  secret_prefix = "${var.account_info.application_name}-${var.env_name}${var.env_name == "training" ? "-production" : ""}-oracle-${var.db_suffix}"
 
   dba_secret_name = "${local.secret_prefix}-dba-passwords"
 
