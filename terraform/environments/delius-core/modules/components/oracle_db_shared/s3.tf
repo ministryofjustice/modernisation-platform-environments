@@ -85,7 +85,6 @@ resource "aws_s3_bucket_object_lock_configuration" "oracledb_backup_lock_configu
   }
 }
 
-
 #trivy:ignore:AVD-AWS-0345
 data "aws_iam_policy_document" "oracledb_backup_bucket_access" {
   #checkov:skip=CKV_AWS_108 "ignore"
@@ -422,7 +421,7 @@ module "s3_bucket_oracle_statistics" {
   count = var.deploy_oracle_stats ? 1 : 0
 
   source              = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=9facf9fc8f8b8e3f93ffbda822028534b9a75399" # v9.0.0
-  bucket_name         = "${var.account_info.application_name}-${var.env_name}-oracle-${var.db_suffix}-statistics-backup-data"
+  bucket_name         = "${var.account_info.application_name}-${var.env_name}${var.env_name == "training" ? "-production" : ""}-oracle-${var.db_suffix}-statistics-backup-data"
   versioning_enabled  = false
   ownership_controls  = "BucketOwnerEnforced"
   replication_enabled = false
@@ -506,7 +505,7 @@ module "s3_bucket_oracle_rat_capture" {
   count = var.deploy_oracle_rat ? 1 : 0
 
   source              = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=v9.0.0"
-  bucket_name         = "${var.account_info.application_name}-${var.env_name}-oracle-${var.db_suffix}-rat-capture"
+  bucket_name         = "${var.account_info.application_name}-${var.env_name}${var.env_name == "training" ? "-production" : ""}-oracle-${var.db_suffix}-rat-capture"
   versioning_enabled  = false
   ownership_controls  = "BucketOwnerEnforced"
   replication_enabled = false
