@@ -1,3 +1,12 @@
+locals {
+  split_lambda_redshift_table_expiry_jar_version = "v0.0.25"
+  split_lambda_redshift_table_expiry_code_s3_key = (
+    local.env == "production" || local.env == "preproduction"
+    ? "build-artifacts/digital-prison-reporting-lambdas/jars/digital-prison-reporting-lambdas-${local.split_lambda_redshift_table_expiry_jar_version}.rel-all.jar"
+    : "build-artifacts/digital-prison-reporting-lambdas/jars/digital-prison-reporting-lambdas-${local.split_lambda_redshift_table_expiry_jar_version}-all.jar"
+  )
+}
+
 module "redshift_table_expiry_lambda" {
   source = "./modules/lambdas/generic"
 
@@ -46,7 +55,7 @@ module "redshift_table_expiry_lambda_split" {
   enable_lambda = local.lambda_redshift_table_expiry_enabled
   name          = "${local.lambda_redshift_table_expiry_name}-${each.key}"
   s3_bucket     = local.lambda_redshift_table_expiry_code_s3_bucket
-  s3_key        = local.lambda_redshift_table_expiry_code_s3_key
+  s3_key        = local.split_lambda_redshift_table_expiry_code_s3_key
   handler       = local.lambda_redshift_table_expiry_handler
   runtime       = local.lambda_redshift_table_expiry_runtime
   policies = [
