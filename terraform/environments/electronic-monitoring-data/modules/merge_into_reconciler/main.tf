@@ -23,7 +23,7 @@ data "aws_iam_policy_document" "merge_into_this" {
     effect  = "Allow"
     actions = ["lambda:InvokeFunction"]
     resources = compact([
-      var.merge_queue == null ? var.function_to_iterate.lambda_function_arn : "",
+      var.function_to_iterate.lambda_function_arn,
       var.planner_function_arn,
     ])
   }
