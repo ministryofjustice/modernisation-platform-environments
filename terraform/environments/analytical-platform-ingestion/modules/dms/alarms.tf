@@ -15,7 +15,8 @@ locals {
       description = "DMS task log for ${var.db} contains errors (]E:). Check log group ${local.dms_task_log_group}."
     }
     truncation = {
-      pattern     = "\"Truncation\""
+      # VAR_VALUE truncation is known and accepted: REQUEST payloads with embedded base64 PDF attachments
+      pattern     = "\"Truncation\" -\"VAR_VALUE\""
       description = "DMS task for ${var.db} truncated column values (LOB larger than LobMaxSize). Data is incomplete; check log group ${local.dms_task_log_group}."
     }
   }
