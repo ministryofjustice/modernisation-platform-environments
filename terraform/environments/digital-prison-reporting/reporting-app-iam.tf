@@ -7,6 +7,10 @@ locals {
     for app in ["prisons", "probation"] : app => "athena-output/reporting-${app}"
   }
 
+  reporting_app_redshift_output_paths = {
+    for app in ["prisons", "probation"] : app => "reports_${app}"
+  }
+
   reporting_apps = {
     prisons = {
       irsa_role_name       = local.application_data.accounts[local.environment].reporting_app_irsa_role_names.prisons
@@ -14,6 +18,7 @@ locals {
       results_database     = "reports_prisons"
       athena_workgroup_arn = module.athena_workgroup_reporting_app["prisons"].arn
       athena_output_path   = local.reporting_app_athena_output_paths["prisons"]
+      redshift_output_path = local.reporting_app_redshift_output_paths["prisons"]
     }
     probation = {
       irsa_role_name       = local.application_data.accounts[local.environment].reporting_app_irsa_role_names.probation
@@ -21,6 +26,7 @@ locals {
       results_database     = "reports_probation"
       athena_workgroup_arn = module.athena_workgroup_reporting_app["probation"].arn
       athena_output_path   = local.reporting_app_athena_output_paths["probation"]
+      redshift_output_path = local.reporting_app_redshift_output_paths["probation"]
     }
   }
 
@@ -227,6 +233,18 @@ data "aws_iam_policy_document" "reporting_app_deployment" {
       "secretsmanager:DescribeSecret"
     ]
     resources = [aws_secretsmanager_secret.redshift_app_user[each.key].arn]
+  }
+
+  statement {
+    sid       = "ListOwnRedshiftQueryResults"
+    actions   = ["s3:ListBucket"]
+    resources = [module.s3_working_bucket.bucket_arn]
+
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values   = [each.value.redshift_output_path, "${each.value.redshift_output_path}/*"]
+    }
   }
 
   statement {
