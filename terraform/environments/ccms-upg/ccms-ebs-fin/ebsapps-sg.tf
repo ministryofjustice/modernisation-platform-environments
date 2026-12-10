@@ -79,3 +79,111 @@ resource "aws_vpc_security_group_egress_rule" "ebsapps_to_efs_nfs" {
   to_port                      = 2049
   referenced_security_group_id = aws_security_group.ebsapps_efs.id
 }
+
+resource "aws_vpc_security_group_ingress_rule" "ebsapps_from_ebsapps_weblogic" {
+  security_group_id            = aws_security_group.ebsapps.id
+  description                  = "WebLogic Admin/Managed Server between EBS app tier nodes"
+  ip_protocol                  = "tcp"
+  from_port                    = 7001
+  to_port                      = 7002
+  referenced_security_group_id = aws_security_group.ebsapps.id
+}
+
+resource "aws_vpc_security_group_egress_rule" "ebsapps_to_ebsapps_weblogic" {
+  security_group_id            = aws_security_group.ebsapps.id
+  description                  = "WebLogic Admin/Managed Server between EBS app tier nodes"
+  ip_protocol                  = "tcp"
+  from_port                    = 7001
+  to_port                      = 7002
+  referenced_security_group_id = aws_security_group.ebsapps.id
+}
+
+resource "aws_vpc_security_group_ingress_rule" "ebsapps_from_ebsapps_nodemanager" {
+  security_group_id            = aws_security_group.ebsapps.id
+  description                  = "WebLogic Node Manager between EBS app tier nodes"
+  ip_protocol                  = "tcp"
+  from_port                    = 5556
+  to_port                      = 5556
+  referenced_security_group_id = aws_security_group.ebsapps.id
+}
+
+resource "aws_vpc_security_group_egress_rule" "ebsapps_to_ebsapps_nodemanager" {
+  security_group_id            = aws_security_group.ebsapps.id
+  description                  = "WebLogic Node Manager between EBS app tier nodes"
+  ip_protocol                  = "tcp"
+  from_port                    = 5556
+  to_port                      = 5556
+  referenced_security_group_id = aws_security_group.ebsapps.id
+}
+
+resource "aws_vpc_security_group_ingress_rule" "ebsapps_from_ebsapps_ssh" {
+  security_group_id            = aws_security_group.ebsapps.id
+  description                  = "SSH between EBS app tier nodes"
+  ip_protocol                  = "tcp"
+  from_port                    = 22
+  to_port                      = 22
+  referenced_security_group_id = aws_security_group.ebsapps.id
+}
+
+resource "aws_vpc_security_group_egress_rule" "ebsapps_to_ebsapps_ssh" {
+  security_group_id            = aws_security_group.ebsapps.id
+  description                  = "SSH between EBS app tier nodes"
+  ip_protocol                  = "tcp"
+  from_port                    = 22
+  to_port                      = 22
+  referenced_security_group_id = aws_security_group.ebsapps.id
+}
+
+resource "aws_vpc_security_group_ingress_rule" "ebsapps_from_ebsapps_7202" {
+  security_group_id            = aws_security_group.ebsapps.id
+  description                  = "WebLogic port 7202 between EBS app tier nodes"
+  ip_protocol                  = "tcp"
+  from_port                    = 7202
+  to_port                      = 7202
+  referenced_security_group_id = aws_security_group.ebsapps.id
+}
+
+resource "aws_vpc_security_group_egress_rule" "ebsapps_to_ebsapps_7202" {
+  security_group_id            = aws_security_group.ebsapps.id
+  description                  = "WebLogic port 7202 between EBS app tier nodes"
+  ip_protocol                  = "tcp"
+  from_port                    = 7202
+  to_port                      = 7202
+  referenced_security_group_id = aws_security_group.ebsapps.id
+}
+
+resource "aws_vpc_security_group_ingress_rule" "ebsapps_from_ebsapps_7402" {
+  security_group_id            = aws_security_group.ebsapps.id
+  description                  = "WebLogic port 7402 between EBS app tier nodes"
+  ip_protocol                  = "tcp"
+  from_port                    = 7402
+  to_port                      = 7402
+  referenced_security_group_id = aws_security_group.ebsapps.id
+}
+
+resource "aws_vpc_security_group_egress_rule" "ebsapps_to_ebsapps_7402" {
+  security_group_id            = aws_security_group.ebsapps.id
+  description                  = "WebLogic port 7402 between EBS app tier nodes"
+  ip_protocol                  = "tcp"
+  from_port                    = 7402
+  to_port                      = 7402
+  referenced_security_group_id = aws_security_group.ebsapps.id
+}
+
+resource "aws_vpc_security_group_ingress_rule" "ebsapps_from_ebsapps_7602" {
+  security_group_id            = aws_security_group.ebsapps.id
+  description                  = "WebLogic port 7602 between EBS app tier nodes"
+  ip_protocol                  = "tcp"
+  from_port                    = 7602
+  to_port                      = 7602
+  referenced_security_group_id = aws_security_group.ebsapps.id
+}
+
+resource "aws_vpc_security_group_egress_rule" "ebsapps_to_ebsapps_7602" {
+  security_group_id            = aws_security_group.ebsapps.id
+  description                  = "WebLogic port 7602 between EBS app tier nodes"
+  ip_protocol                  = "tcp"
+  from_port                    = 7602
+  to_port                      = 7602
+  referenced_security_group_id = aws_security_group.ebsapps.id
+}

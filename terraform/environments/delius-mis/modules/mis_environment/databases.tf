@@ -279,8 +279,9 @@ module "oracle_db_mis" {
 
   user_data_replace_on_change = false
 
-  ebs_volumes       = var.mis_db_config.ebs_volumes
-  ebs_volume_config = var.mis_db_config.ebs_volume_config
+  ebs_volumes          = var.mis_db_config.ebs_volumes
+  ebs_volume_config    = var.mis_db_config.ebs_volume_config
+  ebs_volume_root_name = try(var.mis_db_config.ebs_volume_root_name, null)
 
   env_name           = var.env_name
   environment_config = var.environment_config

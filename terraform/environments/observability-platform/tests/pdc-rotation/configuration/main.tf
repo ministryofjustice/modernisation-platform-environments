@@ -1,9 +1,19 @@
+terraform {
+  required_providers {
+    aws = {
+      source                = "hashicorp/aws"
+      configuration_aliases = [aws.shared-configuration-access]
+    }
+  }
+}
+
 variable "environment" {
   type = string
 }
 
 locals {
   environment = var.environment
+  vpc_name    = "platforms"
 }
 
 # The runner copies the real environment configuration and its normalisation module here.

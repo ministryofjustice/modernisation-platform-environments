@@ -7,6 +7,7 @@ locals {
     migration_environment_private_cidr     = ["10.160.0.0/22", "10.160.4.0/22", "10.160.8.0/22"]
     migration_environment_vpc_cidr         = "10.160.0.0/20"
     migration_environment_db_cidr          = ["10.160.12.0/24", "10.160.13.0/24", "10.160.14.0/25"]
+    cortex_broker_cidrs                    = [local.account_info.cortex_xsiam_vpc_cidr]
     migration_environment_full_name        = "del-pre-prod"
     migration_environment_abbreviated_name = "del"
     migration_environment_short_name       = "pre-prod"
@@ -30,7 +31,6 @@ locals {
     desired_count               = 1
     log_retention               = 7
   }
-
 
   db_config_preprod = {
     instance_type  = "r7i.4xlarge"

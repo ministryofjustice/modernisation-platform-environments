@@ -308,7 +308,7 @@ module "ecs_nightly_restart_weblogic" {
 }
 
 module "xsiam_cloudwatch_logs" {
-  count  = var.enable_xsiam_cloudwatch_logs ? 1 : 0
+  count  = (var.enable_xsiam_cloudwatch_logs && var.env_name != "preprod") ? 1 : 0
   source = "../components/xsiam"
 
   providers = {

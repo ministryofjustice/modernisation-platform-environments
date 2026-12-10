@@ -2229,6 +2229,25 @@ data "aws_iam_policy_document" "mdss_received_files_reconciler_policy_document" 
   }
 
   statement {
+    sid    = "ListMetadataBucketForReceivedManifestMarkers"
+    effect = "Allow"
+    actions = [
+      "s3:ListBucket",
+    ]
+    resources = [
+      module.s3-metadata-bucket.bucket.arn,
+    ]
+
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values = [
+        "mdss-received-manifest/current/${local.environment_shorthand}/*",
+      ]
+    }
+  }
+
+  statement {
     sid    = "ReadWriteReceivedManifestMarkers"
     effect = "Allow"
     actions = [
@@ -2818,7 +2837,6 @@ resource "aws_iam_role_policy_attachment" "merge_load_emdi_attach" {
   policy_arn = aws_iam_policy.merge_load.arn
 }
 
-
 data "aws_iam_policy_document" "merge_load_emdi_queue_policy_document" {
   statement {
     sid    = "ConsumeEmdiMergeQueue"
@@ -2856,6 +2874,38 @@ resource "aws_iam_policy" "merge_load_emdi_queue" {
 resource "aws_iam_role_policy_attachment" "merge_load_emdi_queue_attach" {
   role       = aws_iam_role.merge_load_emdi.name
   policy_arn = aws_iam_policy.merge_load_emdi_queue.arn
+}
+
+data "aws_iam_policy_document" "merge_load_emdi_test_tag_allowlist" {
+  count = local.is-test ? 1 : 0
+
+  statement {
+    sid    = "ReadEmdiTestTagAllowlist"
+    effect = "Allow"
+
+    actions = [
+      "secretsmanager:DescribeSecret",
+      "secretsmanager:GetSecretValue",
+    ]
+
+    resources = [
+      aws_secretsmanager_secret.emdi_test_tag_allowlist[0].arn,
+    ]
+  }
+}
+
+resource "aws_iam_policy" "merge_load_emdi_test_tag_allowlist" {
+  count = local.is-test ? 1 : 0
+
+  name   = "merge_load_emdi_test_tag_allowlist_policy"
+  policy = data.aws_iam_policy_document.merge_load_emdi_test_tag_allowlist[0].json
+}
+
+resource "aws_iam_role_policy_attachment" "merge_load_emdi_test_tag_allowlist" {
+  count = local.is-test ? 1 : 0
+
+  role       = aws_iam_role.merge_load_emdi.name
+  policy_arn = aws_iam_policy.merge_load_emdi_test_tag_allowlist[0].arn
 }
 
 
@@ -4809,4 +4859,3 @@ resource "aws_iam_policy" "trigger_cadt_daily_run_iam_policy" {
   name   = "trigger_cadt_daily_run_iam_policy"
   policy = data.aws_iam_policy_document.cadt_policy_document.json
 }
-

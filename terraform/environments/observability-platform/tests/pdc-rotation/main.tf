@@ -3,9 +3,7 @@ variable "accounts" {
     pdc_enabled = bool
   }))
   default = {
-    sprinkler-development = { pdc_enabled = true }
-    cooker-development    = { pdc_enabled = true }
-    disabled-development  = { pdc_enabled = false }
+    disabled-development = { pdc_enabled = false }
   }
 }
 
@@ -21,6 +19,11 @@ variable "use_environment_configuration" {
 
 module "checked_in_configuration" {
   source = "./configuration"
+
+  providers = {
+    aws                             = aws
+    aws.shared-configuration-access = aws
+  }
 
   environment = var.environment
 }

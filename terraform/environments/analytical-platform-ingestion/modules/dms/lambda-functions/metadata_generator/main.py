@@ -113,6 +113,7 @@ class MetadataExtractor:
     + convert the table metadata so it is compatible with etl_manager
     + convert int columns to decimals due to how oracle stores integers as NUMERIC under the hood
     + remove _mv suffix from materialised views
+    + remove _filtered suffix from filtered source views
 
     It does not:
     + extract table partitions_
@@ -233,6 +234,14 @@ class MetadataExtractor:
             metadata.name = metadata.name[:-3]
         return metadata
 
+    @staticmethod
+    def _strip_filtered_suffix(name: str) -> str:
+        return name[: -len("_filtered")] if name.lower().endswith("_filtered") else name
+
+    def _rename_filtered_view(self, metadata: Metadata) -> Metadata:
+        metadata.name = self._strip_filtered_suffix(metadata.name)
+        return metadata
+
     def _add_reference_columns(self, metadata: Metadata) -> Metadata:
         logger.info("Adding reference columns to metadata: %s", metadata.to_dict())
         for column in extraction_columns:
@@ -313,6 +322,10 @@ class MetadataExtractor:
     
         if is_oracle:
             table_meta = self._rename_materialised_view(table_meta)
+
+        table_meta = self._rename_filtered_view(table_meta)
+        # Exclusions and int overrides are configured against the original table name
+        table = self._strip_filtered_suffix(table)
     
         table_meta = self._add_reference_columns(table_meta)
         table_meta = self._process_exclusions(table_meta, schema, table)
@@ -325,7 +338,7 @@ class MetadataExtractor:
         database_objects = {
             "objects_from": self.database_identifier,
             "extraction_date": datetime.now().isoformat(),
-            "objects": sorted(self.objects),
+            "objects": sorted(self._strip_filtered_suffix(obj) for obj in self.objects),
             "blobs": self.blobs,
             "deleted_tables": sorted(self.deleted_tables),
             "dms_mapping_rules": self.dms_mapping_rules

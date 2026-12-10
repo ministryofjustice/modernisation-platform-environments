@@ -648,10 +648,12 @@ updates:
       - "terraform/environments/developer-experience/app"
       - "terraform/environments/developer-experience/auth0-event-stream"
       - "terraform/environments/developer-experience/dns"
+      - "terraform/environments/developer-experience/github-actions-runners"
       - "terraform/environments/developer-experience/github-audit-log-stream"
       - "terraform/environments/developer-experience/github-backup"
       - "terraform/environments/developer-experience/github-management"
       - "terraform/environments/developer-experience/github-sts"
+      - "terraform/environments/developer-experience/registry"
     schedule:
       interval: "daily"
     groups:
@@ -673,6 +675,7 @@ updates:
       - "terraform/environments/digital-prison-reporting/modules/cw_alarm"
       - "terraform/environments/digital-prison-reporting/modules/cw_insights"
       - "terraform/environments/digital-prison-reporting/modules/data_source_secret"
+      - "terraform/environments/digital-prison-reporting/modules/dbt_redshift_user"
       - "terraform/environments/digital-prison-reporting/modules/domains/dms-endpoints"
       - "terraform/environments/digital-prison-reporting/modules/domains/dms-instance"
       - "terraform/environments/digital-prison-reporting/modules/domains/dms-task"
@@ -1385,6 +1388,18 @@ updates:
       interval: "daily"
     groups:
       refer-monitor:
+        patterns:
+          - "*"
+    open-pull-requests-limit: 50
+    cooldown:
+      default-days: 7
+  - package-ecosystem: "terraform"
+    directories:
+      - "terraform/environments/splink-benchmarking"
+    schedule:
+      interval: "daily"
+    groups:
+      splink-benchmarking:
         patterns:
           - "*"
     open-pull-requests-limit: 50

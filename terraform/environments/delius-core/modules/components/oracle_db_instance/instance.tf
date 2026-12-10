@@ -19,7 +19,7 @@ locals {
 }
 
 module "instance" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=f6c3bf0a96f9391cb8d6a89227b55f05f6bf60a7" # v4.3.0
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=0275d4d65ca2c88cb773d9be41fe3a77ce85973f" # v4.3.2
 
   providers = {
     aws.core-vpc = aws.core-vpc # core-vpc-(environment) holds the networking for all accounts
@@ -34,6 +34,7 @@ module "instance" {
   ebs_volumes_copy_all_from_ami = true
   ebs_volume_config             = var.ebs_volume_config
   ebs_volumes                   = var.ebs_volumes
+  ebs_volume_root_name          = var.ebs_volume_root_name
   # route53_records               = merge(local.ec2_test.route53_records, lookup(each.value, "route53_records", {})) # revist
   route53_records = {
     create_internal_record = false

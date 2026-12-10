@@ -98,7 +98,6 @@ module "oracle_db_standby" {
   }
   db_type         = "standby"
   db_suffix       = "db"
-  server_type_tag = "delius_core_db"
 
   count          = var.db_config.standby_count
   db_count_index = count.index + 1
@@ -157,4 +156,17 @@ resource "aws_secretsmanager_secret_policy" "database_application_passwords" {
   count      = lookup(var.environment_config, "has_mis_environment", false) ? 1 : 0
   secret_arn = module.oracle_db_shared.database_application_passwords_secret_arn
   policy     = data.aws_iam_policy_document.database_application_passwords[0].json
+}
+
+module "xsiam_oracle_logs" {
+  count  = var.enable_xsiam_cloudwatch_logs ? 1 : 0
+  source = "../components/xsiam"
+
+  providers = {
+    aws.bucket-replication = aws.bucket-replication
+  }
+
+  env_name        = var.env_name
+  app_name        = "oracle-db"
+  log_group_names = ["cwagent-oracle-listener-log"]
 }
