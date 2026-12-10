@@ -11,7 +11,7 @@ locals {
 module "waf" {
   # checkov:skip=CKV_TF_1: "Commit Hash requirement temporarily disabled"
   # checkov:skip=CKV_TF_2: "Version number tag requirement temporarily disabled"
-  source                   = "git::https://github.com/ministryofjustice/modernisation-platform-terraform-aws-waf?ref=22d5505e11da4fbab027eea4e65e8ff458bbcfaf"
+  source                   = "git::https://github.com/ministryofjustice/modernisation-platform-terraform-aws-waf?ref=c1bc86d18d582a1dbac6e573a6fb4dd81bf376e2"
   web_acl_name             = "wam-acl"
   enable_ddos_protection   = true # Defaults to rule priority 2
   ddos_rate_limit          = 150
@@ -26,14 +26,18 @@ module "waf" {
 
   additional_managed_rules = [
     {
-      arn             = aws_wafv2_rule_group.nemesiis_block.arn
-      override_action = "none" # respect the group's action (BLOCK)
-      priority        = 0      # runs before the allow lists at priority 1
-    },
-    {
       arn             = aws_wafv2_rule_group.wam_waf_acl.arn
       override_action = "none" # respect the group's action (BLOCK). Use "count" to dry-run.
       priority        = 1      # unique; runs before managed rules at 10..15
+    },
+    {
+      # CVE-2026-142748 (NemesIIS): AWS ships this rule in count mode in Version_2.7, so block it explicitly.
+      name                  = "AWSManagedRulesWindowsRuleSet"
+      vendor_name           = "AWS"
+      version               = "Version_2.7"
+      override_action       = "none"
+      rule_action_overrides = { ASPNetDynamicCompilationRCE_URIPATH = "block" }
+      priority              = 16
     }
   ]
 
@@ -211,74 +215,3 @@ resource "aws_wafv2_ip_set" "wam_user_waf_ip_set" {
   )
 }
 
-# Stopgap for CVE-2026-142748 (NemesIIS), unauthenticated RCE in ASP.NET on .NET Framework.
-# Blocks the known exploit path (a .NET Framework page under C:\Windows\WinSxS, e.g. aspnet_webadmin).
-# The fix is the 8 December 2026 .NET Framework security update; remove this once all servers are patched.
-
-resource "aws_wafv2_rule_group" "nemesiis_block" {
-  name        = "nemesiis-block-rule-group"
-  description = "Blocks CVE-2026-142748 (NemesIIS) exploit requests"
-  scope       = "REGIONAL"
-  capacity    = 60
-
-  rule {
-    name     = "block-nemesiis-winsxs-path"
-    priority = 10
-    action {
-      block {}
-    }
-    statement {
-      or_statement {
-        statement {
-          byte_match_statement {
-            search_string         = "winsxs"
-            positional_constraint = "CONTAINS"
-            field_to_match {
-              uri_path {}
-            }
-            text_transformation {
-              priority = 0
-              type     = "URL_DECODE"
-            }
-            text_transformation {
-              priority = 1
-              type     = "LOWERCASE"
-            }
-          }
-        }
-        statement {
-          byte_match_statement {
-            search_string         = "aspnet_webadmin"
-            positional_constraint = "CONTAINS"
-            field_to_match {
-              uri_path {}
-            }
-            text_transformation {
-              priority = 0
-              type     = "URL_DECODE"
-            }
-            text_transformation {
-              priority = 1
-              type     = "LOWERCASE"
-            }
-          }
-        }
-      }
-    }
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      metric_name                = "block-nemesiis-winsxs-path"
-      sampled_requests_enabled   = true
-    }
-  }
-
-  visibility_config {
-    cloudwatch_metrics_enabled = true
-    metric_name                = "nemesiis-block-rule-group"
-    sampled_requests_enabled   = true
-  }
-
-  tags = merge(local.tags,
-    { Name = lower(format("%s-nemesiis-block-rule-group-%s", local.application_name, local.environment)) }
-  )
-}

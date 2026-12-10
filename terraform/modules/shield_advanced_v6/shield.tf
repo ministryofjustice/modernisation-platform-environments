@@ -188,26 +188,6 @@ resource "aws_wafv2_web_acl" "main" {
       }
     }
   }
-  dynamic "rule" {
-    for_each = var.rule_group_references
-    content {
-      name     = rule.value["name"]
-      priority = rule.value["priority"]
-      override_action {
-        none {}
-      }
-      statement {
-        rule_group_reference_statement {
-          arn = rule.value["arn"]
-        }
-      }
-      visibility_config {
-        cloudwatch_metrics_enabled = true
-        metric_name                = rule.value["name"]
-        sampled_requests_enabled   = true
-      }
-    }
-  }
 }
 
 resource "aws_cloudwatch_log_group" "waf" {
