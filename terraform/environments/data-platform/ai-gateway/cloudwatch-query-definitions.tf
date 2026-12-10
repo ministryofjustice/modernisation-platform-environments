@@ -249,7 +249,7 @@ locals {
 resource "aws_cloudwatch_query_definition" "ai_gateway" {
   for_each = contains(["development", "test"], local.environment) ? local.ai_gateway_cloudwatch_query_definitions : {}
 
-  name            = "AI Gateway/${local.environment}/${each.key}"
+  name            = "AI Gateway/${each.key}"
   log_group_names = each.value.log_group_names
   query_string    = each.value.query_string
 }
