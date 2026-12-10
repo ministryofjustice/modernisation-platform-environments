@@ -1,7 +1,7 @@
 terraform {
   required_providers {
     aws = {
-      version = "6.75.0"
+      version = "~> 6.46"
       source  = "hashicorp/aws"
     }
     dns = {
