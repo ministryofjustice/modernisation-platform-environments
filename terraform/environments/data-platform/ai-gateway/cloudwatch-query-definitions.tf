@@ -164,7 +164,8 @@ locals {
 
     "Copilot Rule Matches" = <<-EOT
       filter @message like /(?i)block-copilot/
-      | fields @timestamp, action, terminatingRuleId, httpRequest.uri
+      # action is the final request disposition; the Copilot rule can be non-terminating.
+      | fields @timestamp, action, httpRequest.uri
       | sort @timestamp desc
       | limit 200
     EOT
@@ -201,7 +202,7 @@ locals {
 }
 
 resource "aws_cloudwatch_query_definition" "ai_gateway" {
-  for_each = local.ai_gateway_cloudwatch_query_definitions
+  for_each = contains(["development", "test"], local.environment) ? local.ai_gateway_cloudwatch_query_definitions : {}
 
   name            = "AI Gateway/${local.environment}/${each.key}"
   log_group_names = each.value.log_group_names
