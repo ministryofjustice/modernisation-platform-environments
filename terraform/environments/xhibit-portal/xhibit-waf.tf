@@ -1,4 +1,5 @@
 module "waf" {
+  # v2.2.0 supports per-rule overrides so we can block CVE-2026-142748 without enabling blocking for the entire Windows rule group.
   source                   = "git::https://github.com/ministryofjustice/modernisation-platform-terraform-aws-waf?ref=c1bc86d18d582a1dbac6e573a6fb4dd81bf376e2" # v2.2.0
   enable_ddos_protection   = true
   ddos_rate_limit          = 3000
