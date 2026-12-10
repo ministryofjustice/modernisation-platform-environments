@@ -132,6 +132,26 @@ resource "aws_lakeformation_permissions" "em_compliance_db_access" {
   }
 }
 
+resource "aws_lakeformation_permissions" "em_compliance_device_activation_view_access" {
+  count       = local.compliance_accounts
+  principal   = module.compliance_role[0].arn
+  permissions = ["DESCRIBE", "SELECT"]
+  table {
+    name          = "device_activation"
+    database_name = "staged_mdss${local.dbt_suffix}"
+  }
+}
+
+resource "aws_lakeformation_permissions" "em_compliance_device_activation_access" {
+  count       = local.compliance_accounts
+  principal   = module.compliance_role[0].arn
+  permissions = ["DESCRIBE", "SELECT"]
+  table {
+    name          = "device_activation_scd2"
+    database_name = "staged_mdss${local.dbt_suffix}"
+  }
+}
+
 resource "aws_lakeformation_data_cells_filter" "compliance_data_filter" {
   count = local.compliance_accounts
   table_data {
