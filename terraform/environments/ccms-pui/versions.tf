@@ -1,11 +1,11 @@
 terraform {
   required_providers {
     aws = {
-      version = "~> 6.0"
+      version = "6.75.0"
       source  = "hashicorp/aws"
     }
     http = {
-      version = "~> 3.0"
+      version = "3.0.0"
       source  = "hashicorp/http"
     }
     archive = {
@@ -18,12 +18,9 @@ terraform {
     }
     null = {
       source  = "hashicorp/null"
-      version = ">= 3.0.0"
-    }
-    template = {
-      version = "~> 2.2"
-      source  = "hashicorp/template"
+      version = "3.2.4"
     }
   }
+  # The pipeline doesn't use this version as it use workflow version
   required_version = "~> 1.0"
 }

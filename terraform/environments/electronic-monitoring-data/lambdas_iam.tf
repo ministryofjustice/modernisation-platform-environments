@@ -2837,6 +2837,45 @@ resource "aws_iam_role_policy_attachment" "merge_load_emdi_attach" {
   policy_arn = aws_iam_policy.merge_load.arn
 }
 
+data "aws_iam_policy_document" "merge_load_emdi_queue_policy_document" {
+  statement {
+    sid    = "ConsumeEmdiMergeQueue"
+    effect = "Allow"
+
+    actions = [
+      "sqs:DeleteMessage",
+      "sqs:GetQueueAttributes",
+      "sqs:ReceiveMessage",
+    ]
+
+    resources = [
+      aws_sqs_queue.merge_emdi_position.arn,
+    ]
+  }
+
+  statement {
+    sid    = "CompleteEmdiMergeCallback"
+    effect = "Allow"
+
+    actions = [
+      "states:SendTaskFailure",
+      "states:SendTaskSuccess",
+    ]
+
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_policy" "merge_load_emdi_queue" {
+  name   = "merge_load_emdi_queue_policy"
+  policy = data.aws_iam_policy_document.merge_load_emdi_queue_policy_document.json
+}
+
+resource "aws_iam_role_policy_attachment" "merge_load_emdi_queue_attach" {
+  role       = aws_iam_role.merge_load_emdi.name
+  policy_arn = aws_iam_policy.merge_load_emdi_queue.arn
+}
+
 data "aws_iam_policy_document" "merge_load_emdi_test_tag_allowlist" {
   count = local.is-test ? 1 : 0
 

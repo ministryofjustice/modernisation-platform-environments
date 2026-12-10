@@ -10,6 +10,7 @@ locals {
   # One directory per load balancer.
   alb_access_log_prefixes = [
     "ccms-ebs",          # ccms-ebs/ebsapps-alb.tf
+    "ccms-ebs-fin",      # ccms-ebs-fin/ebsapps-alb.tf
     "ccms-edrms",        # ccms-edrms/alb.tf
     "ccms-fin-transfer", # ccms-file-transfer/alb.tf
     "ccms-opahub",       # ccms-oia/alb.tf
