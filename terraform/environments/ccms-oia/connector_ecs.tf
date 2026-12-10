@@ -21,8 +21,8 @@ resource "aws_ecs_task_definition" "ecs_connector_task_definition" {
       aws_region                                   = local.application_data.accounts[local.environment].aws_region
       spring_profiles_active                       = local.application_data.accounts[local.environment].spring_profiles_active
       container_version                            = local.application_data.accounts[local.environment].connector_container_version
-      connector_container_memory_limit             = lookup(local.application_data.accounts[local.environment], "connector_container_memory_limit", "")
-      connector_java_tool_options                  = lookup(local.application_data.accounts[local.environment], "connector_java_tool_options", "")
+      connector_container_memory                   = local.application_data.accounts[local.environment].connector_container_memory
+      connector_java_tool_options                  = local.application_data.accounts[local.environment].connector_java_tool_options
       ccms_soa_soapHeaderUserPassword              = "${aws_secretsmanager_secret.connector_secrets.arn}:ccms_soa_soapHeaderUserPassword::"
       ccms_soa_soapHeaderUserName                  = "${aws_secretsmanager_secret.connector_secrets.arn}:ccms_soa_soapHeaderUserName::"
       ccms_connector_service_userid                = "${aws_secretsmanager_secret.connector_secrets.arn}:ccms_connector_service_userid::"

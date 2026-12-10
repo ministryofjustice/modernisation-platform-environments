@@ -18,12 +18,10 @@
     ],
     "essential": true,
     "environment": [
-%{ if adaptor_java_tool_options != "" ~}
       {
         "name": "JAVA_TOOL_OPTIONS",
         "value": "${adaptor_java_tool_options}"
       },
-%{ endif ~}
       {
         "name": "SPRING_PROFILES_ACTIVE",
         "value": "${adaptor_spring_profile}"

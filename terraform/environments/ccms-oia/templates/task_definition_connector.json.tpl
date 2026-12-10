@@ -2,9 +2,7 @@
   {
     "name": "${connector_app_name}-container",
     "image": "${connector_ecr_repo}:${container_version}",
-%{ if connector_container_memory_limit != "" ~}
-    "memory": ${connector_container_memory_limit},
-%{ endif ~}
+    "memory": ${connector_container_memory},
     "logConfiguration": {
         "logDriver": "awslogs",
         "options": {
@@ -20,12 +18,10 @@
     ],
     "essential": true,
     "environment": [
-%{ if connector_java_tool_options != "" ~}
       {
         "name": "JAVA_TOOL_OPTIONS",
         "value": "${connector_java_tool_options}"
       },
-%{ endif ~}
       {
         "name": "ccms_pui_connector_environmentId",
         "value": "${environment_connector}"
