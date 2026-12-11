@@ -413,12 +413,12 @@ moved {
 
 moved {
   from = aws_secretsmanager_secret.dps["dps-pinphone"]
-  to   = module.dps_source_secret["dps-pin-phone"].aws_secretsmanager_secret.this
+  to   = module.dps_source_secret["dps-pinphone"].aws_secretsmanager_secret.this
 }
 
 moved {
   from = aws_secretsmanager_secret_version.dps["dps-pinphone"]
-  to   = module.dps_source_secret["dps-pin-phone"].aws_secretsmanager_secret_version.this
+  to   = module.dps_source_secret["dps-pinphone"].aws_secretsmanager_secret_version.this
 }
 
 moved {
