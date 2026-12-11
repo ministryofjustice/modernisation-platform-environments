@@ -58,3 +58,9 @@ data "aws_acm_certificate" "WAM_PROD_ALB" {
   most_recent = true
   statuses    = ["ISSUED"]
 }
+
+# Preproduction only: egress security group for s618358rgvw201 (S3, AD DNS and SSM), created outside Terraform
+data "aws_security_group" "wam_portal_s3_dns_ssm_egress" {
+  count = local.is-preproduction == true ? 1 : 0
+  name  = "wam-portal-s3-dns-ssm-egress"
+}
