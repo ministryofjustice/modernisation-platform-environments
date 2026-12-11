@@ -111,9 +111,13 @@ resource "aws_secretsmanager_secret" "gc_metric_streams" {
   #checkov:skip=CKV2_AWS_57:The key is a Grafana Cloud access policy token with an expiry, replaced by Terraform rather than rotated in place
   for_each = local.gc_metric_streams_accounts
 
-  name       = "grafana-cloud/metric-streams/${each.value}"
+  # The -v2 suffix avoids the name of a secret still scheduled for deletion.
+  name       = "grafana-cloud/metric-streams/${each.value}-v2"
   kms_key_id = aws_kms_key.gc_metric_streams[each.key].arn
   tags       = local.tags
+
+  # The key is recreated from the access policy token, so a destroy must not block re-creation (dev trial)
+  recovery_window_in_days = 0
 }
 
 resource "aws_secretsmanager_secret_version" "gc_metric_streams" {
