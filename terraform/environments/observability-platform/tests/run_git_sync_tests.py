@@ -56,7 +56,10 @@ def main():
         with tempfile.TemporaryDirectory(prefix="grafana-git-sync-tests-") as temporary:
             directory = Path(temporary)
             # Isolate only the pre-existing stack dependency; keep all new logic unchanged.
-            source = (ROOT / "grafana-cloud-git-sync.tf").read_text()
+            providers = (ROOT / "providers.tf").read_text()
+            start = providers.index("# The existing stack provider uses")
+            end = providers.index("\n}\n", start) + 3
+            source = (ROOT / "grafana-cloud-git-sync.tf").read_text() + "\n" + providers[start:end]
             assert "grafana_cloud_stack.observability_platform.id" in source
             assert "grafana_cloud_stack.observability_platform.url" in source
             (directory / "git-sync.tf").write_text(

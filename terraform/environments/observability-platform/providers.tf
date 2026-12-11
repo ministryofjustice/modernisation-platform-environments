@@ -14,6 +14,15 @@ provider "grafana" {
   auth  = grafana_cloud_stack_service_account_token.terraform.key
 }
 
+# The existing stack provider uses a Terraform-owned token whose key is in state.
+# Git Sync instead uses an out-of-band token, read only for the current operation.
+provider "grafana" {
+  alias    = "git-sync"
+  url      = grafana_cloud_stack.observability_platform.url
+  stack_id = grafana_cloud_stack.observability_platform.id
+  auth     = local.grafana_cloud_git_sync == null ? null : ephemeral.aws_secretsmanager_secret_version.grafana_cloud_git_sync_stack_api_token[0].secret_string
+}
+
 # Observability Platform GitHub App (also used by the GitHub data source); needs Organization > Members: read to resolve GitHub team slugs to IDs
 provider "github" {
   owner = "ministryofjustice"

@@ -45,15 +45,6 @@ ephemeral "aws_secretsmanager_secret_version" "grafana_cloud_git_sync_stack_api_
   secret_id = local.grafana_cloud_git_sync.stack_api_token_secret_id
 }
 
-# The existing stack provider uses a Terraform-owned token whose key is in state.
-# Git Sync instead uses an out-of-band token, read only for the current operation.
-provider "grafana" {
-  alias    = "git-sync"
-  url      = grafana_cloud_stack.observability_platform.url
-  stack_id = grafana_cloud_stack.observability_platform.id
-  auth     = local.grafana_cloud_git_sync == null ? null : ephemeral.aws_secretsmanager_secret_version.grafana_cloud_git_sync_stack_api_token[0].secret_string
-}
-
 resource "grafana_apps_provisioning_connection_v0alpha1" "git_sync" {
   provider = grafana.git-sync
   count    = local.grafana_cloud_git_sync == null ? 0 : 1
