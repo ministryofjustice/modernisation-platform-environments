@@ -57,7 +57,7 @@ notifications: a quiet metric does not mean the file was delivered, so resolve t
 
 At present no impact as the service is under development.
 
-### **Recovery objectives:**
+### **Recovery objectives (RTO/RPO):**
 
 - **RTO:** about 2 hours. This is the time to rebuild the service from Terraform and restore the secrets that are set by hand.
 - **RPO:** minimal. The service holds files only while they are in transit, and senders keep their copy until delivery is confirmed. If a bucket or region fails, files in flight may need to be sent again.
@@ -68,7 +68,7 @@ Files up to roughly 300–500 GB should transfer in one go. Above that, the `sta
 
 Files over 1,000 GiB are rejected before copying starts (`MULTIPART_PART_SIZE_BYTES` is 1 GiB and `MULTIPART_MAX_PARTS` is 1000).
 
-#### If a transfer times out
+If a transfer times out:
 
 1. Find the failed event in the `stage` or `route` DLQ. Use the CloudWatch logs and the DynamoDB workflow table to confirm it was a timeout, and note the object key and `VersionId`.
 2. Check the workflow item. A timed-out item stays in `MULTIPART_CREATED` with its `multipart_upload_id` saved. Confirm the source version still exists (in `incoming` for `stage`, `processing` for `route`).
@@ -78,9 +78,9 @@ Files over 1,000 GiB are rejected before copying starts (`MULTIPART_PART_SIZE_BY
 
 Do not clear idempotency records or skip malware scanning to force a transfer through.
 
-### **Onboarding a partner:**
+### **Onboarding checklist:**
 
-Before go-live:
+Before a partner goes live:
 
 - Check the transfer identity, source prefixes, IP allow-lists and credentials are set up. Record any secrets entered by hand in 1Password.
 - Check the dispatch configuration is deployed and the downstream delivery is authorised for the partner's prefix.
