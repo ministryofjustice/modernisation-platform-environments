@@ -29,7 +29,7 @@ resource "aws_mwaa_environment" "main" {
       "email.from_email"                   = "noreply@${local.environment_configuration.route53_zone}"
       "webserver.warn_deployment_exposure" = 0
       "webserver.base_url"                 = "airflow.${local.environment_configuration.route53_zone}"
-     "webserver.instance_name"            = local.environment_configuration.airflow_webserver_instance_name
+      "webserver.instance_name"            = local.environment_configuration.airflow_webserver_instance_name
     },
     try(local.environment_configuration.airflow_extra_configuration_options, {})
   )

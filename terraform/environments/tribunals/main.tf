@@ -137,13 +137,13 @@ module "employment_appeals" {
   app_rds_url       = aws_db_instance.rdsdb.address
   app_rds_password  = local.rds_password
 
-  environment                  = local.environment
-  tags                         = local.tags
-  support_email                = local.application_data.accounts[local.environment].support_email
-  support_team                 = local.application_data.accounts[local.environment].support_team
-  curserver                    = local.application_data.accounts[local.environment].curserver
-  task_definition_volume       = local.application_data.accounts[local.environment].task_definition_volume
-  appscaling_min_capacity      = local.application_data.accounts[local.environment].appscaling_min_capacity
+  environment             = local.environment
+  tags                    = local.tags
+  support_email           = local.application_data.accounts[local.environment].support_email
+  support_team            = local.application_data.accounts[local.environment].support_team
+  curserver               = local.application_data.accounts[local.environment].curserver
+  task_definition_volume  = local.application_data.accounts[local.environment].task_definition_volume
+  appscaling_min_capacity = local.application_data.accounts[local.environment].appscaling_min_capacity
   # Capped at 1 (not the shared default) - this task uses a static host port
   # on a single shared EC2 host, so a 2nd task can never actually be placed.
   # Scaling out past 1 just causes a repeating ECS deployment circuit-breaker
