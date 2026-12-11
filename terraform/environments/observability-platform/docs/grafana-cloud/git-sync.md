@@ -14,134 +14,92 @@ Both use the internal repository
 [`ministryofjustice/observability-platform-dashboards`](https://github.com/ministryofjustice/observability-platform-dashboards).
 There is no long-lived development branch.
 
-## Safe defaults and scope
+## What is created
 
-The `grafana_cloud_git_sync` map defaults to empty. An environment absent from
-the map creates no Git Sync resources and performs no Git Sync secret lookup.
-Development can be opted in without enabling production.
+- Three Secrets Manager containers (metadata only, no values or versions) in
+  each account, in `secrets-manager.tf`.
+- Once all three secrets have a current value: a GitHub App connection and a
+  repository configuration in that environment's stack.
 
-An opt-in creates a GitHub App connection and a repository configuration.
-`sync_enabled` defaults to `false`, so automatic dashboard reconciliation is
-off during setup. `target = "folder"` confines provisioned resources to a new
-Git Sync-managed folder, rather than the whole stack or existing tenant folders.
-`workflows = []` makes the repository read-only from Grafana. There are no
-export, migration, initial sync jobs, webhook configuration or dashboard
-resources in this change. Existing live dashboards are not adopted or moved.
+The repository has automatic sync **enabled** (every 300 seconds) with
+`target = "folder"`, so provisioned dashboards are confined to a new Git
+Sync-managed folder rather than the whole stack or existing tenant folders.
+`workflows = []` makes the repository read-only from Grafana: dashboard changes are made through
+PRs to protected `main` in the dashboards repository. Do not grant the App a
+branch protection bypass; any future Grafana-side editing must use only the
+`branch` workflow (PRs), never `write`.
 
-Keep protected `main` and review changes in the dashboards repository through
-PRs. Do not grant the App a branch protection bypass. Grafana-side editing is
-not enabled here; any future change must use only the `branch` workflow (PRs),
-never `write` (direct commits). Automatic sync, once explicitly enabled, reads
-the environment's Git path and reconciles its managed folder, including
-deletions; review repository contents and UIDs before enabling it.
+Sync reconciles the managed folder with the environment's Git path, including
+deletions. There are no export or migration jobs, webhook configuration or
+dashboard resources in this change, and existing live dashboards are not
+adopted or moved. Dashboards added to the repository must have UIDs that do
+not collide with live resources.
 
-Both Terraform resources have `prevent_destroy`. Removing an opt-in after
-deployment is not a safe way to pause sync: set `sync_enabled = false`.
-Retiring a repository or its connection requires a separate reviewed change
-and an assessment of Grafana's repository/folder cleanup behaviour.
+Both Grafana resources have `prevent_destroy`. Removing a secret value after
+deployment therefore fails the plan rather than deleting Git Sync; retiring it
+requires a separate reviewed change.
 
-## Prerequisites, completed out of band
+## Rollout order
 
-1. Bootstrap `development/` and `production/` on protected `main` in the
-   dashboards repository through its normal PR process. Neither directory
-   exists at tree `553a7bf257bd2267aa559d694ddf33c18b557e89`. Git does not track
-   empty directories; use a non-dashboard marker such as `.gitkeep`. Do not
-   export existing Grafana dashboards as part of this setup. Later dashboard
-   additions must have unique UIDs that do not collide with live resources.
-2. Verify that the existing GitHub App installation includes this repository
-   and has Grafana's required repository permissions: Administration read,
-   Contents read/write, Metadata read, Pull requests read/write and Webhooks
-   read/write. The connection requires only App ID, installation ID and private
-   PEM. It does not use an OAuth client secret or a personal access token.
-   The unrelated GitHub data source's App/installation is not assumed suitable
-   and its secret lookups are not reused.
-3. Create a dedicated service account and expiring token **inside each intended
-   Grafana stack**, with Admin access for managing both connections and
-   repositories. Official Terraform setup guidance permits Admin or the
-   `Provisioning:Repositories` writer role; verify connection permissions too
-   before using a narrower role. Verify token ownership, permissions and
-   availability of `/apis/provisioning.grafana.app/v0alpha1/namespaces/stacks-<stack-id>/connections`
-   and `/repositories` with an authorised administrator before opting in.
-   Do not use the Cloud account access-policy token, an AMG token, or the
-   existing Terraform-created stack token. The latter's `key` is already
-   persisted by its token resource and would not meet this secret requirement.
-4. In each environment's AWS account, create and populate these Secrets Manager
-   secrets in `eu-west-2`, following the existing `grafana-cloud/...` naming
-   convention. Supply values using an approved secure UI or credential
-   provisioning process, not chat, Git, CLI literals or Terraform variables.
+1. **Deploy the containers.** Merging this change creates the empty secrets
+   below in both accounts. With no values, Terraform reads no secret values and
+   creates no Git Sync resources, so both environments plan and apply normally.
+   If any of these names already exists in an account, import it into the
+   matching `aws_secretsmanager_secret` resource instead of creating a
+   duplicate; the apply would otherwise fail.
+2. **Prepare the dashboards repository.** Add `development/` and `production/`
+   on protected `main` through its normal PR process (use a marker such as
+   `.gitkeep`; Git does not track empty directories). Neither exists at tree
+   `553a7bf257bd2267aa559d694ddf33c18b557e89`. Without its path, sync reports
+   an error for that environment.
+3. **Check the GitHub App.** Its installation must include the dashboards
+   repository with Administration read, Contents read/write, Metadata read,
+   Pull requests read/write and Webhooks read/write. This is not assumed to be
+   the GitHub data source's App.
+4. **Populate the secrets** in the AWS console (Secrets Manager, `eu-west-2`,
+   Plaintext tab), development first. Do not share values in chat, Git, CLI
+   literals or Terraform variables.
 
-| Default secret identifier | Value format |
-| --- | --- |
-| `grafana-cloud/git-sync/github-app-private-key` | Raw multiline private PEM, not JSON or base64 |
-| `grafana-cloud/git-sync/stack-api-token` | Raw stack service-account token, not JSON |
+   | Secret | Value |
+   | --- | --- |
+   | `grafana-cloud/git-sync/github-app-id` | Numeric App ID |
+   | `grafana-cloud/git-sync/github-app-installation-id` | Numeric installation ID |
+   | `grafana-cloud/git-sync/github-app-private-key` | Raw multiline private PEM, not JSON or base64 |
 
-Terraform reads `AWSCURRENT` with the workspace AWS provider. Its execution role
-needs `secretsmanager:GetSecretValue` on these secrets and `kms:Decrypt` if an
-approved customer-managed key is used. Keep access limited to authorised
-operators and the Terraform execution role; verify existing role permissions
-before rollout. Secret metadata and values are populated out of band; this
-configuration does not create placeholder values or take ownership of token
-issuance. The non-secret identifiers can be overridden to reference approved
-existing secrets. Do not reference the data source credentials merely because
-they already exist.
+5. **Deploy.** The next plan for that environment adds only the connection and
+   repository. Populating production's secrets later rolls it out separately.
+   Afterwards, check connection and repository health, the folder target,
+   `main` and the environment's path in Grafana.
 
-Actual stack permissions, App installation access and secret availability
-cannot be verified by credential-free local tests. These remain rollout gates.
-This PR does not change the App installation, external Grafana resources or
-Secrets Manager values.
+## Authentication and credential handling
 
-## Credential handling and rotation
+The `grafana.git-sync` provider reuses the existing Terraform-managed `terraform`
+stack service account token (`grafana_cloud_stack_service_account_token.terraform`,
+basic role Admin), adding `stack_id` for the provisioning API namespace. That
+token's key is already stored in Terraform state by its resource; this change
+does not add or remove that exposure. Official Terraform guidance permits Admin
+for connections and repositories, but the token's live access to
+`/apis/provisioning.grafana.app/v0alpha1/namespaces/stacks-<stack-id>/connections`
+and `/repositories` has not been verified and is a rollout check.
 
-The AWS `aws_secretsmanager_secret_version` **ephemeral resource** is used,
-not the normal data source. The PEM is base64-encoded in memory and passed only
-to the provider's write-only `secure.private_key.create` map. The stack token
-is passed only to the dedicated `grafana.git-sync` provider's `auth`, alongside
-the stack URL and `stack_id`. Neither new credential is an output or a
-Terraform-managed token resource. Terraform does not persist these values in
-state or saved plans. This does not remove historical credentials stored by
-unrelated existing resources/data sources: continue to restrict backend and
-plan access.
+Terraform only lists the three secrets and their version metadata (not values)
+to decide whether Git Sync is ready. When it is, the App ID and installation ID
+are read with the normal data source; they are not secret and are stored in
+state as connection attributes. The PEM is read with the AWS
+`aws_secretsmanager_secret_version` **ephemeral resource**, base64-encoded in
+memory and passed only to the write-only `secure.private_key.create` argument,
+so it is not persisted in state or saved plans. Write-only arguments require
+Terraform **1.11 or later**. Saved-plan apply reopens the ephemeral lookup, so
+the PEM must remain available during plan and apply. Do not enable
+Terraform/provider debug logging with real credentials.
 
-Write-only arguments require Terraform **1.11 or later**; production CI used
-1.17.3 for the prerequisite upgrade. Do not use 1.10 for this configuration.
-Do not enable Terraform/provider debug logging with real credentials.
-Saved-plan apply reopens the ephemeral lookups, so credentials must remain
-available during both plan and apply.
+The Terraform execution role needs `secretsmanager:ListSecrets`,
+`ListSecretVersionIds` and `GetSecretValue` on these secrets; verify existing
+role permissions before rollout.
 
-For PEM rotation, populate a new `AWSCURRENT` version out of band and increment
-the non-secret `private_key_version` in a reviewed change. The provider cannot
-detect changes to write-only values without `secure_version` changing.
-Rotate the stack token out of band before expiry; it is read afresh for every
-operation and does not use `private_key_version`.
-
-## Staged rollout
-
-After the development prerequisites are met, add only development's non-secret
-configuration to a reviewed `.auto.tfvars` file in this root or supply the map
-through the approved Terraform input mechanism. For example (IDs are illustrative):
-
-```hcl
-grafana_cloud_git_sync = {
-  development = {
-    app_id          = "12345"
-    installation_id = "67890"
-    # sync_enabled remains false during initial setup.
-  }
-}
-```
-
-Review a development plan: only the new connection and repository should be
-added for Git Sync, with no replacements of existing resources. Keep the
-workflow's gated development apply unapproved until an authorised operator
-has reviewed prerequisites and the plan. After an authorised deployment,
-check connection/repository health, the folder target, `main`, `development/`,
-read-only workflows and disabled automatic sync in Grafana. Do not invoke
-export/migration, sync, delete or orphan-cleanup jobs during initial setup.
-
-Enable `sync_enabled = true` only in a subsequent reviewed rollout after
-checking dashboard contents and UIDs. Validate development before adding a
-separate `production` entry with its own stack token and `production/` path.
-No deployment approval or apply is performed by this PR.
+**PEM rotation:** store a new value in the AWS console. `secure_version` is
+derived from the creation time of the current PEM version, so the next deploy
+resends the new key automatically.
 
 ## Credential-free local checks
 
@@ -151,11 +109,13 @@ terraform -chdir=terraform/environments/observability-platform validate
 python3 terraform/environments/observability-platform/tests/run_git_sync_tests.py
 ```
 
-The targeted harness uses copies of the real Git Sync configuration in
-disposable local roots, synthetic credentials and local API stubs. It checks
-environment opt-in, paths, safe defaults, provider namespace/auth wiring and
-absence of credential values from saved plans and local state. It does not
-prove live Grafana/GitHub compatibility or authorise any deployment.
+The harness runs copies of the real Git Sync file, provider and secret
+containers in a disposable root against a local Secrets Manager stub with
+synthetic values. It checks container-only bootstrap with no value reads,
+no-op behaviour while secrets are empty or partially populated, both
+environments' paths and settings, automatic PEM rotation, ID validation and
+absence of the PEM from saved plans and mock state. It does not prove live
+Grafana, GitHub or IAM compatibility.
 
 ## References
 
@@ -163,4 +123,3 @@ prove live Grafana/GitHub compatibility or authorise any deployment.
 - [Connection schema at provider 4.57.0](https://github.com/grafana/terraform-provider-grafana/blob/v4.57.0/docs/resources/apps_provisioning_connection_v0alpha1.md)
 - [Repository schema at provider 4.57.0](https://github.com/grafana/terraform-provider-grafana/blob/v4.57.0/docs/resources/apps_provisioning_repository_v0alpha1.md)
 - [AWS ephemeral secret lookup at provider 6.75.0](https://github.com/hashicorp/terraform-provider-aws/blob/v6.75.0/website/docs/ephemeral-resources/secretsmanager_secret_version.html.markdown)
-- [Git Sync prerequisites and GitHub App permissions](https://grafana.com/docs/grafana-cloud/learn-and-build/as-code/git-sync/git-sync-setup/set-up-before/)

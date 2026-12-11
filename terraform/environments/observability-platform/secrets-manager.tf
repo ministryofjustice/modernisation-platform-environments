@@ -86,6 +86,31 @@ resource "aws_secretsmanager_secret" "grafana_cloud_github_oauth_client_secret" 
   name = "grafana-cloud/github-oauth/client-secret"
 }
 
+# Grafana Cloud Git Sync credentials: metadata only. Values are populated manually; no versions are managed here.
+#tfsec:ignore:avd-aws-0098 CMK not required currently
+resource "aws_secretsmanager_secret" "grafana_cloud_git_sync_github_app_private_key" {
+  #checkov:skip=CKV_AWS_149:CMK not required currently
+  #checkov:skip=CKV2_AWS_57:Rotation of secrets not required currently
+
+  name = "grafana-cloud/git-sync/github-app-private-key"
+}
+
+#tfsec:ignore:avd-aws-0098 CMK not required currently
+resource "aws_secretsmanager_secret" "grafana_cloud_git_sync_github_app_id" {
+  #checkov:skip=CKV_AWS_149:CMK not required currently
+  #checkov:skip=CKV2_AWS_57:Rotation of secrets not required currently
+
+  name = "grafana-cloud/git-sync/github-app-id"
+}
+
+#tfsec:ignore:avd-aws-0098 CMK not required currently
+resource "aws_secretsmanager_secret" "grafana_cloud_git_sync_github_app_installation_id" {
+  #checkov:skip=CKV_AWS_149:CMK not required currently
+  #checkov:skip=CKV2_AWS_57:Rotation of secrets not required currently
+
+  name = "grafana-cloud/git-sync/github-app-installation-id"
+}
+
 # Placeholder values so the first apply succeeds; set the real values from the GitHub OAuth app out of band
 resource "aws_secretsmanager_secret_version" "grafana_cloud_github_oauth_client_id" {
   secret_id     = aws_secretsmanager_secret.grafana_cloud_github_oauth_client_id.id
