@@ -57,28 +57,34 @@ notifications: a quiet metric does not mean the file was delivered, so resolve t
 
 At present no impact as the service is under development.
 
-### **Recovery objectives (RTO/RPO):**
+### **Recovery objectives:**
 
-- **RTO:** approximately 2 hours to rebuild the service from Terraform and restore out-of-band secrets.
-- **RPO:** minimal — files are held only transiently during transfer rather than as a system of record, and senders retain source files until delivery is confirmed. Any transfers in flight during a bucket or regional failure may need to be resubmitted.
+- **RTO:** about 2 hours. This is the time to rebuild the service from Terraform and restore the secrets that are set by hand.
+- **RPO:** minimal. The service holds files only while they are in transit, and senders keep their copy until delivery is confirmed. If a bucket or region fails, files in flight may need to be sent again.
 
 ### **File size limits:**
 
-- **Practical single-invocation ceiling:** approximately 300–500 GB per file. The `stage` and `route` file-mover Lambdas (`lambda_stage` and `lambda_route`) have a 900-second execution timeout, which limits how much data their S3 multipart copy can transfer in one invocation.
-- **Configured multipart limit:** 1,000 GiB (`MULTIPART_PART_SIZE_BYTES = 1 GiB`, `MULTIPART_MAX_PARTS = 1000`). Files above this limit are rejected by the file-mover before copying starts.
-- **Manual recovery for timeouts:**
-  1. Inspect the failed event in the `stage` or `route` dead-letter queue (DLQ), CloudWatch logs and the DynamoDB workflow table to confirm a 900-second timeout and identify the exact object key and `VersionId`.
-  2. Check the DynamoDB workflow item status and confirm the source object version is still present (`incoming` for `stage`, `processing` for `route`). On a hard timeout, the item remains in `MULTIPART_CREATED` with `multipart_upload_id` saved, and replaying the DLQ event resumes by copying only the remaining parts—provided S3's lifecycle rule has not already aborted the incomplete multipart upload.
-  3. Do not erase idempotency records or bypass malware scanning. If the file exceeds the 1,000 GiB limit, or cannot finish across retries before the multipart upload or source object expires, ask the sender to split the payload into smaller files and resubmit, or follow the operational recovery process in the [service guidance](https://user-guide.integration-hub.service.justice.gov.uk/file-transfer-service/operations/).
-  4. Resolve or clear the DLQ message only after confirming the transfer outcome.
+Files up to roughly 300–500 GB should transfer in one go. Above that, the `stage` and `route` Lambdas can hit their 900-second timeout part way through the copy.
 
-### **Onboarding checklist:**
+Files over 1,000 GiB are rejected before copying starts (`MULTIPART_PART_SIZE_BYTES` is 1 GiB and `MULTIPART_MAX_PARTS` is 1000).
 
-Before a partner goes live:
+#### If a transfer times out
 
-- Confirm the partner's transfer identity, allowed source prefix(es), IP allow-lists and credentials are configured, and that any sensitive operator-entered secret values are recorded in 1Password.
-- Confirm the dispatch configuration and downstream delivery component (where applicable) are deployed and authorised for the partner's prefix.
-- Perform a test upload of a non-sensitive file to the partner's **real configured prefix** before go-live and confirm it completes end-to-end (ingestion, staging, malware scanning, routing, and downstream delivery or notification).
+1. Find the failed event in the `stage` or `route` DLQ. Use the CloudWatch logs and the DynamoDB workflow table to confirm it was a timeout, and note the object key and `VersionId`.
+2. Check the workflow item. A timed-out item stays in `MULTIPART_CREATED` with its `multipart_upload_id` saved. Confirm the source version still exists (in `incoming` for `stage`, `processing` for `route`).
+3. Redrive the DLQ message. The copy carries on from the remaining parts, as long as the S3 lifecycle rule has not already aborted the upload.
+4. If the file is over 1,000 GiB, or the upload or source object expires before it finishes, ask the sender to split the file and resend it. The [operations guide](https://user-guide.integration-hub.service.justice.gov.uk/file-transfer-service/operations/) has the full process.
+5. Delete the DLQ message only once you have confirmed what happened to the transfer.
+
+Do not clear idempotency records or skip malware scanning to force a transfer through.
+
+### **Onboarding a partner:**
+
+Before go-live:
+
+- Check the transfer identity, source prefixes, IP allow-lists and credentials are set up. Record any secrets entered by hand in 1Password.
+- Check the dispatch configuration is deployed and the downstream delivery is authorised for the partner's prefix.
+- Upload a non-sensitive test file to the partner's real prefix and confirm it arrives end to end: upload, scan, routing and delivery or notification.
 
 ### **Out of hours response types:**
 
