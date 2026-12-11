@@ -234,7 +234,7 @@ resource "aws_ecs_service" "managed" {
   }
 
   dynamic "load_balancer" {
-    for_each = local.alb_80_enabled ? 1 : 0
+    for_each = local.alb_80_enabled ? [1] : []
 
     content {
       target_group_arn = aws_lb_target_group.managed_alb_https[count.index].id
@@ -242,7 +242,7 @@ resource "aws_ecs_service" "managed" {
       container_port   = local.application_data.accounts[local.environment].managed_ssl_port
     }
   }
-  
+
   lifecycle {
     create_before_destroy = true
   }
