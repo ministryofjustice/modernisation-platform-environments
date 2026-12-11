@@ -247,7 +247,7 @@ resource "aws_lb_listener_rule" "maintenance_page_synthetic_exempt_landregistrat
 
   condition {
     host_header {
-      values = ["*landregistrationdivision*"]
+      values = ["*landregistrationdivision.*"]
     }
   }
 }
@@ -268,7 +268,7 @@ resource "aws_lb_listener_rule" "maintenance_page_synthetic_exempt_employmentapp
 
   condition {
     host_header {
-      values = ["*employmentappeals*"]
+      values = ["*employmentappeals.*"]
     }
   }
 }
@@ -295,7 +295,6 @@ resource "aws_lb_listener_rule" "maintenance_page" {
 </head>
 <body style="font-family:Arial,sans-serif;text-align:center;padding:40px;max-width:600px;margin:0 auto">
     <div style="background:#fff;padding:20px;border-radius:10px">
-        <div style="font-size:48px">🔧</div>
         <h1>We'll be back soon!</h1>
         <p>We are currently performing scheduled maintenance to improve our services. We apologize for any inconvenience.</p>
         <p>Please check back shortly. Thank you for your patience.</p>
