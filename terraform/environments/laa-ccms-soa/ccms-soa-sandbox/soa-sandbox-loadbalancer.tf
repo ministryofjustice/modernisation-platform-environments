@@ -188,7 +188,7 @@ resource "aws_lb_target_group" "managed_alb_http" {
 
   health_check {
     protocol            = "HTTP"
-    path                = "/"
+    path                = "/weblogic/ready"
     port                = 80
     matcher             = "200,301"
     interval            = 5
