@@ -72,7 +72,7 @@ If a transfer times out:
 
 1. Find the failed event in the `stage` or `route` DLQ. Use the CloudWatch logs and the DynamoDB workflow table to confirm it was a timeout, and note the object key and `VersionId`.
 2. Check the workflow item. A timed-out item stays in `MULTIPART_CREATED` with its `multipart_upload_id` saved. Confirm the source version still exists (in `incoming` for `stage`, `processing` for `route`).
-3. Redrive the DLQ message. The copy carries on from the remaining parts, as long as the S3 lifecycle rule has not already aborted the upload.
+3. Extract the original EventBridge event from the DLQ message body and invoke the corresponding `stage` or `route` Lambda with that event unchanged, not an SQS envelope. These Lambda DLQs do not support SQS redrive back to the function. The copy carries on from the remaining parts, as long as the S3 lifecycle rule has not already aborted the upload.
 4. If the file is over 1,000 GiB, or the upload or source object expires before it finishes, ask the sender to split the file and resend it. The [operations guide](https://user-guide.integration-hub.service.justice.gov.uk/file-transfer-service/operations/) has the full process.
 5. Delete the DLQ message only once you have confirmed what happened to the transfer.
 
