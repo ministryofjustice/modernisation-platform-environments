@@ -143,13 +143,14 @@ Every PDC opt-in follows the same sequence: the central apply invokes the rotato
 to issue the first `AWSCURRENT` token; the tenant starts its agents; an hourly
 readiness check enrols the secret in native 30-day rotation only when stable ECS
 agents are connected to that account's Grafana network. No team member supplies
-a token, and Terraform does not own the rotation schedule. For existing secrets,
-[migrate the native schedules before applying the shorter token lifetime](pdc-token-rotation.md#move-existing-schedules-to-30-days).
+a token, and Terraform does not own the rotation schedule. All secrets
+are on a 30-day native schedule (see the
+[completed migration](pdc-token-rotation.md#move-existing-schedules-to-30-days)).
 For new accounts, see
 [First issuance for a new opt-in](pdc-token-rotation.md#first-issuance-for-a-new-opt-in).
 
 The [7 December 2026 development cutover](pdc-token-rotation.md#completed-development-cutover)
-enrolled Sprinkler and Cooker in 90-day rotation and removed Example from
+enrolled Sprinkler and Cooker in rotation (then 90-day, now 30-day) and removed Example from
 Grafana Cloud without retiring its AWS account. Cloud Platform development
 kept its existing secret, bootstrap marker and enrolment. Cloud Platform
 preproduction, nonlive and live, and all eight Container Platform accounts,
