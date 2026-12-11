@@ -1,11 +1,11 @@
 # Observability Platform tenant, to test Grafana Cloud and PDC against the development stack.
 # The PDC agent's token secret is created in observability-platform-development, so apply that first.
 locals {
-  # CloudWatch metric streams trial. Fill these in from observability-platform-development's
-  # `grafana_cloud_metric_streams` output once it has been applied; streams stay off until both are set.
-  # ingest_url: https://aws-metric-streams-<Mimir cell ID>.<domain>/aws-metrics/api/v1/push
-  metric_streams_ingest_url            = null
-  metric_streams_access_key_secret_arn = null
+  # CloudWatch metric streams trial, from observability-platform-development's `grafana_cloud_metric_streams`
+  # output. The ingest URL is derived from the stack's Prometheus remote write endpoint
+  # (prometheus-prod-55-prod-gb-south-1.grafana.net) as https://aws-metric-streams-<Mimir cell ID>.<domain>/aws-metrics/api/v1/push
+  metric_streams_ingest_url            = "https://aws-metric-streams-prod-55.grafana.net/aws-metrics/api/v1/push"
+  metric_streams_access_key_secret_arn = "arn:aws:secretsmanager:eu-west-2:915524366300:secret:grafana-cloud/metric-streams/236861075084-v2-Rj8uMf"
 }
 
 module "observability_platform_tenant" {
