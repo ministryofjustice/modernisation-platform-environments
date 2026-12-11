@@ -17,7 +17,7 @@ There is no long-lived development branch.
 ## What is created
 
 - Three Secrets Manager containers (metadata only, no values or versions) in
-  each account, in `secrets-manager.tf`.
+  each account, in `secrets-manager.tf`. The PEM container was added by #21089.
 - Once all three secrets have a current value: a GitHub App connection and a
   repository configuration in that environment's stack.
 
@@ -41,12 +41,15 @@ requires a separate reviewed change.
 
 ## Rollout order
 
-1. **Deploy the containers.** Merging this change creates the empty secrets
-   below in both accounts. With no values, Terraform reads no secret values and
-   creates no Git Sync resources, so both environments plan and apply normally.
-   If any of these names already exists in an account, import it into the
-   matching `aws_secretsmanager_secret` resource instead of creating a
-   duplicate; the apply would otherwise fail.
+1. **Deploy the containers.** The PEM container already exists in both
+   accounts (#21089). Merging this change creates the two empty ID containers
+   and deletes the unused `grafana-cloud/git-sync/stack-api-token` container
+   from #21089 (scheduled deletion with the default 30-day recovery window).
+   If a token was stored there, revoke it in Grafana. Until all three secrets
+   have values, Terraform reads no secret values and creates no Git Sync
+   resources, so both environments plan and apply normally. If either ID
+   secret name already exists in an account, import it into the matching
+   `aws_secretsmanager_secret` resource instead of creating a duplicate.
 2. **Prepare the dashboards repository.** Add `development/` and `production/`
    on protected `main` through its normal PR process (use a marker such as
    `.gitkeep`; Git does not track empty directories). Neither exists at tree

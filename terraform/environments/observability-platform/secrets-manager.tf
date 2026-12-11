@@ -70,41 +70,9 @@ resource "aws_secretsmanager_secret" "grafana_cloud_access_policy_token" {
   name = "grafana-cloud/terraform-access-policy-token"
 }
 
+# Grafana Cloud Git Sync GitHub App: metadata only; values are populated in the console, no versions are managed here
 #tfsec:ignore:avd-aws-0098 CMK not required currently
 resource "aws_secretsmanager_secret" "grafana_cloud_git_sync_private_key" {
-  #checkov:skip=CKV_AWS_149:CMK not required currently
-  #checkov:skip=CKV2_AWS_57:Rotation of secrets not required currently
-
-  name = "grafana-cloud/git-sync/github-app-private-key"
-}
-
-#tfsec:ignore:avd-aws-0098 CMK not required currently
-resource "aws_secretsmanager_secret" "grafana_cloud_git_sync_stack_api_token" {
-  #checkov:skip=CKV_AWS_149:CMK not required currently
-  #checkov:skip=CKV2_AWS_57:Rotation of secrets not required currently
-
-  name = "grafana-cloud/git-sync/stack-api-token"
-}
-
-#tfsec:ignore:avd-aws-0098 CMK not required currently
-resource "aws_secretsmanager_secret" "grafana_cloud_github_oauth_client_id" {
-  #checkov:skip=CKV_AWS_149:CMK not required currently
-  #checkov:skip=CKV2_AWS_57:Rotation of secrets not required currently
-
-  name = "grafana-cloud/github-oauth/client-id"
-}
-
-#tfsec:ignore:avd-aws-0098 CMK not required currently
-resource "aws_secretsmanager_secret" "grafana_cloud_github_oauth_client_secret" {
-  #checkov:skip=CKV_AWS_149:CMK not required currently
-  #checkov:skip=CKV2_AWS_57:Rotation of secrets not required currently
-
-  name = "grafana-cloud/github-oauth/client-secret"
-}
-
-# Grafana Cloud Git Sync credentials: metadata only. Values are populated manually; no versions are managed here.
-#tfsec:ignore:avd-aws-0098 CMK not required currently
-resource "aws_secretsmanager_secret" "grafana_cloud_git_sync_github_app_private_key" {
   #checkov:skip=CKV_AWS_149:CMK not required currently
   #checkov:skip=CKV2_AWS_57:Rotation of secrets not required currently
 
@@ -125,6 +93,22 @@ resource "aws_secretsmanager_secret" "grafana_cloud_git_sync_github_app_installa
   #checkov:skip=CKV2_AWS_57:Rotation of secrets not required currently
 
   name = "grafana-cloud/git-sync/github-app-installation-id"
+}
+
+#tfsec:ignore:avd-aws-0098 CMK not required currently
+resource "aws_secretsmanager_secret" "grafana_cloud_github_oauth_client_id" {
+  #checkov:skip=CKV_AWS_149:CMK not required currently
+  #checkov:skip=CKV2_AWS_57:Rotation of secrets not required currently
+
+  name = "grafana-cloud/github-oauth/client-id"
+}
+
+#tfsec:ignore:avd-aws-0098 CMK not required currently
+resource "aws_secretsmanager_secret" "grafana_cloud_github_oauth_client_secret" {
+  #checkov:skip=CKV_AWS_149:CMK not required currently
+  #checkov:skip=CKV2_AWS_57:Rotation of secrets not required currently
+
+  name = "grafana-cloud/github-oauth/client-secret"
 }
 
 # Placeholder values so the first apply succeeds; set the real values from the GitHub OAuth app out of band

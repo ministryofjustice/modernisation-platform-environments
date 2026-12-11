@@ -4,7 +4,7 @@ locals {
   grafana_cloud_git_sync_secrets = {
     app_id          = aws_secretsmanager_secret.grafana_cloud_git_sync_github_app_id
     installation_id = aws_secretsmanager_secret.grafana_cloud_git_sync_github_app_installation_id
-    private_key     = aws_secretsmanager_secret.grafana_cloud_git_sync_github_app_private_key
+    private_key     = aws_secretsmanager_secret.grafana_cloud_git_sync_private_key
   }
 
   # Literal names keep the gate known at plan time, before the containers exist.

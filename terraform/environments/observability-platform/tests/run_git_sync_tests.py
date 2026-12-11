@@ -17,7 +17,7 @@ SECRETS = [PRIVATE_KEY, base64.b64encode(PRIVATE_KEY.encode()).decode()]
 CONTAINERS = {
     "grafana_cloud_git_sync_github_app_id": "grafana-cloud/git-sync/github-app-id",
     "grafana_cloud_git_sync_github_app_installation_id": "grafana-cloud/git-sync/github-app-installation-id",
-    "grafana_cloud_git_sync_github_app_private_key": "grafana-cloud/git-sync/github-app-private-key",
+    "grafana_cloud_git_sync_private_key": "grafana-cloud/git-sync/github-app-private-key",
 }
 
 
