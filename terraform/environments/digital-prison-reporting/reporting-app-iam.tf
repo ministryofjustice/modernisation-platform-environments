@@ -291,6 +291,18 @@ data "aws_iam_policy_document" "reporting_app_common" {
   }
 
   statement {
+    sid       = "ListAthenaSpill"
+    actions   = ["s3:ListBucket"]
+    resources = [module.s3_working_bucket.bucket_arn]
+
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values = ["athena-spill", "athena-spill/*",]
+    }
+  }
+
+  statement {
     sid     = "ReadData"
     actions = ["s3:GetObject"]
     resources = [
