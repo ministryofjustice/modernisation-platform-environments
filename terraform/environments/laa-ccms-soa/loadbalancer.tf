@@ -133,15 +133,7 @@ resource "aws_lb_listener" "alb_managed_http_listener" {
 
   default_action {
     type = "redirect"
-
-    redirect {
-      protocol    = "HTTPS"
-      port        = "443"
-      host        = "${local.application_data.accounts[local.environment].managed_hostname}.${trimsuffix(data.aws_route53_zone.external.name, ".")}"
-      path        = "/#{path}"
-      query       = "#{query}"
-      status_code = "HTTP_301"
-    }
+    target_group_arn = aws_lb_target_group.managed_alb_https[count.index].arn
   }
 }
 
@@ -182,9 +174,9 @@ resource "aws_lb_target_group" "managed_alb_http" {
 
   health_check {
     protocol            = "HTTP"
-    path                = "/"
+    path                = "/weblogic/ready"
     port                = 80
-    matcher             = "200,301"
+    matcher             = "200"
     interval            = 30
     timeout             = 5
     healthy_threshold   = 3
@@ -211,9 +203,6 @@ resource "aws_lb_listener" "managed80" {
   default_action {
     target_group_arn = aws_lb_target_group.managed_alb_http[count.index].arn
     type             = "forward"
-  }
-  lifecycle {
-    create_before_destroy = true
   }
 }
 
@@ -247,4 +236,26 @@ resource "aws_lb_listener" "managed_ssl_port" {
     create_before_destroy = true
   }
 
+}
+
+resource "aws_lb_target_group" "managed_alb_https" {
+  count                = local.alb_80_enabled ? 1 : 0
+  name                 = "${local.application_data.accounts[local.environment].app_name}-alb-https-tg"
+  port                 = 7002
+  protocol             = "HTTPS"
+  vpc_id               = data.aws_vpc.shared.id
+  target_type          = "ip"
+  deregistration_delay = 30
+
+  health_check {
+    enabled             = true
+    interval            = 30
+    path                = "/weblogic/ready"
+    port                = local.application_data.accounts[local.environment].managed_ssl_port
+    protocol            = "HTTPS"
+    timeout             = 5
+    healthy_threshold   = 3
+    unhealthy_threshold = 3
+    matcher             = "200"
+  }
 }
