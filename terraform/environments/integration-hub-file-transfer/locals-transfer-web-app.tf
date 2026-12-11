@@ -5,18 +5,9 @@ locals {
   }
 
   transfer_web_app_managed_rules = {
-    AWSManagedRulesCommonRuleSet = {
-      priority        = 1
-      override_action = "none"
-    }
-    AWSManagedRulesKnownBadInputsRuleSet = {
-      priority        = 2
-      override_action = "none"
-    }
-    AWSManagedRulesAmazonIpReputationList = {
-      priority        = 3
-      override_action = "count"
-    }
+    AWSManagedRulesCommonRuleSet          = 1
+    AWSManagedRulesKnownBadInputsRuleSet  = 2
+    AWSManagedRulesAmazonIpReputationList = 3
   }
 
   # GetGroupId does not reliably resolve groups by display name, so IDs are explicit here.
