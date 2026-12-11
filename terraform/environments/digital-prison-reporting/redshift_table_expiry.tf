@@ -63,7 +63,7 @@ module "redshift_table_expiry_lambda_split" {
     "arn:aws:iam::${local.account_id}:policy/${local.kms_read_access_policy}",
     "arn:aws:iam::${local.account_id}:policy/${local.project}-reporting-${each.key}-access",
     "arn:aws:iam::${local.account_id}:policy/${each.key}-redshift-secret-access-policy",
-    aws_iam_policy.redshift_expiry_lambda_dataapi_access.arn,
+    "arn:aws:iam::${local.account_id}:policy/${local.lambda_redshift_table_expiry_name}-redshift-dataapi-access",
   ]
   tracing        = local.lambda_redshift_table_expiry_tracing
   timeout        = local.lambda_redshift_table_expiry_timeout_seconds
