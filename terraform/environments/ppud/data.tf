@@ -1,5 +1,8 @@
 #### This file can be used to store data specific to the member account ####
 
+# Elastic Load Balancing account for eu-west-2, allowed to write access logs to the general logs bucket
+data "aws_elb_service_account" "main" {}
+
 # ACM certificate for PPUD TEST ALB
 data "aws_acm_certificate" "PPUD_internaltest_cert" {
   count       = local.is-development == true ? 1 : 0

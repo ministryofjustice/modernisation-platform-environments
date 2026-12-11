@@ -93,7 +93,7 @@ data "aws_secretsmanager_secret" "dps" {
   for_each = toset(local.dps_domains_list)
   name     = "external/${local.project}-${each.value}-source-secrets"
 
-  depends_on = [aws_secretsmanager_secret_version.dps]
+  depends_on = [module.dps_source_secret]
 }
 
 data "aws_secretsmanager_secret_version" "dps" {
@@ -101,7 +101,7 @@ data "aws_secretsmanager_secret_version" "dps" {
 
   secret_id = data.aws_secretsmanager_secret.dps[each.value].id
 
-  depends_on = [aws_secretsmanager_secret.dps]
+  depends_on = [module.dps_source_secret]
 }
 
 # DPR Secret

@@ -428,7 +428,15 @@ locals {
   }
 
   # DPS Secrets PlaceHolder
-  dps_domains_list = local.application_data.accounts[local.environment].dps_domains
+  # Same shape as probation_domains. Omitted flags stay unshared, with a Glue connection.
+  dps_domains = {
+    for name, cfg in local.application_data.accounts[local.environment].dps_domains :
+    name => {
+      share_with_cloud_platform = try(cfg.share_with_cloud_platform, false)
+      create_glue_connection    = try(cfg.create_glue_connection, true)
+    }
+  }
+  dps_domains_list = keys(local.dps_domains)
   dps_secrets_placeholder = {
     db_name            = "dps"
     password           = "placeholder"
