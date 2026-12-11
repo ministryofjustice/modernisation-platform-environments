@@ -346,11 +346,11 @@ resource "aws_vpc_security_group_ingress_rule" "soa_managed_nlb_managed_http_alb
 }
 
 resource "aws_vpc_security_group_egress_rule" "soa_managed_http_alb_managed_tg_instance" {
-  count                        = local.alb_80_enabled ? 1 : 0
+  for_each                     = local.alb_80_enabled ? toset([data.aws_subnet.private_subnets_a.cidr_block, data.aws_subnet.private_subnets_b.cidr_block, data.aws_subnet.private_subnets_c.cidr_block]) : 0
   security_group_id            = aws_security_group.alb_http_managed[count.index].id
   description                  = "managed alb https target group"
   ip_protocol                  = "TCP"
   from_port                    = 7002
   to_port                      = 7002
-  cidr_ipv4                    =[data.aws_subnet.private_subnets_a.cidr_block, data.aws_subnet.private_subnets_b.cidr_block, data.aws_subnet.private_subnets_c.cidr_block]
+  cidr_ipv4                    = each.value
 }
