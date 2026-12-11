@@ -1,6 +1,6 @@
 # S3 Bucket - Artefacts
 module "s3-bucket" {                                                                                                              #tfsec:ignore:aws-s3-enable-versioning
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=9facf9fc8f8b8e3f93ffbda822028534b9a75399" # v9.0.0
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=81230d03816f140ae912454815ec531d7cbe2c8e" # v11.2.0
 
   bucket_name = local.artefact_bucket_name
   #  bucket_prefix      = "s3-bucket-example"
@@ -55,8 +55,14 @@ module "s3-bucket" {                                                            
     ]
   })]
 
-  log_bucket = local.logging_bucket_name
-  log_prefix = "s3access/${local.artefact_bucket_name}"
+  custom_kms_key              = data.aws_kms_key.general_shared.arn
+  enforce_kms_request_headers = false
+  log_buckets = {
+    log_bucket_name = local.logging_bucket_name
+    log_bucket_arn  = "arn:aws:s3:::${local.logging_bucket_name}"
+  }
+  log_prefix               = "s3access/${local.artefact_bucket_name}"
+  manage_log_bucket_policy = false
 
   # Refer to the below section "Replication" before enabling replication
   replication_enabled = false
@@ -128,7 +134,7 @@ resource "aws_s3_bucket_notification" "artefact_bucket_notification" {
 
 # S3 Bucket - Logging
 module "s3-bucket-logging" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=9facf9fc8f8b8e3f93ffbda822028534b9a75399" # v9.0.0
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=81230d03816f140ae912454815ec531d7cbe2c8e" # v11.2.0
 
   bucket_name        = local.logging_bucket_name
   versioning_enabled = false
@@ -166,6 +172,26 @@ module "s3-bucket-logging" {
         }
       },
       {
+        Sid    = "AllowS3Logging"
+        Effect = "Allow"
+        Principal = {
+          Service = "logging.s3.amazonaws.com"
+        }
+        Action   = "s3:PutObject"
+        Resource = "arn:aws:s3:::${local.logging_bucket_name}/s3access/*"
+        Condition = {
+          ArnLike = {
+            "aws:SourceArn" = [
+              "arn:aws:s3:::${local.artefact_bucket_name}",
+              "arn:aws:s3:::${local.rsync_bucket_name}"
+            ]
+          }
+          StringEquals = {
+            "aws:SourceAccount" = data.aws_caller_identity.current.account_id
+          }
+        }
+      },
+      {
         "Sid" = "RestrictToTLSRequestsOnly",
         "Action" : "s3:*",
         "Effect" : "Deny",
@@ -186,8 +212,7 @@ module "s3-bucket-logging" {
     ]
   })]
 
-  log_bucket = local.logging_bucket_name
-  log_prefix = "s3access/${local.logging_bucket_name}"
+  sse_algorithm = "AES256"
 
   # Refer to the below section "Replication" before enabling replication
   replication_enabled = false
@@ -259,7 +284,7 @@ resource "aws_s3_bucket_notification" "logging_bucket_notification" {
 
 # S3 Bucket - R-sync
 module "s3-bucket-dbbackup" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=9facf9fc8f8b8e3f93ffbda822028534b9a75399" # v9.0.0
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=81230d03816f140ae912454815ec531d7cbe2c8e" # v11.2.0
 
   bucket_name        = local.rsync_bucket_name
   versioning_enabled = false
@@ -313,8 +338,14 @@ module "s3-bucket-dbbackup" {
     ]
   })]
 
-  log_bucket = local.logging_bucket_name
-  log_prefix = "s3access/${local.rsync_bucket_name}"
+  custom_kms_key              = data.aws_kms_key.general_shared.arn
+  enforce_kms_request_headers = false
+  log_buckets = {
+    log_bucket_name = local.logging_bucket_name
+    log_bucket_arn  = "arn:aws:s3:::${local.logging_bucket_name}"
+  }
+  log_prefix               = "s3access/${local.rsync_bucket_name}"
+  manage_log_bucket_policy = false
 
   # Refer to the below section "Replication" before enabling replication
   replication_enabled = false
@@ -430,6 +461,8 @@ resource "aws_s3_bucket_policy" "shared_bucket_secure_transport" {
   policy = data.aws_iam_policy_document.shared_bucket_secure_transport.json
 }
 
+# The development and test logging instances share a destination address in the
+# upgraded module, so each workspace's state must be migrated before applying.
 # Development
 moved {
   from = module.s3-bucket.aws_s3_bucket_logging.default["ccms-ebs-upgrade-development-logging"]
