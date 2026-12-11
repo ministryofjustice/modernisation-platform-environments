@@ -10,7 +10,7 @@ terraform {
     }
     awscc = {
       source  = "hashicorp/awscc"
-      version = "1.49.0"
+      version = "1.112.0"
     }
     http = {
       version = "3.6.3"
