@@ -16,10 +16,14 @@ locals {
     account_name => local.all_account_ids[account_name] if account.metric_streams_enabled
   }
 
-  # Terraform in a tenant account runs as MemberInfrastructureAccess in the pipeline.
+  # The roles Terraform runs as in a tenant account: apply assumes MemberInfrastructureAccess, while plan
+  # runs directly as github-actions-plan. The tenant module reads the secret at plan and apply time.
   gc_metric_streams_reader_arns = {
     for account_name, account_id in local.gc_metric_streams_accounts :
-    account_name => "arn:aws:iam::${account_id}:role/MemberInfrastructureAccess"
+    account_name => [
+      "arn:aws:iam::${account_id}:role/MemberInfrastructureAccess",
+      "arn:aws:iam::${account_id}:role/github-actions-plan",
+    ]
   }
 
   # Trial tokens expire; set a new date when replacing one.
@@ -81,7 +85,7 @@ data "aws_iam_policy_document" "gc_metric_streams_kms" {
     condition {
       test     = "ArnEquals"
       variable = "aws:PrincipalArn"
-      values   = [local.gc_metric_streams_reader_arns[each.key]]
+      values   = local.gc_metric_streams_reader_arns[each.key]
     }
 
     condition {
@@ -144,7 +148,7 @@ data "aws_iam_policy_document" "gc_metric_streams_secret" {
     condition {
       test     = "ArnEquals"
       variable = "aws:PrincipalArn"
-      values   = [local.gc_metric_streams_reader_arns[each.key]]
+      values   = local.gc_metric_streams_reader_arns[each.key]
     }
   }
 }
