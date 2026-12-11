@@ -11,7 +11,6 @@
 resource "aws_lb" "PPUD-ALB" {
   # checkov:skip=CKV2_AWS_28: "ALB is already protected by WAF"
   # checkov:skip=CKV_AWS_152: "ALB target groups only have 2 targets so cross zone load balancing is not required"
-  # checkov:skip=CKV_AWS_91: "ELB Logging not required"
   count              = local.is-development == true ? 1 : 0
   name               = "PPUD-ALB"
   internal           = false
@@ -22,6 +21,14 @@ resource "aws_lb" "PPUD-ALB" {
 
   enable_deletion_protection = true
   drop_invalid_header_fields = true
+
+  access_logs {
+    bucket  = aws_s3_bucket.s3_general[local.alb_access_logs_bucket].id
+    prefix  = "alb-logs/ppud-alb"
+    enabled = true
+  }
+
+  depends_on = [aws_s3_bucket_policy.s3_general]
 
   tags = {
     Name = "${var.networking[0].business-unit}-${local.environment}"
@@ -92,7 +99,6 @@ resource "aws_lb_target_group_attachment" "PPUD-PORTAL-1" {
 resource "aws_lb" "WAM-ALB" {
   # checkov:skip=CKV2_AWS_28: "ALB is already protected by WAF"
   # checkov:skip=CKV_AWS_152: "ALB target groups only have 2 targets so cross zone load balancing is not required"
-  # checkov:skip=CKV_AWS_91: "ELB Logging not required"
   name               = local.application_data.accounts[local.environment].WAM_ALB
   internal           = false
   load_balancer_type = "application"
@@ -102,6 +108,14 @@ resource "aws_lb" "WAM-ALB" {
 
   enable_deletion_protection = true
   drop_invalid_header_fields = true
+
+  access_logs {
+    bucket  = aws_s3_bucket.s3_general[local.alb_access_logs_bucket].id
+    prefix  = "alb-logs/wam-alb"
+    enabled = true
+  }
+
+  depends_on = [aws_s3_bucket_policy.s3_general]
 
   tags = {
     Name = "${var.networking[0].business-unit}-${local.environment}"
