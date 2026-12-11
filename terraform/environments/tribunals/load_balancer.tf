@@ -8,7 +8,11 @@ locals {
     )
   }
   service_priorities = {
-    # Priority 1 was ommitted from the listener rules to allow the maintenance page to take precedence (when it's needed)
+    # Priority 1 is reserved for the maintenance page (lower priority number =
+    # evaluated first = takes precedence). These values match what is
+    # currently live in production (RST-cve-2026-105519) - do not renumber
+    # several of these in one apply, ELBv2's SetRulePriorities rejects moving
+    # a rule into a slot another not-yet-moved rule still occupies.
     adminappeals             = 2
     administrativeappeals    = 3
     carestandards            = 4
@@ -26,9 +30,9 @@ locals {
     phl                      = 16
     siac                     = 17
     tax                      = 19
-    taxandchancery_ut        = 20
     transportappeals         = 21
-    asylumsupport            = 22
+    taxandchancery_ut        = 22
+    asylumsupport            = 24
   }
 }
 
@@ -177,7 +181,11 @@ data "aws_instances" "backup_instance" {
 resource "aws_lb_target_group_attachment" "tribunals_target_group_attachment" {
   # Skip attachment entirely if there is currently no running primary instance
   # (e.g. mid-replacement), rather than failing the whole plan/apply.
-  for_each         = length(data.aws_instances.primary_instance.ids) > 0 ? aws_lb_target_group.tribunals_target_group : {}
+  # Gated on desired_capacity (always known at plan time) rather than
+  # data.aws_instances.primary_instance.ids directly: that data source
+  # depends_on the ASG, so any in-place ASG update defers it to apply-time,
+  # making length() on it unresolvable for for_each's key set (RST-cve-2026-105519).
+  for_each         = aws_autoscaling_group.tribunals-all-asg.desired_capacity > 0 ? aws_lb_target_group.tribunals_target_group : {}
   target_group_arn = each.value.arn
   # target_id points to primary ec2 instance, change "primary_instance" to "backup_instance" in order to point at backup ec2 instance
   target_id = data.aws_instances.primary_instance.ids[0]
@@ -223,40 +231,44 @@ resource "aws_lb_listener_rule" "tribunals_lb_rule" {
   }
 }
 
-# Maintenance page - uncomment whenever a maintenance page is needed
-# resource "aws_lb_listener_rule" "maintenance_page" {
-#   listener_arn = aws_lb_listener.tribunals_lb.arn
-#   priority     = 1
+# Maintenance page - RST-cve-2026-105519: enabled for the production
+# catch-up patch window only (dev/preprod already patched, see PR history).
+# Comment this back out and re-apply once production is confirmed healthy.
+# (Dynatrace synthetic-monitor exemptions were dropped - downtime approved
+# for all 21 apps, so a single catch-all at priority 1 is enough.)
+resource "aws_lb_listener_rule" "maintenance_page" {
+  count        = local.is-production ? 1 : 0
+  listener_arn = aws_lb_listener.tribunals_lb.arn
+  priority     = 1
 
-# action {
-#     type = "fixed-response"
-#     fixed_response {
-#       content_type = "text/html"
-#       message_body = <<EOF
-# <!DOCTYPE html>
-# <html lang="en">
-# <head>
-#     <meta charset="UTF-8">
-#     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-#     <title>Maintenance - We'll be back soon</title>
-# </head>
-# <body style="font-family:Arial,sans-serif;text-align:center;padding:40px;max-width:600px;margin:0 auto">
-#     <div style="background:#fff;padding:20px;border-radius:10px">
-#         <div style="font-size:48px">🔧</div>
-#         <h1>We'll be back soon!</h1>
-#         <p>We are currently performing scheduled maintenance to improve our services. We apologize for any inconvenience.</p>
-#         <p>Please check back shortly. Thank you for your patience.</p>
-#     </div>
-# </body>
-# </html>
-# EOF
-#       status_code  = "503"
-#     }
-#   }
+  action {
+    type = "fixed-response"
+    fixed_response {
+      content_type = "text/html"
+      message_body = <<EOF
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance - We'll be back soon</title>
+</head>
+<body style="font-family:Arial,sans-serif;text-align:center;padding:40px;max-width:600px;margin:0 auto">
+    <div style="background:#fff;padding:20px;border-radius:10px">
+        <h1>We'll be back soon!</h1>
+        <p>We are currently performing scheduled maintenance to improve our services. We apologize for any inconvenience.</p>
+        <p>Please check back shortly. Thank you for your patience.</p>
+    </div>
+</body>
+</html>
+EOF
+      status_code  = "503"
+    }
+  }
 
-#   condition {
-#     host_header {
-#       values = ["*.*"]
-#     }
-#   }
-# }
+  condition {
+    host_header {
+      values = ["*.*"]
+    }
+  }
+}
