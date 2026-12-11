@@ -8,27 +8,30 @@ locals {
     )
   }
   service_priorities = {
-    # Priorities 1-3 are reserved for the maintenance page and its synthetic-monitor
-    # exemptions (lower priority number = evaluated first = takes precedence)
-    adminappeals             = 4
-    administrativeappeals    = 5
-    carestandards            = 6
-    charity                  = 7
-    cicap                    = 8
-    claimsmanagement         = 9
-    consumercreditappeals    = 10
-    employmentappeals        = 11
-    estateagentappeals       = 12
-    financeandtax            = 13
-    immigrationservices      = 14
-    informationrights        = 15
-    landregistrationdivision = 16
-    landschamber             = 17
-    phl                      = 18
-    siac                     = 19
-    tax                      = 21
+    # Priority 1 is reserved for the maintenance page (lower priority number =
+    # evaluated first = takes precedence). These values match what is
+    # currently live in production (RST-cve-2026-105519) - do not renumber
+    # several of these in one apply, ELBv2's SetRulePriorities rejects moving
+    # a rule into a slot another not-yet-moved rule still occupies.
+    adminappeals             = 2
+    administrativeappeals    = 3
+    carestandards            = 4
+    charity                  = 5
+    cicap                    = 6
+    claimsmanagement         = 7
+    consumercreditappeals    = 8
+    employmentappeals        = 9
+    estateagentappeals       = 10
+    financeandtax            = 11
+    immigrationservices      = 12
+    informationrights        = 13
+    landregistrationdivision = 14
+    landschamber             = 15
+    phl                      = 16
+    siac                     = 17
+    tax                      = 19
+    transportappeals         = 21
     taxandchancery_ut        = 22
-    transportappeals         = 23
     asylumsupport            = 24
   }
 }
@@ -228,60 +231,15 @@ resource "aws_lb_listener_rule" "tribunals_lb_rule" {
   }
 }
 
-# Dynatrace synthetic monitor exemptions - RST-cve-2026-105519: these two
-# hosts have active synthetic checks, so they must keep returning 200
-# during the maintenance window rather than the 503 below. Priorities
-# 1-2 here are lower than both the catch-all (3) and every per-app rule
-# (4+), so ALB (lowest-priority-number-first) matches these before either.
-resource "aws_lb_listener_rule" "maintenance_page_synthetic_exempt_landregistrationdivision" {
-  count        = local.is-production ? 1 : 0
-  listener_arn = aws_lb_listener.tribunals_lb.arn
-  priority     = 1
-
-  action {
-    type = "fixed-response"
-    fixed_response {
-      content_type = "text/html"
-      message_body = "<!DOCTYPE html><html><head><title>OK</title></head><body>OK</body></html>"
-      status_code  = "200"
-    }
-  }
-
-  condition {
-    host_header {
-      values = ["*landregistrationdivision.*"]
-    }
-  }
-}
-
-resource "aws_lb_listener_rule" "maintenance_page_synthetic_exempt_employmentappeals" {
-  count        = local.is-production ? 1 : 0
-  listener_arn = aws_lb_listener.tribunals_lb.arn
-  priority     = 2
-
-  action {
-    type = "fixed-response"
-    fixed_response {
-      content_type = "text/html"
-      message_body = "<!DOCTYPE html><html><head><title>OK</title></head><body>OK</body></html>"
-      status_code  = "200"
-    }
-  }
-
-  condition {
-    host_header {
-      values = ["*employmentappeals.*"]
-    }
-  }
-}
-
 # Maintenance page - RST-cve-2026-105519: enabled for the production
 # catch-up patch window only (dev/preprod already patched, see PR history).
 # Comment this back out and re-apply once production is confirmed healthy.
+# (Dynatrace synthetic-monitor exemptions were dropped - downtime approved
+# for all 21 apps, so a single catch-all at priority 1 is enough.)
 resource "aws_lb_listener_rule" "maintenance_page" {
   count        = local.is-production ? 1 : 0
   listener_arn = aws_lb_listener.tribunals_lb.arn
-  priority     = 3
+  priority     = 1
 
   action {
     type = "fixed-response"
