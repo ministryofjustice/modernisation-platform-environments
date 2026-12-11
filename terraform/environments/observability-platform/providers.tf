@@ -14,6 +14,14 @@ provider "grafana" {
   auth  = grafana_cloud_stack_service_account_token.terraform.key
 }
 
+# Same Terraform-managed Admin token as grafana.stack; stack_id is needed for the provisioning API namespace
+provider "grafana" {
+  alias    = "git-sync"
+  url      = grafana_cloud_stack.observability_platform.url
+  stack_id = grafana_cloud_stack.observability_platform.id
+  auth     = grafana_cloud_stack_service_account_token.terraform.key
+}
+
 # Observability Platform GitHub App (also used by the GitHub data source); needs Organization > Members: read to resolve GitHub team slugs to IDs
 provider "github" {
   owner = "ministryofjustice"

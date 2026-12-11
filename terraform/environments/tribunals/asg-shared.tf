@@ -263,11 +263,12 @@ resource "aws_autoscaling_group" "tribunals-all-asg" {
   min_size            = 1
   name                = local.app_name
 
-  # RST-cve-2026-105519: temporarily suspended while patching KB5143582
-  # (IIS RCE OOB fix) on the running instance via SSM, so a transient
-  # unhealthy reading during the in-guest reboot can't trigger ASG
-  # replacement. Remove once all environments are confirmed patched.
-  suspended_processes = ["HealthCheck", "ReplaceUnhealthy", "AZRebalance"]
+  # RST-cve-2026-105519: explicitly empty (not omitted) - removing this
+  # attribute from config entirely does not make Terraform call
+  # ResumeProcesses on processes suspended out-of-band/by an earlier
+  # apply; it just stops managing the attribute, leaving them suspended
+  # live. An explicit empty list forces Terraform to actively resume them.
+  suspended_processes = []
 
   launch_template {
     id      = aws_launch_template.tribunals-all-lt.id

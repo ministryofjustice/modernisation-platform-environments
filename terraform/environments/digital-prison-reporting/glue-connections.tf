@@ -4,6 +4,9 @@ locals {
 
   dpr_test_connection_string = try("jdbc:postgresql://${module.dpr_rds_db[0].rds_host}:${module.dpr_rds_db[0].rds_port}/${jsondecode(data.aws_secretsmanager_secret_version.test_db[0].secret_string)["db_name"]}", "")
 
+  dps_domains_requiring_glue_connections = toset([
+    for name, cfg in local.dps_domains : name if cfg.create_glue_connection
+  ])
   dps_endpoint = {
     for item in local.dps_domains_list :
     item => jsondecode(data.aws_secretsmanager_secret_version.dps[item].secret_string)["endpoint"]
@@ -94,14 +97,14 @@ resource "aws_glue_connection" "glue_nomis_connection" {
 
 # All DPS connections
 resource "aws_glue_connection" "glue_dps_connection" {
-  for_each        = local.create_glue_connection ? toset(local.dps_domains_list) : []
+  for_each        = local.create_glue_connection ? local.dps_domains_requiring_glue_connections : []
   name            = "${local.project}-${each.value}-connection"
   connection_type = "JDBC"
 
   connection_properties = {
     JDBC_CONNECTION_URL    = local.dps_connection_string[each.value]
     JDBC_DRIVER_CLASS_NAME = "org.postgresql.Driver"
-    SECRET_ID              = aws_secretsmanager_secret.dps[each.value].name
+    SECRET_ID              = module.dps_source_secret[each.value].secret_name
   }
 
   physical_connection_requirements {
