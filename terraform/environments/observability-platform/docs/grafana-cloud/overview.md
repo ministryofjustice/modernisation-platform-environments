@@ -51,6 +51,10 @@ Alternatively, create and populate the secret manually first, then
 
 ## Deployment and existing resources
 
+Folder-scoped dashboard Git Sync is separately opt-in, initially read-only
+with automatic sync disabled. See [Git Sync setup and prerequisites](git-sync.md)
+for the two-stack repository layout and ephemeral credential handling.
+
 The existing `.github/workflows/observability-platform.yml` workflow covers
 these files and selects the corresponding account and Terraform workspace.
 No new workflow or backend is needed. Review plans for both environments
