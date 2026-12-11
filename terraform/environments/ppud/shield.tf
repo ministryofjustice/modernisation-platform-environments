@@ -33,4 +33,48 @@ module "shield" {
       "threshold" = "2000"
     }
   }
+  # CVE-2026-142748 (NemesIIS): AWS ships this rule in count mode in Version_2.7, so block it explicitly.
+  managed_rule_groups = [
+    {
+      name                  = "AWSManagedRulesWindowsRuleSet"
+      vendor_name           = "AWS"
+      version               = "Version_2.7"
+      priority              = 1
+      rule_action_overrides = { ASPNetDynamicCompilationRCE_URIPATH = "block" }
+    }
+  ]
+}
+
+# Development and preproduction Firewall Manager ACLs are not managed by the shield module, so attach the rule set directly.
+data "aws_wafv2_web_acl" "shield_fms" {
+  count = local.is-production ? 0 : 1
+  name  = local.shield_fms_web_acl_names[local.environment]
+  scope = "REGIONAL"
+}
+
+resource "aws_wafv2_web_acl_rule_group_association" "shield_fms_windows" {
+  count           = local.is-production ? 0 : 1
+  rule_name       = "AWSManagedRulesWindowsRuleSet"
+  priority        = 1
+  web_acl_arn     = data.aws_wafv2_web_acl.shield_fms[0].arn
+  override_action = "none"
+
+  managed_rule_group {
+    name        = "AWSManagedRulesWindowsRuleSet"
+    vendor_name = "AWS"
+    version     = "Version_2.7"
+
+    rule_action_override {
+      name = "ASPNetDynamicCompilationRCE_URIPATH"
+      action_to_use {
+        block {}
+      }
+    }
+  }
+
+  visibility_config {
+    cloudwatch_metrics_enabled = true
+    metric_name                = "AWSManagedRulesWindowsRuleSet"
+    sampled_requests_enabled   = true
+  }
 }
