@@ -227,13 +227,59 @@ resource "aws_lb_listener_rule" "tribunals_lb_rule" {
   }
 }
 
+# Dynatrace synthetic monitor exemptions - RST-cve-2026-105519: these two
+# hosts have active synthetic checks, so they must keep returning 200
+# during the maintenance window rather than the 503 below. Evaluated
+# before the catch-all since ALB uses lowest-priority-number-first.
+resource "aws_lb_listener_rule" "maintenance_page_synthetic_exempt_landregistrationdivision" {
+  count        = local.is-production ? 1 : 0
+  listener_arn = aws_lb_listener.tribunals_lb.arn
+  priority     = 1
+
+  action {
+    type = "fixed-response"
+    fixed_response {
+      content_type = "text/html"
+      message_body = "<!DOCTYPE html><html><head><title>OK</title></head><body>OK</body></html>"
+      status_code  = "200"
+    }
+  }
+
+  condition {
+    host_header {
+      values = ["*landregistrationdivision*"]
+    }
+  }
+}
+
+resource "aws_lb_listener_rule" "maintenance_page_synthetic_exempt_employmentappeals" {
+  count        = local.is-production ? 1 : 0
+  listener_arn = aws_lb_listener.tribunals_lb.arn
+  priority     = 18
+
+  action {
+    type = "fixed-response"
+    fixed_response {
+      content_type = "text/html"
+      message_body = "<!DOCTYPE html><html><head><title>OK</title></head><body>OK</body></html>"
+      status_code  = "200"
+    }
+  }
+
+  condition {
+    host_header {
+      values = ["*employmentappeals*"]
+    }
+  }
+}
+
 # Maintenance page - RST-cve-2026-105519: enabled for the production
 # catch-up patch window only (dev/preprod already patched, see PR history).
 # Comment this back out and re-apply once production is confirmed healthy.
 resource "aws_lb_listener_rule" "maintenance_page" {
   count        = local.is-production ? 1 : 0
   listener_arn = aws_lb_listener.tribunals_lb.arn
-  priority     = 1
+  priority     = 23
 
   action {
     type = "fixed-response"
