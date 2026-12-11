@@ -33,13 +33,16 @@ resource "aws_secretsmanager_secret" "returns" {
 resource "aws_secretsmanager_secret_version" "returns" {
   secret_id = aws_secretsmanager_secret.returns.id
   secret_string = jsonencode({
-    username = "microservice_returns"
+    username = "changeme"
     password = "changeme"
     hostname = aws_redshiftserverless_workgroup.default.endpoint[0].address
     port     = aws_redshiftserverless_workgroup.default.endpoint[0].port
     database = "yjb_returns"
     url      = "jdbc:redshift://${aws_redshiftserverless_workgroup.default.endpoint[0].address}:${aws_redshiftserverless_workgroup.default.endpoint[0].port}/yjb_returns;TCPKeepAlice=FALSE"
   })
+  lifecycle {
+    ignore_changes = [secret_string]
+  }
 }
 
 resource "aws_secretsmanager_secret" "yjb_publish" {
@@ -53,13 +56,16 @@ resource "aws_secretsmanager_secret" "yjb_publish" {
 resource "aws_secretsmanager_secret_version" "yjb_publish" {
   secret_id = aws_secretsmanager_secret.yjb_publish.id
   secret_string = jsonencode({
-    username = "yjb_publish"
+    username = "changeme"
     password = "changeme"
     hostname = aws_redshiftserverless_workgroup.default.endpoint[0].address
     port     = aws_redshiftserverless_workgroup.default.endpoint[0].port
     database = "yjb_returns"
     url      = "jdbc:redshift://${aws_redshiftserverless_workgroup.default.endpoint[0].address}:${aws_redshiftserverless_workgroup.default.endpoint[0].port}/yjb_returns;TCPKeepAlive=FALSE"
   })
+  lifecycle {
+    ignore_changes = [secret_string]
+  }
 }
 
 resource "aws_secretsmanager_secret" "yjb_schedular" {
@@ -73,11 +79,14 @@ resource "aws_secretsmanager_secret" "yjb_schedular" {
 resource "aws_secretsmanager_secret_version" "yjb_schedular" {
   secret_id = aws_secretsmanager_secret.yjb_schedular.id
   secret_string = jsonencode({
-    username = "yjb_schedular"
+    username = "changeme"
     password = "changeme"
     hostname = aws_redshiftserverless_workgroup.default.endpoint[0].address
     port     = aws_redshiftserverless_workgroup.default.endpoint[0].port
     database = "yjb_returns"
     url      = "jdbc:redshift://${aws_redshiftserverless_workgroup.default.endpoint[0].address}:${aws_redshiftserverless_workgroup.default.endpoint[0].port}/yjb_returns;TCPKeepAlive=FALSE"
   })
+  lifecycle {
+    ignore_changes = [secret_string]
+  }
 }

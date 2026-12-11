@@ -60,6 +60,16 @@ override_resource {
 }
 
 override_resource {
+  target = aws_secretsmanager_secret.gc_pdc_token["sprinkler-development"]
+  values = { arn = "arn:aws:secretsmanager:eu-west-2:@MOCK_PLATFORM_ACCOUNT@:secret:grafana-cloud/pdc/@MOCK_SPRINKLER_ACCOUNT@-ABCDEF" }
+}
+
+override_resource {
+  target = aws_secretsmanager_secret.gc_pdc_token["cooker-development"]
+  values = { arn = "arn:aws:secretsmanager:eu-west-2:@MOCK_PLATFORM_ACCOUNT@:secret:grafana-cloud/pdc/@MOCK_COOKER_ACCOUNT@-ABCDEF" }
+}
+
+override_resource {
   target = aws_cloudwatch_event_rule.gc_pdc_enrolment["new-development"]
   values = { arn = "arn:aws:events:eu-west-2:@MOCK_PLATFORM_ACCOUNT@:rule/pdc-enrol-new-development" }
 }
@@ -108,36 +118,15 @@ run "central_metadata_without_activation" {
         "%s.dkr.ecr.eu-west-2.amazonaws.com/observability-platform-grafana-pdc-token-rotator",
         local.environment_management.account_ids["core-shared-services-production"]
       ) &&
-      aws_ssm_parameter.gc_pdc_rotator_ecr_repository_uri[0].tags.application == local.tags.application &&
-      aws_secretsmanager_secret.gc_pdc_token["sprinkler-development"].name == "grafana-cloud/pdc/${format("%012d", 1)}" &&
-      aws_secretsmanager_secret.gc_pdc_token["cooker-development"].name == "grafana-cloud/pdc/${format("%012d", 2)}" &&
-      aws_secretsmanager_secret.gc_pdc_token["sprinkler-development"].tags["pdc:access-policy-id"] == "sprinkler-network" &&
-      aws_secretsmanager_secret.gc_pdc_token["cooker-development"].tags["pdc:access-policy-id"] == "cooker-network" &&
-      aws_secretsmanager_secret.gc_pdc_token["sprinkler-development"].tags["pdc:tenant-account-id"] == format("%012d", 1) &&
-      aws_secretsmanager_secret.gc_pdc_token["cooker-development"].tags["pdc:tenant-account-id"] == format("%012d", 2)
+      aws_ssm_parameter.gc_pdc_rotator_ecr_repository_uri[0].tags.application == local.tags.application
     )
-    error_message = "Keep the existing per-account secret names and map metadata to each account's own network."
-  }
-
-  assert {
-    condition = alltrue([
-      for secret in aws_secretsmanager_secret.gc_pdc_token : (
-        secret.tags["pdc:stack-id"] == "12345" &&
-        secret.tags["pdc:region"] == "prod-gb-south-1" &&
-        secret.tags["pdc:ecs-region"] == "eu-west-2" &&
-        secret.tags["pdc:ecs-cluster"] == "grafana-pdc-agent" &&
-        secret.tags["pdc:ecs-service"] == "grafana-pdc-agent" &&
-        tonumber(secret.tags["pdc:token-ttl-seconds"]) == local.pdc_rotation_rules.automatically_after_days * 86400 + local.pdc_token_grace_days * 86400
-      )
-    ])
-    error_message = "Runtime expiry must derive from the same interval as the schedule plus grace, with distinct Grafana and ECS regions."
+    error_message = "Development must publish the rotator ECR repository URI even without PDC opt-ins."
   }
 
   assert {
     condition = (
-      !contains(keys(aws_secretsmanager_secret.gc_pdc_token), "disabled-development") &&
+      length(aws_secretsmanager_secret.gc_pdc_token) == 0 &&
       length(terraform_data.gc_pdc_bootstrap) == 0 &&
-      length(aws_secretsmanager_secret_rotation.gc_pdc_token) == 0 &&
       length(module.grafana_pdc_token_rotator) == 0 &&
       length(aws_dynamodb_table.gc_pdc_rotation_state) == 0 &&
       length(aws_cloudwatch_metric_alarm.gc_pdc_rotator_errors) == 0 &&
@@ -147,9 +136,6 @@ run "central_metadata_without_activation" {
       length(grafana_cloud_access_policy.gc_pdc_rotator) == 0 &&
       length(grafana_cloud_stack_service_account.gc_pdc_rotator_query) == 0 &&
       length(grafana_data_source_permission_item.gc_pdc_rotator_query) == 0 &&
-      alltrue([for key in aws_kms_key.gc_pdc_token : alltrue([
-        for statement in jsondecode(key.policy).Statement : statement.Sid != "AllowRotatorForThisSecret"
-      ])]) &&
       length(aws_sns_topic.gc_pdc_failure_alerts) == 1 &&
       length(module.gc_pdc_failure_chatbot) == 1
     )
@@ -186,8 +172,7 @@ run "prepared_runtime_permissions" {
 
   assert {
     condition = (
-      one([for s in jsondecode(aws_iam_policy.gc_pdc_rotator["this"].policy).Statement : s.Resource if s.Sid == "AssumeTenantRestarters"]) == ["arn:aws:iam::*:role/grafana-pdc-agent-restarter"] &&
-      toset(one([for s in jsondecode(aws_iam_policy.gc_pdc_rotator["this"].policy).Statement : s.Condition.StringEquals["aws:ResourceAccount"] if s.Sid == "AssumeTenantRestarters"])) == toset([for id in [1, 2] : format("%012d", id)]) &&
+      !contains([for s in jsondecode(aws_iam_policy.gc_pdc_rotator["this"].policy).Statement : s.Sid], "AssumeTenantRestarters") &&
       one([for s in jsondecode(aws_iam_policy.gc_pdc_rotator["this"].policy).Statement : s.Resource if s.Sid == "ReadGrafanaCredential"]) == [aws_secretsmanager_secret.gc_pdc_rotator_credential["management-token"].arn] &&
       one([for s in jsondecode(aws_iam_policy.gc_pdc_rotator["this"].policy).Statement : s if s.Sid == "DecryptGrafanaCredential"]) == {
         Sid      = "DecryptGrafanaCredential"
@@ -253,22 +238,9 @@ run "prepared_runtime_permissions" {
         )
       ]) &&
       length(terraform_data.gc_pdc_bootstrap) == 0 &&
-      toset(keys(aws_secretsmanager_secret_rotation.gc_pdc_token)) == toset(["sprinkler-development", "cooker-development"]) &&
-      toset(keys(local.gc_pdc_rotation_triggers)) == toset(["sprinkler-development", "cooker-development"]) &&
-      alltrue([for name, trigger in local.gc_pdc_rotation_triggers : (
-        trigger.principal == "secretsmanager.amazonaws.com" &&
-        trigger.source_account == data.aws_caller_identity.current.account_id &&
-        trigger.source_arn == aws_secretsmanager_secret.gc_pdc_token[name].arn
-      )]) &&
-      length(local.gc_pdc_enrolment_accounts) == 0 &&
-      alltrue([for name, rotation in aws_secretsmanager_secret_rotation.gc_pdc_token : (
-        rotation.secret_id == aws_secretsmanager_secret.gc_pdc_token[name].id &&
-        rotation.rotation_lambda_arn == module.grafana_pdc_token_rotator["this"].lambda_function_arn &&
-        rotation.rotate_immediately && one(rotation.rotation_rules).automatically_after_days == 90 &&
-        !contains(keys(aws_secretsmanager_secret.gc_pdc_token[name].tags), "pdc:bootstrap")
-      )])
+      length(local.gc_pdc_enrolment_accounts) == 0
     )
-    error_message = "Hand off both seeded development accounts; neither must be tagged or invoked for first issuance."
+    error_message = "The prepared runtime needs distinct credentials and must not bootstrap or enrol any accounts."
   }
 
   assert {
@@ -328,7 +300,11 @@ run "new_account_without_capable_image_fails_closed" {
     }
   }
 
-  expect_failures = [terraform_data.gc_pdc_bootstrap["new-development"]]
+  expect_failures = [
+    terraform_data.gc_pdc_bootstrap["sprinkler-development"],
+    terraform_data.gc_pdc_bootstrap["cooker-development"],
+    terraform_data.gc_pdc_bootstrap["new-development"],
+  ]
 }
 
 run "development_first_issuance_accounts_use_readiness_enrolment" {
@@ -339,27 +315,30 @@ run "development_first_issuance_accounts_use_readiness_enrolment" {
   }
 
   assert {
+    condition     = !contains(keys(module.checked_in_configuration.accounts), "example-development")
+    error_message = "Example development must not be a Grafana Cloud account: its tenant roles, including the CloudWatch query role, are being retired."
+  }
+
+  assert {
     condition = (
       alltrue([for names in [
-        keys(terraform_data.gc_pdc_bootstrap), keys(aws_cloudwatch_event_rule.gc_pdc_enrolment),
+        keys(local.gc_pdc_accounts), keys(terraform_data.gc_pdc_bootstrap), keys(aws_cloudwatch_event_rule.gc_pdc_enrolment),
         keys(aws_cloudwatch_event_target.gc_pdc_enrolment), keys(aws_cloudwatch_metric_alarm.gc_pdc_enrolment_delivery),
         ] : toset(names) == toset([
-          "example-development",
           "cloud-platform-development",
+          "sprinkler-development",
+          "cooker-development",
       ])]) &&
       alltrue([for name in keys(terraform_data.gc_pdc_bootstrap) : (
         aws_secretsmanager_secret.gc_pdc_token[name].tags["pdc:bootstrap"] == "true" &&
-        aws_secretsmanager_secret.gc_pdc_token[name].tags["pdc:rotation-interval-days"] == "90" &&
-        aws_secretsmanager_secret.gc_pdc_token[name].tags["pdc:token-ttl-seconds"] == tostring(97 * 86400) &&
-        local.gc_pdc_restarter_role_arns[name] == "arn:aws:iam::${local.all_account_ids[name]}:role/grafana-pdc-agent-restarter"
+        aws_secretsmanager_secret.gc_pdc_token[name].tags["pdc:rotation-interval-days"] == "30" &&
+        aws_secretsmanager_secret.gc_pdc_token[name].tags["pdc:token-ttl-seconds"] == tostring(37 * 86400)
       )]) &&
-      length(local.gc_pdc_restarter_role_arns) == 4 &&
       length(aws_lambda_permission.gc_pdc_bootstrap) == 1 &&
       length(aws_lambda_permission.gc_pdc_enrolment_tick) == 1 &&
-      length(aws_lambda_permission.gc_pdc_enrolment_rotation) == 1 &&
-      toset(keys(aws_secretsmanager_secret_rotation.gc_pdc_token)) == toset(["sprinkler-development", "cooker-development"])
+      length(aws_lambda_permission.gc_pdc_enrolment_rotation) == 1
     )
-    error_message = "Only Example and cloud-platform-development get first issuance and readiness ticks; Sprinkler and Cooker must keep their native Terraform schedules."
+    error_message = "Only Cloud Platform, Sprinkler and Cooker development receive bootstrap markers, rotation tags and monitored readiness ticks."
   }
 
   assert {
@@ -367,12 +346,7 @@ run "development_first_issuance_accounts_use_readiness_enrolment" {
       keys(grafana_cloud_private_data_source_connect_network.account), keys(aws_secretsmanager_secret.gc_pdc_token),
       keys(aws_kms_key.gc_pdc_token), keys(aws_kms_alias.gc_pdc_token), keys(aws_secretsmanager_secret_policy.gc_pdc_token),
       keys(data.aws_iam_policy_document.gc_pdc_token_kms), keys(data.aws_iam_policy_document.gc_pdc_token_secret),
-      ] : toset(names) == toset([
-        "sprinkler-development",
-        "cooker-development",
-        "example-development",
-        "cloud-platform-development",
-    ])])
+    ] : toset(names) == toset(keys(local.gc_pdc_accounts))])
     error_message = "Each opted-in account must have its own network, protected secret, KMS key and alias, and scoped policies."
   }
 }
@@ -426,9 +400,8 @@ run "production_common_runtime_without_pdc_accounts" {
       length(aws_ssm_parameter.gc_pdc_rotator_ecr_repository_uri) == 0 &&
       length(grafana_cloud_private_data_source_connect_network.account) == 0 &&
       length(aws_kms_key.gc_pdc_token) == 0 && length(aws_secretsmanager_secret.gc_pdc_token) == 0 &&
-      length(aws_secretsmanager_secret_rotation.gc_pdc_token) == 0 &&
       length(aws_lambda_permission.gc_pdc_bootstrap) == 0 && length(terraform_data.gc_pdc_bootstrap) == 0 &&
-      length(local.gc_pdc_rotation_triggers) == 0 && length(local.gc_pdc_enrolment_accounts) == 0 &&
+      length(local.gc_pdc_enrolment_accounts) == 0 &&
       length(aws_cloudwatch_event_rule.gc_pdc_enrolment) == 0 && length(aws_cloudwatch_event_target.gc_pdc_enrolment) == 0 &&
       length(aws_lambda_permission.gc_pdc_enrolment_tick) == 0 && length(aws_lambda_permission.gc_pdc_enrolment_rotation) == 0 &&
       length(aws_cloudwatch_metric_alarm.gc_pdc_enrolment_delivery) == 0
@@ -456,27 +429,34 @@ run "new_opt_in_bootstrap_and_tick" {
 
   assert {
     condition = (
-      toset(keys(terraform_data.gc_pdc_bootstrap)) == toset(["new-development"]) &&
-      aws_secretsmanager_secret.gc_pdc_token["new-development"].tags["pdc:bootstrap"] == "true" &&
-      alltrue([for k in ["sprinkler-development", "cooker-development"] : !contains(keys(aws_secretsmanager_secret.gc_pdc_token[k].tags), "pdc:bootstrap")]) &&
+      toset(keys(terraform_data.gc_pdc_bootstrap)) == toset(keys(var.accounts)) &&
       one([for s in jsondecode(aws_iam_policy.gc_pdc_rotator["this"].policy).Statement : s.Resource if s.Sid == "RotatePdcSecrets"]) == [local.gc_pdc_secret_arn_pattern] &&
+      one([for s in jsondecode(aws_iam_policy.gc_pdc_rotator["this"].policy).Statement : s.Resource if s.Sid == "AssumeTenantRestarters"]) == ["arn:aws:iam::*:role/grafana-pdc-agent-restarter"] &&
       toset(one([for s in jsondecode(aws_iam_policy.gc_pdc_rotator["this"].policy).Statement : s.Condition.StringEquals["aws:ResourceAccount"] if s.Sid == "AssumeTenantRestarters"])) == toset([for id in [1, 2, 8] : format("%012d", id)]) &&
       aws_lambda_permission.gc_pdc_bootstrap["this"].action == "lambda:InvokeFunction" &&
       aws_lambda_permission.gc_pdc_bootstrap["this"].function_name == module.grafana_pdc_token_rotator["this"].lambda_function_arn &&
-      aws_lambda_permission.gc_pdc_bootstrap["this"].principal == "arn:aws:iam::@MOCK_PLATFORM_ACCOUNT@:role/github-actions-apply" &&
-      !contains(keys(aws_secretsmanager_secret_rotation.gc_pdc_token), "new-development")
+      aws_lambda_permission.gc_pdc_bootstrap["this"].principal == "arn:aws:iam::@MOCK_PLATFORM_ACCOUNT@:role/github-actions-apply"
     )
     error_message = "New accounts get one bootstrap action, scoped access and no premature schedule."
   }
 
   assert {
     condition = (
-      toset(keys(local.gc_pdc_enrolment_accounts)) == toset(["new-development"]) &&
-      toset(keys(aws_secretsmanager_secret_rotation.gc_pdc_token)) == toset(["sprinkler-development", "cooker-development"]) &&
-      toset(keys(local.gc_pdc_rotation_triggers)) == toset(["sprinkler-development", "cooker-development"]) &&
-      length(setintersection(keys(local.gc_pdc_enrolment_accounts), keys(local.gc_pdc_rotation_accounts))) == 0
+      aws_secretsmanager_secret.gc_pdc_token["sprinkler-development"].tags["pdc:access-policy-id"] == "sprinkler-network" &&
+      aws_secretsmanager_secret.gc_pdc_token["cooker-development"].tags["pdc:access-policy-id"] == "cooker-network" &&
+      alltrue([for name, secret in aws_secretsmanager_secret.gc_pdc_token : (
+        secret.name == "grafana-cloud/pdc/${local.all_account_ids[name]}" &&
+        secret.tags["pdc:tenant-account-id"] == local.all_account_ids[name] &&
+        secret.tags["pdc:bootstrap"] == "true" &&
+        secret.tags["pdc:stack-id"] == "12345" &&
+        secret.tags["pdc:region"] == "prod-gb-south-1" &&
+        secret.tags["pdc:ecs-region"] == "eu-west-2" &&
+        secret.tags["pdc:ecs-cluster"] == "grafana-pdc-agent" &&
+        secret.tags["pdc:ecs-service"] == "grafana-pdc-agent" &&
+        tonumber(secret.tags["pdc:token-ttl-seconds"]) == (tonumber(secret.tags["pdc:rotation-interval-days"]) + local.pdc_token_grace_days) * 86400
+      )])
     )
-    error_message = "Only the reconciler may schedule a new opt-in; the seeded accounts keep their existing schedules and invoke permissions."
+    error_message = "Map each secret to its tenant and network; derive token expiry from the enrolment interval plus grace."
   }
 
   assert {

@@ -32,8 +32,8 @@ resource "aws_secretsmanager_secret_version" "auto_admit_version" {
   secret_id = aws_secretsmanager_secret.auto_admit_secret.id
   secret_string = jsonencode(
     { "password" = "changeme"
-      "username" = "connectivity.postman"
-    "user" = "connectivity.postman@i2n.com" }
+      "username" = "changeme"
+    "user" = "changeme" }
   )
   lifecycle {
     ignore_changes = [secret_string]
@@ -58,17 +58,14 @@ resource "aws_secretsmanager_secret" "LDAP_administration_secret" {
   tags        = local.tags
 }
 
-#checkov:skip=CKV_SECRET_6: Ignore this
+# Placeholder values only: real values are set manually and ignored by Terraform
 resource "aws_secretsmanager_secret_version" "LDAP_administration_version" {
-  #checkov:skip=CKV_SECRET_6: Ignore this
+  #checkov:skip=CKV_SECRET_6:placeholder value only, real value set manually (ignore_changes)
   secret_id = aws_secretsmanager_secret.LDAP_administration_secret.id
-  #checkov:skip=CKV_SECRET_6: Ignore this
   secret_string = jsonencode(
-    #checkov:skip=CKV_SECRET_6: Ignore this
     { "user_password_attribute" = "unicodePwd"
-      "userdn"                  = "CN=admin2,OU=Users,OU=Accounts,OU=i2N,DC=i2n,DC=com"
-      #checkov:skip=CKV_SECRET_6: Ignore this
-    "password" = "changeme" } #checkov:skip=CKV_SECRET_6: Ignore this
+      "userdn"                  = "changeme"
+    "password" = "changeme" }
   )
   lifecycle {
     prevent_destroy = true
@@ -95,7 +92,7 @@ resource "aws_secretsmanager_secret" "Auth_Email_Account" {
 resource "aws_secretsmanager_secret_version" "Auth_Email_Account" {
   secret_id = aws_secretsmanager_secret.Auth_Email_Account.id
   secret_string = jsonencode(
-    { "username" = "auth.service@i2n.com"
+    { "username" = "changeme"
     "password" = "changeme" }
   )
   lifecycle {
@@ -294,8 +291,8 @@ resource "aws_secretsmanager_secret_version" "ad_credentials" {
 
   secret_id = aws_secretsmanager_secret.ad_credentials.id
   secret_string = jsonencode(
-    { "Tableau Admin Group" = "tsmadmin"
-      "Admin Username"      = "tabadmin"
+    { "Tableau Admin Group" = "changeme"
+      "Admin Username"      = "changeme"
     "Password" = "changeme" }
   )
 
@@ -318,7 +315,7 @@ resource "aws_secretsmanager_secret" "tableau_admin" {
 resource "aws_secretsmanager_secret_version" "tableau_admin" {
   secret_id = aws_secretsmanager_secret.tableau_admin.id
   secret_string = jsonencode(
-    { tableau_ad_read_account = "tableau"
+    { tableau_ad_read_account = "changeme"
     tableau-ad_read_password = "changeme" }
   )
 

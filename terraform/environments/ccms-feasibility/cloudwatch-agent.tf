@@ -10,8 +10,8 @@ module "cloudwatch_agent" {
 
   target_tag_values = [
     local.application_data.accounts[local.environment].clamav_instance_role, # clamav-ec2.tf
-    "ebsapps",                                                               # ccms-ebs/ebsapps-ec2.tf
-    "ebsdb",                                                                 # ccms-ebs/ebsdb-ec2.tf
+    "ebsapps",                                                               # ccms-ebs/ebsapps-ec2.tf, ccms-ebs-fin/ebsapps-ec2.tf
+    "ebsdb",                                                                 # ccms-ebs/ebsdb-ec2.tf, ccms-ebs-fin/ebsdb-ec2.tf
     "ftp",                                                                   # ccms-ebs/ftp-ec2.tf
   ]
 

@@ -4,7 +4,7 @@ locals {
   environment_configurations = {
     development = {
       # Optionally set a private image tag independently of the Helm chart version.
-      # litellm_image_tag = "v1.110.2-hotfix"
+      litellm_image_tag                    = "v1.112.1-enterprise.1"
       litellm_version                      = "1.110.2"
       litellm_registry_credentials_enabled = true
       litellm_private_registry_enabled     = true
@@ -66,7 +66,7 @@ locals {
     }
     test = {
       # Optionally set a private image tag independently of the Helm chart version.
-      # litellm_image_tag = "v1.110.2-hotfix"
+      litellm_image_tag                    = "v1.112.1-enterprise.1"
       litellm_version                      = "1.110.2"
       litellm_registry_credentials_enabled = true
       litellm_private_registry_enabled     = true
@@ -114,7 +114,7 @@ locals {
     }
     preproduction = {
       # Optionally set a private image tag independently of the Helm chart version.
-      # litellm_image_tag = "v1.110.2-hotfix"
+      litellm_image_tag                    = "v1.112.1-enterprise.1"
       litellm_version                      = "1.110.2"
       litellm_registry_credentials_enabled = true
       litellm_private_registry_enabled     = true
@@ -157,10 +157,14 @@ locals {
       ai_gateway_ide_block             = "count"
     }
     production = {
-      litellm_version                    = "1.106.5"
-      litellm_gemini_live_defer_setup    = true
-      litellm_entra_client_secret_expiry = "08-05-2027"
-      ai_gateway_hostname                = "ai-gateway.justice.gov.uk"
+      # Optionally set a private image tag independently of the Helm chart version.
+      litellm_image_tag                    = "v1.112.1-enterprise.1"
+      litellm_version                      = "1.110.2"
+      litellm_registry_credentials_enabled = true
+      litellm_private_registry_enabled     = true
+      litellm_gemini_live_defer_setup      = true
+      litellm_entra_client_secret_expiry   = "08-05-2027"
+      ai_gateway_hostname                  = "ai-gateway.justice.gov.uk"
       ai_gateway_batch_storage = {
         input_bucket_name = "alpha-bold-pilot-rr-families"
         input_prefix      = "litellm/batch/input"
@@ -177,6 +181,10 @@ locals {
         "35.176.93.186/32", # GlobalProtect (Alpha)
         "51.140.138.86/32", # HMCTS VPN
         "51.145.115.21/32", # HMCTS VPN
+        "20.49.168.141/32", # HMCTS VPN
+        "20.49.168.17/32",  # HMCTS VPN
+        "20.26.80.206/32",  # HMCTS VPN
+        "4.250.56.244/32",  # HMCTS VPN
         # Sites
         "213.121.161.112/28", # 102PF
         "51.149.2.0/24",      # 10SC

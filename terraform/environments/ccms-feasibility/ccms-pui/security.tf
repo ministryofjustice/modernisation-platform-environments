@@ -79,6 +79,15 @@ resource "aws_vpc_security_group_egress_rule" "ecs_tasks_egress_ebsdb" {
   referenced_security_group_id = data.aws_security_group.ebsdb.id
 }
 
+resource "aws_vpc_security_group_egress_rule" "ecs_tasks_egress_ebsdb_fin" {
+  security_group_id            = aws_security_group.ecs_tasks.id
+  description                  = "Allow outbound to the ccms-ebs-fin DB Oracle listener"
+  ip_protocol                  = "tcp"
+  from_port                    = 1521
+  to_port                      = 1522
+  referenced_security_group_id = data.aws_security_group.ebsdb_fin.id
+}
+
 resource "aws_vpc_security_group_egress_rule" "ecs_tasks_egress_clamav" {
   security_group_id            = aws_security_group.ecs_tasks.id
   description                  = "Allow outbound to ClamAV"
@@ -119,6 +128,15 @@ resource "aws_vpc_security_group_egress_rule" "cluster_ec2_egress_ebsdb" {
   referenced_security_group_id = data.aws_security_group.ebsdb.id
 }
 
+resource "aws_vpc_security_group_egress_rule" "cluster_ec2_egress_ebsdb_fin" {
+  security_group_id            = aws_security_group.cluster_ec2.id
+  description                  = "Allow outbound to the ccms-ebs-fin DB Oracle listener"
+  ip_protocol                  = "tcp"
+  from_port                    = 1521
+  to_port                      = 1522
+  referenced_security_group_id = data.aws_security_group.ebsdb_fin.id
+}
+
 resource "aws_vpc_security_group_egress_rule" "cluster_ec2_egress_clamav" {
   security_group_id            = aws_security_group.cluster_ec2.id
   description                  = "Allow outbound to ClamAV"
@@ -138,4 +156,10 @@ data "aws_security_group" "clamav" {
 data "aws_security_group" "ebsdb" {
   vpc_id = data.aws_vpc.shared.id
   name   = "ccms-ebs-${local.env_label}-ebsdb-sg"
+}
+
+# ccms-ebs-fin DB SG, managed in the ccms-feasibility/ccms-ebs-fin stack
+data "aws_security_group" "ebsdb_fin" {
+  vpc_id = data.aws_vpc.shared.id
+  name   = "ccms-ebs-fin-${local.env_label}-ebsdb-sg"
 }

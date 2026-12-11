@@ -9,7 +9,6 @@ locals {
       module.ip_addresses.moj_cidr.aws_cloud_platform_vpc, # "172.20.0.0/16"
     ])
     https_external_1 = flatten([
-      module.ip_addresses.azure_fixngo_cidrs.internet_egress,
       module.ip_addresses.moj_cidrs.trusted_moj_digital_staff_public,
     ])
     https_external_2 = flatten([
@@ -36,7 +35,6 @@ locals {
       module.ip_addresses.moj_cidr.aws_cloud_platform_vpc, # "172.20.0.0/16"
     ])
     https_external_1 = flatten([
-      module.ip_addresses.azure_fixngo_cidrs.internet_egress,
       module.ip_addresses.moj_cidrs.trusted_moj_digital_staff_public,
       module.ip_addresses.external_cidrs.cloud_platform,
     ])
@@ -58,9 +56,6 @@ locals {
     oracle_db = flatten([
       module.ip_addresses.moj_cidr.aws_cloud_platform_vpc,
       module.ip_addresses.mp_cidr[module.environment.vpc_name],
-      "10.40.40.0/24", # pp oasys
-      "10.40.37.0/24", # pp prison nomis
-      module.ip_addresses.azure_fixngo_cidrs.prod_jumpservers,
       module.ip_addresses.moj_cidr.aws_data_engineering_stage,
     ])
     http7xxx = flatten([
@@ -78,7 +73,6 @@ locals {
     ])
     # too many rules to put in single SG so split over two
     https_external_1 = flatten([
-      module.ip_addresses.azure_fixngo_cidrs.internet_egress,
       module.ip_addresses.moj_cidrs.trusted_moj_digital_staff_public,
       module.ip_addresses.external_cidrs.cloud_platform,
     ])
@@ -100,10 +94,6 @@ locals {
     oracle_db = flatten([
       module.ip_addresses.moj_cidr.aws_cloud_platform_vpc,
       module.ip_addresses.mp_cidr[module.environment.vpc_name],
-      "10.40.6.0/24", # prod oasys
-      "10.40.3.0/24", # prod prison nomis
-      module.ip_addresses.azure_fixngo_cidrs.prod_jumpservers,
-      module.ip_addresses.azure_fixngo_cidrs.prod,
       module.ip_addresses.moj_cidr.aws_data_engineering_prod,
     ])
     http7xxx = flatten([

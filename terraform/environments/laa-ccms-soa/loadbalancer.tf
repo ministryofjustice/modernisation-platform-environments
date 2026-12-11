@@ -110,7 +110,7 @@ resource "aws_lb" "http_redirect_managed_alb" {
   load_balancer_type         = "application"
   subnets                    = data.aws_subnets.shared-private.ids
   security_groups            = [aws_security_group.alb_http_managed[count.index].id]
-  enable_deletion_protection = true
+  enable_deletion_protection = false
 
   access_logs {
     bucket  = module.s3-bucket-logging.bucket.id
@@ -137,7 +137,7 @@ resource "aws_lb_listener" "alb_managed_http_listener" {
     redirect {
       protocol    = "HTTPS"
       port        = "443"
-      host        = "#{host}"
+      host        = "${local.application_data.accounts[local.environment].managed_hostname}.${trimsuffix(data.aws_route53_zone.external.name, ".")}"
       path        = "/#{path}"
       query       = "#{query}"
       status_code = "HTTP_301"
@@ -190,8 +190,6 @@ resource "aws_lb_target_group" "managed_alb_http" {
     healthy_threshold   = 3
     unhealthy_threshold = 3
   }
-
-  depends_on = [aws_lb.http_redirect_managed_alb]
 }
 
 resource "aws_lb_target_group_attachment" "nlb_to_alb_target_group_attachment" {

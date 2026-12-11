@@ -38,15 +38,6 @@ locals {
       ROTATION_STATE_TABLE_NAME                 = aws_dynamodb_table.gc_pdc_rotation_state[key].name
     }
   }
-
-  # Seeded accounts keep their existing permission addresses; enrolment permissions follow bootstrap.
-  gc_pdc_rotation_triggers = {
-    for account_name in keys(local.gc_pdc_rotation_accounts) : account_name => {
-      principal      = "secretsmanager.amazonaws.com"
-      source_account = data.aws_caller_identity.current.account_id
-      source_arn     = aws_secretsmanager_secret.gc_pdc_token[account_name].arn
-    }
-  }
 }
 
 resource "aws_kms_key" "gc_pdc_rotator_credential" {
@@ -390,9 +381,9 @@ resource "aws_iam_policy" "gc_pdc_rotator" {
         Effect = "Allow"
         Action = ["sts:AssumeRole"]
         # Keep the exact opt-in boundary without repeating the role ARN for every account.
-        Resource = length(local.gc_pdc_restarter_role_arns) > 0 ? ["arn:aws:iam::*:role/grafana-pdc-agent-restarter"] : []
+        Resource = length(local.gc_pdc_enrolment_accounts) > 0 ? ["arn:aws:iam::*:role/grafana-pdc-agent-restarter"] : []
         Condition = {
-          StringEquals = { "aws:ResourceAccount" = values(merge(local.gc_pdc_rotation_accounts, local.gc_pdc_enrolment_accounts)) }
+          StringEquals = { "aws:ResourceAccount" = values(local.gc_pdc_enrolment_accounts) }
         }
       },
       {
@@ -408,11 +399,6 @@ resource "aws_iam_policy" "gc_pdc_rotator" {
     precondition {
       condition     = can(regex("^sha256:[0-9a-f]{64}$", each.value.image_digest))
       error_message = "The PDC rotator image must be pinned to a sha256 digest."
-    }
-    # Terraform and the enrolment reconciler must never both own an account's schedule.
-    precondition {
-      condition     = length(setintersection(keys(local.gc_pdc_rotation_accounts), keys(local.gc_pdc_enrolment_accounts))) == 0
-      error_message = "Terraform schedules only seeded accounts; new opt-ins enrol after their agents connect, never through a Terraform schedule."
     }
   }
 }
@@ -442,10 +428,6 @@ module "grafana_pdc_token_rotator" {
   policy                            = aws_iam_policy.gc_pdc_rotator[each.key].arn
 
   environment_variables = local.gc_pdc_rotator_environment[each.key]
-
-  # Secrets Manager invokes the unqualified function, not an immutable published version.
-  create_current_version_allowed_triggers = false
-  allowed_triggers                        = local.gc_pdc_rotation_triggers
 }
 
 resource "aws_cloudwatch_metric_alarm" "gc_pdc_rotator_errors" {

@@ -47,10 +47,6 @@ locals {
             "cooker-development" = {
               pdc_enabled = true
             }
-            # Bootstrap centrally before deploying the Example agents.
-            "example-development" = {
-              pdc_enabled = true
-            }
           }
         }
         # Other CP3 accounts belong in the future production stack, not this one.

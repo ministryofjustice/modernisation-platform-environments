@@ -7,6 +7,7 @@ locals {
     migration_environment_private_cidr     = ["10.162.32.0/22", "10.162.36.0/22", "10.162.40.0/22"]
     migration_environment_vpc_cidr         = "10.162.32.0/20"
     migration_environment_db_cidr          = ["10.162.44.0/24", "10.162.45.0/24", "10.162.46.0/25"]
+    cortex_broker_cidrs                    = []
     migration_environment_full_name        = ""
     migration_environment_abbreviated_name = "dmd"
     migration_environment_short_name       = ""
@@ -34,6 +35,7 @@ locals {
   db_config_poc = {
     instance_type  = "m7i.large"
     ami_name_regex = "^delius_core_ol_8_5_oracle_db_19c_patch_2024-01-31T16-06-00.575Z"
+    pinned_ami_id  = "ami-0dd96e2b8b5825449"
 
     instance_policies = {
       "business_unit_kms_key_access" = aws_iam_policy.business_unit_kms_key_access

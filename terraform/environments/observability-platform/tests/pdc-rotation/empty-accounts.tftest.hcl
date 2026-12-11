@@ -23,7 +23,8 @@ run "no_pdc_accounts" {
   assert {
     condition = (
       length(aws_secretsmanager_secret.gc_pdc_token) == 0 &&
-      length(aws_secretsmanager_secret_rotation.gc_pdc_token) == 0 &&
+      length(terraform_data.gc_pdc_bootstrap) == 0 &&
+      length(aws_cloudwatch_event_rule.gc_pdc_enrolment) == 0 &&
       length(local.gc_pdc_rotation_tags) == 0 &&
       length(module.grafana_pdc_token_rotator) == 0 &&
       length(aws_sns_topic.gc_pdc_failure_alerts) == 1

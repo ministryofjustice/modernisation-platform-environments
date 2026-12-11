@@ -4,14 +4,14 @@
 
 locals {
   # associated_load_balancers_arns = local.environment != "production" ? [aws_lb.WAM-ALB.arn] : []
-  associated_load_balancers_arns = local.is-development ? [aws_lb.WAM-ALB.arn] : []
+  associated_load_balancers_arns = local.is-development || local.is-preproduction ? [aws_lb.WAM-ALB.arn] : []
   # associated_load_balancers_arns = local.is-development || local.is-preproduction || local.is-production ? [aws_lb.WAM-ALB.arn] : []
 }
 
 module "waf" {
   # checkov:skip=CKV_TF_1: "Commit Hash requirement temporarily disabled"
   # checkov:skip=CKV_TF_2: "Version number tag requirement temporarily disabled"
-  source                   = "git::https://github.com/ministryofjustice/modernisation-platform-terraform-aws-waf?ref=22d5505e11da4fbab027eea4e65e8ff458bbcfaf"
+  source                   = "git::https://github.com/ministryofjustice/modernisation-platform-terraform-aws-waf?ref=c1bc86d18d582a1dbac6e573a6fb4dd81bf376e2"
   web_acl_name             = "wam-acl"
   enable_ddos_protection   = true # Defaults to rule priority 2
   ddos_rate_limit          = 150
@@ -29,6 +29,15 @@ module "waf" {
       arn             = aws_wafv2_rule_group.wam_waf_acl.arn
       override_action = "none" # respect the group's action (BLOCK). Use "count" to dry-run.
       priority        = 1      # unique; runs before managed rules at 10..15
+    },
+    {
+      # CVE-2026-142748 (NemesIIS): AWS ships this rule in count mode in Version_2.7, so block it explicitly.
+      name                  = "AWSManagedRulesWindowsRuleSet"
+      vendor_name           = "AWS"
+      version               = "Version_2.7"
+      override_action       = "none"
+      rule_action_overrides = { ASPNetDynamicCompilationRCE_URIPATH = "block" }
+      priority              = 0 # before the NCSC allow list at priority 1, so allowed IPs are still checked
     }
   ]
 
@@ -205,3 +214,4 @@ resource "aws_wafv2_ip_set" "wam_user_waf_ip_set" {
     { Name = lower(format("%s-wam-user-waf-ip-set-%s", local.application_name, local.environment)) }
   )
 }
+
