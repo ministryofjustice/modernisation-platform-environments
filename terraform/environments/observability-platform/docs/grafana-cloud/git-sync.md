@@ -24,10 +24,18 @@ There is no long-lived development branch.
 The repository has automatic sync **enabled** (every 300 seconds) with
 `target = "folder"`, so provisioned dashboards are confined to a new Git
 Sync-managed folder rather than the whole stack or existing tenant folders.
-`workflows = []` makes the repository read-only from Grafana: dashboard changes are made through
-PRs to protected `main` in the dashboards repository. Do not grant the App a
-branch protection bypass; any future Grafana-side editing must use only the
-`branch` workflow (PRs), never `write`.
+`workflows = ["branch"]` lets Grafana editors change Git Sync-managed
+dashboards in Grafana: saving commits the change to a new branch in the
+dashboards repository and opens a PR against protected `main`. Git remains
+authoritative. The change reaches Grafana only after the PR is reviewed and
+merged and the next sync runs. The `write` workflow (direct commits to `main`)
+is deliberately not enabled, and the App must not be given a branch
+protection bypass. Whether Grafana's commits satisfy `main`'s required
+signatures and linear history must be confirmed in the smoke test below.
+
+Only dashboards in the Git Sync-managed folder are saved to Git. Ordinary
+dashboards elsewhere in the stack are not exported automatically, and this
+change does not migrate existing dashboards.
 
 Sync reconciles the managed folder with the environment's Git path, including
 deletions. There are no export or migration jobs, webhook configuration or
@@ -50,15 +58,13 @@ requires a separate reviewed change.
    resources, so both environments plan and apply normally. If either ID
    secret name already exists in an account, import it into the matching
    `aws_secretsmanager_secret` resource instead of creating a duplicate.
-2. **Prepare the dashboards repository.** Add `development/` and `production/`
-   on protected `main` through its normal PR process (use a marker such as
-   `.gitkeep`; Git does not track empty directories). Neither exists at tree
-   `553a7bf257bd2267aa559d694ddf33c18b557e89`. Without its path, sync reports
-   an error for that environment.
+2. **Dashboards repository paths.** `development/.gitkeep` and
+   `production/.gitkeep` are on protected `main` (dashboards repository PR #2).
 3. **Check the GitHub App.** Its installation must include the dashboards
    repository with Administration read, Contents read/write, Metadata read,
-   Pull requests read/write and Webhooks read/write. This is not assumed to be
-   the GitHub data source's App.
+   Pull requests read/write and Webhooks read/write. Contents and Pull
+   requests write are needed to push branches and open PRs. This is not
+   assumed to be the GitHub data source's App.
 4. **Populate the secrets** in the AWS console (Secrets Manager, `eu-west-2`,
    Plaintext tab), development first. Do not share values in chat, Git, CLI
    literals or Terraform variables.
@@ -73,6 +79,19 @@ requires a separate reviewed change.
    repository. Populating production's secrets later rolls it out separately.
    Afterwards, check connection and repository health, the folder target,
    `main` and the environment's path in Grafana.
+6. **Development smoke test** (before populating production):
+   - In the development Git Sync folder, create one new dashboard, or edit one
+     dashboard you explicitly chose to manage there, and save it. Grafana
+     should offer only "save to a new branch / open PR", not a direct commit to
+     `main`.
+   - Confirm a branch and PR appear in the dashboards repository under
+     `development/`, raised by the GitHub App, and that nothing was pushed
+     directly to `main`.
+   - Confirm the PR meets `main`'s protection (required signed commits, linear
+     history and reviews) without any bypass. If Grafana's commits are not
+     accepted as signed, stop and resolve this before production.
+   - Merge through the normal review process and confirm the change syncs back
+     into Grafana within about 300 seconds.
 
 ## Authentication and credential handling
 

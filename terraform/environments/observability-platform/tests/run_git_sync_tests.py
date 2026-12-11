@@ -202,13 +202,13 @@ provider "aws" {{
                     "branch": "main", "path": target + "/",
                 } | {key: value for key, value in repository["github"].items()
                      if key not in {"url", "branch", "path"}}
-                assert repository["workflows"] == []
+                assert repository["workflows"] == ["branch"]
                 assert repository["sync"] == {"enabled": True, "target": "folder", "interval_seconds": 300}
                 assert value_reads() == {SecretsManager.arns[name] for name in CONTAINERS.values()}
                 provider = parsed["configuration"]["provider_config"]["grafana.git-sync"]["expressions"]
                 assert provider["auth"]["references"] == ["local.stack.token", "local.stack"]
                 assert provider["stack_id"]["references"] == ["local.stack.id", "local.stack"]
-                print(f"{target}: connection and enabled read-only folder sync of {target}/ on main planned")
+                print(f"{target}: connection and enabled branch-PR folder sync of {target}/ on main planned")
 
             SecretsManager.created["grafana-cloud/git-sync/github-app-private-key"] = 1765500000
             _, changes = plan("development")

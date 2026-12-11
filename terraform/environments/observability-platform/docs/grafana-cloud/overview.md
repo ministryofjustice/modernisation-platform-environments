@@ -51,7 +51,7 @@ Alternatively, create and populate the secret manually first, then
 
 ## Deployment and existing resources
 
-Folder-scoped, read-only dashboard Git Sync is created automatically once its
+Folder-scoped dashboard Git Sync, with Grafana edits saved as GitHub PRs, is created automatically once its
 GitHub App secrets are populated. See [Git Sync setup and prerequisites](git-sync.md)
 for the rollout order, repository layout and credential handling.
 

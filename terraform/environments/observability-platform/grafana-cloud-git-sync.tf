@@ -119,9 +119,10 @@ resource "grafana_apps_provisioning_repository_v0alpha1" "git_sync" {
 
   spec {
     title       = "Observability Platform dashboards"
-    description = "Read-only dashboard Git Sync for ${local.environment}"
+    description = "Dashboard Git Sync for ${local.environment}"
     type        = "github"
-    workflows   = []
+    # Grafana saves edits to a new branch and opens a PR; never "write", so protected main is not bypassed.
+    workflows = ["branch"]
 
     sync {
       enabled          = true
