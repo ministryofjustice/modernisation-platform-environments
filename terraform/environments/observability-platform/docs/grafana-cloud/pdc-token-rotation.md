@@ -463,7 +463,7 @@ encryption context.
 Terraform also creates the stack-scoped Cloud access policy
 `pdc-token-rotator-development`, with exactly `accesspolicies:read` and
 `accesspolicies:write`, and the stack service account
-`pdc-token-rotator-query-development`. Grafana provider `3.25.9` supports role
+`pdc-token-rotator-query-development`. Grafana provider `4.57.0` supports role
 `None` and `grafana_data_source_permission_item`: the service account has no
 basic-role access and receives only `Query` on `grafanacloud-usage`. The
 permission item is non-authoritative and preserves other permissions on that
