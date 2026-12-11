@@ -742,6 +742,16 @@ module "s3_working_bucket" {
       id     = "athena-output"
       prefix = "athena-output/"
       days   = 7
+    },
+    {
+      id     = "reports_prisons"
+      prefix = "reports_prisons/"
+      days   = local.s3_redshift_table_expiry_days
+    },
+    {
+      id     = "reports_probation"
+      prefix = "reports_probation/"
+      days   = local.s3_redshift_table_expiry_days
     }
   ]
 
