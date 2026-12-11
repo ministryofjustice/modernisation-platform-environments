@@ -71,6 +71,22 @@ resource "aws_secretsmanager_secret" "grafana_cloud_access_policy_token" {
 }
 
 #tfsec:ignore:avd-aws-0098 CMK not required currently
+resource "aws_secretsmanager_secret" "grafana_cloud_git_sync_private_key" {
+  #checkov:skip=CKV_AWS_149:CMK not required currently
+  #checkov:skip=CKV2_AWS_57:Rotation of secrets not required currently
+
+  name = "grafana-cloud/git-sync/github-app-private-key"
+}
+
+#tfsec:ignore:avd-aws-0098 CMK not required currently
+resource "aws_secretsmanager_secret" "grafana_cloud_git_sync_stack_api_token" {
+  #checkov:skip=CKV_AWS_149:CMK not required currently
+  #checkov:skip=CKV2_AWS_57:Rotation of secrets not required currently
+
+  name = "grafana-cloud/git-sync/stack-api-token"
+}
+
+#tfsec:ignore:avd-aws-0098 CMK not required currently
 resource "aws_secretsmanager_secret" "grafana_cloud_github_oauth_client_id" {
   #checkov:skip=CKV_AWS_149:CMK not required currently
   #checkov:skip=CKV2_AWS_57:Rotation of secrets not required currently
