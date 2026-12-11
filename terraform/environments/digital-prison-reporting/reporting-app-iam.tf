@@ -18,6 +18,7 @@ locals {
       results_database     = "reports_prisons"
       athena_workgroup_arn = module.athena_workgroup_reporting_app["prisons"].arn
       athena_output_path   = local.reporting_app_athena_output_paths["prisons"]
+      redshift_output_path = local.reporting_app_redshift_output_paths["prisons"]
       secret_version       = aws_secretsmanager_secret_version.redshift_app_user["prisons"]
     }
     probation = {
@@ -26,6 +27,7 @@ locals {
       results_database     = "reports_probation"
       athena_workgroup_arn = module.athena_workgroup_reporting_app["probation"].arn
       athena_output_path   = local.reporting_app_athena_output_paths["probation"]
+      redshift_output_path = local.reporting_app_redshift_output_paths["prisons"]
       secret_version       = aws_secretsmanager_secret_version.redshift_app_user["probation"]
     }
   }
@@ -298,7 +300,7 @@ data "aws_iam_policy_document" "reporting_app_common" {
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
-      values = ["athena-spill", "athena-spill/*",]
+      values   = ["athena-spill", "athena-spill/*", ]
     }
   }
 
