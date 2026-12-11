@@ -83,7 +83,7 @@ Grafana Cloud deployment and credential prerequisites are documented in
 ### **Terraform dependency upgrades:**
 
 The AWS 6 / Grafana 4 upgrade uses IAM module 6's `iam-role` submodule.
-Prometheus role names and account-root trust are preserved; the `moved` block
+Policy descriptions, Prometheus role names and account-root trust are preserved; the `moved` block
 retains the existing policy attachment when its module address changes.
 Keep this block until every environment has migrated.
 

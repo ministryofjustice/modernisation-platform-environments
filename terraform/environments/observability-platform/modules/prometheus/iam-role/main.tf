@@ -24,6 +24,7 @@ module "iam_policy" {
   version = "6.12.0"
 
   name_prefix = "${var.name}-prometheus"
+  description = "IAM Policy"
 
   policy = data.aws_iam_policy_document.aps.json
 }

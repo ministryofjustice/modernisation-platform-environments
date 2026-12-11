@@ -20,6 +20,7 @@ module "amazon_managed_grafana_remote_cloudwatch_iam_policy" {
   version = "6.12.0"
 
   name_prefix = "amazon-managed-grafana-remote-cloudwatch"
+  description = "IAM Policy"
 
   policy = data.aws_iam_policy_document.amazon_managed_grafana_remote_cloudwatch.json
 }
