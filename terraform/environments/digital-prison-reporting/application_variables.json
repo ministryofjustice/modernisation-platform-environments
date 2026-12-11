@@ -85,7 +85,11 @@
         "dps-calc-rel-date",
         "dps-incentives",
         "dps-non-assoc",
-        "dps-pinphone",
+        {
+          "name": "dps-pinphone",
+          "share_with_cloud_platform": true,
+          "create_glue_connection": true
+        },
         "dps-health-and-me",
         "dps-mj-and-ma",
         "dps-testing",

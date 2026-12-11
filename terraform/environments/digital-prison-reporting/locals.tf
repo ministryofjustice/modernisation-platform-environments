@@ -428,7 +428,19 @@ locals {
   }
 
   # DPS Secrets PlaceHolder
-  dps_domains_list = local.application_data.accounts[local.environment].dps_domains
+  # A plain domain name keeps the previous behaviour: not shared with Cloud Platform,
+  # and still given a Glue connection. An object can opt in with share_with_cloud_platform.
+  dps_domains = {
+    for item in local.application_data.accounts[local.environment].dps_domains :
+    try(item.name, item) => {
+      share_with_cloud_platform = try(item.share_with_cloud_platform, false)
+      create_glue_connection    = try(item.create_glue_connection, true)
+    }
+  }
+  dps_domains_list = [
+    for item in local.application_data.accounts[local.environment].dps_domains :
+    try(item.name, item)
+  ]
   dps_secrets_placeholder = {
     db_name            = "dps"
     password           = "placeholder"
