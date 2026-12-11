@@ -95,6 +95,56 @@ resource "aws_wafv2_web_acl" "prtg_web_acl" {
     block {}
   }
 
+  # Evaluate the CVE mitigation before the terminating PRTG IP allow list.
+  rule {
+    name     = "AWSManagedRulesWindowsRuleSet"
+    priority = 0
+
+    override_action {
+      none {}
+    }
+
+    statement {
+      managed_rule_group_statement {
+        name        = "AWSManagedRulesWindowsRuleSet"
+        vendor_name = "AWS"
+        version     = "Version_2.7"
+
+        rule_action_override {
+          name = "ASPNetDynamicCompilationRCE_URIPATH"
+          action_to_use {
+            block {}
+          }
+        }
+
+        dynamic "rule_action_override" {
+          for_each = toset([
+            "WindowsShellCommands_HEADER",
+            "WindowsShellCommands_QUERYARGUMENTS",
+            "WindowsShellCommands_QUERYSTRING",
+            "WindowsShellCommands_URIPATH",
+            "WindowsShellCommands_BODY",
+            "PowerShellCommands_COOKIE",
+            "PowerShellCommands_QUERYARGUMENTS",
+            "PowerShellCommands_BODY",
+          ])
+          content {
+            name = rule_action_override.value
+            action_to_use {
+              count {}
+            }
+          }
+        }
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "prtg-waf-windows"
+      sampled_requests_enabled   = true
+    }
+  }
+
   rule {
     name = "prtg-waf-ip-list"
 
