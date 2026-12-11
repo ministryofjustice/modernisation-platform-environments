@@ -72,44 +72,136 @@
           "create_glue_connection": true
         }
       },
-      "dps_domains": [
-        "dps-activities",
-        "dps-case-notes",
-        "dps-basm",
-        "dps-book-vid-link",
-        "dps-inc-reporting",
-        "dps-csip",
-        "dps-alerts",
-        "dps-use-of-force",
-        "dps-locations",
-        "dps-calc-rel-date",
-        "dps-incentives",
-        "dps-non-assoc",
-        {
-          "name": "dps-pinphone",
+      "dps_domains": {
+        "dps-activities": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-case-notes": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-basm": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-book-vid-link": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-inc-reporting": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-csip": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-alerts": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-use-of-force": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-locations": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-calc-rel-date": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-incentives": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-non-assoc": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-pin-phone": {
           "share_with_cloud_platform": true,
           "create_glue_connection": true
         },
-        "dps-health-and-me",
-        "dps-mj-and-ma",
-        "dps-testing",
-        "dps-testing2",
-        "dps-prison-reg",
-        "dps-personal-rela",
-        "dps-organisations",
-        "dps-allocations",
-        "dps-applications",
-        "dps-manage-pom",
-        "dps-san",
-        "dps-cvl",
-        "dps-adjudications",
-        "dps-acc-pro-custody",
-        "dps-offences",
-        "dps-visits",
-        "dps-body-scans",
-        "dps-prisoner-prop",
-        "dps-csra"
-      ],
+        "dps-health-and-me": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-mj-and-ma": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-testing": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-testing2": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-prison-reg": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-personal-rela": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-organisations": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-allocations": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-applications": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-manage-pom": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-san": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-cvl": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-adjudications": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-acc-pro-custody": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-offences": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-visits": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-body-scans": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-prisoner-prop": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-csra": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        }
+      },
       "alarms": {
         "setup_cw_alarms": true,
         "redshift": {
@@ -334,38 +426,128 @@
           "create_glue_connection": true
         }
       },
-      "dps_domains": [
-        "dps-activities",
-        "dps-case-notes",
-        "dps-book-vid-link",
-        "dps-basm",
-        "dps-inc-reporting",
-        "dps-csip",
-        "dps-alerts",
-        "dps-use-of-force",
-        "dps-incentives",
-        "dps-non-assoc",
-        "dps-pinphone",
-        "dps-health-and-me",
-        "dps-mj-and-ma",
-        "dps-locations",
-        "dps-calc-rel-date",
-        "dps-prison-reg",
-        "dps-personal-rela",
-        "dps-organisations",
-        "dps-allocations",
-        "dps-applications",
-        "dps-manage-pom",
-        "dps-san",
-        "dps-cvl",
-        "dps-adjudications",
-        "dps-acc-pro-custody",
-        "dps-offences",
-        "dps-visits",
-        "dps-body-scans",
-        "dps-prisoner-prop",
-        "dps-csra"
-      ],
+      "dps_domains": {
+        "dps-activities": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-case-notes": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-book-vid-link": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-basm": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-inc-reporting": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-csip": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-alerts": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-use-of-force": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-incentives": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-non-assoc": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-pin-phone": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-health-and-me": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-mj-and-ma": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-locations": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-calc-rel-date": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-prison-reg": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-personal-rela": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-organisations": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-allocations": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-applications": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-manage-pom": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-san": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-cvl": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-adjudications": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-acc-pro-custody": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-offences": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-visits": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-body-scans": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-prisoner-prop": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-csra": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        }
+      },
       "alarms": {
         "setup_cw_alarms": true,
         "redshift": {
@@ -573,38 +755,128 @@
           "create_glue_connection": true
         }
       },
-      "dps_domains": [
-        "dps-activities",
-        "dps-case-notes",
-        "dps-basm",
-        "dps-book-vid-link",
-        "dps-inc-reporting",
-        "dps-csip",
-        "dps-alerts",
-        "dps-use-of-force",
-        "dps-incentives",
-        "dps-non-assoc",
-        "dps-pinphone",
-        "dps-health-and-me",
-        "dps-mj-and-ma",
-        "dps-locations",
-        "dps-calc-rel-date",
-        "dps-prison-reg",
-        "dps-personal-rela",
-        "dps-organisations",
-        "dps-allocations",
-        "dps-applications",
-        "dps-manage-pom",
-        "dps-san",
-        "dps-cvl",
-        "dps-adjudications",
-        "dps-acc-pro-custody",
-        "dps-offences",
-        "dps-visits",
-        "dps-body-scans",
-        "dps-prisoner-prop",
-        "dps-csra"
-      ],
+      "dps_domains": {
+        "dps-activities": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-case-notes": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-basm": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-book-vid-link": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-inc-reporting": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-csip": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-alerts": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-use-of-force": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-incentives": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-non-assoc": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-pin-phone": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-health-and-me": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-mj-and-ma": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-locations": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-calc-rel-date": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-prison-reg": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-personal-rela": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-organisations": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-allocations": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-applications": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-manage-pom": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-san": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-cvl": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-adjudications": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-acc-pro-custody": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-offences": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-visits": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-body-scans": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-prisoner-prop": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-csra": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        }
+      },
       "alarms": {
         "setup_cw_alarms": true,
         "redshift": {
@@ -825,38 +1097,128 @@
           "create_glue_connection": true
         }
       },
-      "dps_domains": [
-        "dps-activities",
-        "dps-case-notes",
-        "dps-basm",
-        "dps-book-vid-link",
-        "dps-inc-reporting",
-        "dps-csip",
-        "dps-alerts",
-        "dps-use-of-force",
-        "dps-incentives",
-        "dps-non-assoc",
-        "dps-pinphone",
-        "dps-health-and-me",
-        "dps-mj-and-ma",
-        "dps-locations",
-        "dps-calc-rel-date",
-        "dps-prison-reg",
-        "dps-personal-rela",
-        "dps-organisations",
-        "dps-allocations",
-        "dps-applications",
-        "dps-manage-pom",
-        "dps-san",
-        "dps-cvl",
-        "dps-adjudications",
-        "dps-acc-pro-custody",
-        "dps-offences",
-        "dps-visits",
-        "dps-body-scans",
-        "dps-prisoner-prop",
-        "dps-csra"
-      ],
+      "dps_domains": {
+        "dps-activities": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-case-notes": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-basm": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-book-vid-link": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-inc-reporting": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-csip": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-alerts": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-use-of-force": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-incentives": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-non-assoc": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-pin-phone": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-health-and-me": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-mj-and-ma": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-locations": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-calc-rel-date": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-prison-reg": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-personal-rela": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-organisations": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-allocations": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-applications": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-manage-pom": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-san": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-cvl": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-adjudications": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-acc-pro-custody": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-offences": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-visits": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-body-scans": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-prisoner-prop": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        },
+        "dps-csra": {
+          "share_with_cloud_platform": false,
+          "create_glue_connection": true
+        }
+      },
       "alarms": {
         "setup_cw_alarms": true,
         "redshift": {
