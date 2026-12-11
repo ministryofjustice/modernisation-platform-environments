@@ -177,7 +177,11 @@ data "aws_instances" "backup_instance" {
 resource "aws_lb_target_group_attachment" "tribunals_target_group_attachment" {
   # Skip attachment entirely if there is currently no running primary instance
   # (e.g. mid-replacement), rather than failing the whole plan/apply.
-  for_each         = length(data.aws_instances.primary_instance.ids) > 0 ? aws_lb_target_group.tribunals_target_group : {}
+  # Gated on desired_capacity (always known at plan time) rather than
+  # data.aws_instances.primary_instance.ids directly: that data source
+  # depends_on the ASG, so any in-place ASG update defers it to apply-time,
+  # making length() on it unresolvable for for_each's key set (RST-cve-2026-105519).
+  for_each         = aws_autoscaling_group.tribunals-all-asg.desired_capacity > 0 ? aws_lb_target_group.tribunals_target_group : {}
   target_group_arn = each.value.arn
   # target_id points to primary ec2 instance, change "primary_instance" to "backup_instance" in order to point at backup ec2 instance
   target_id = data.aws_instances.primary_instance.ids[0]
