@@ -179,7 +179,7 @@ resource "aws_lb_listener" "alb_managed_http_listener" {
 
 resource "aws_lb_target_group" "managed_alb_http" {
   count                = local.alb_80_enabled ? 1 : 0
-  name                 = "${local.application_data.accounts[local.environment].app_name}-managed-http-alb-tg"
+  name                 = "${local.application_data.accounts[local.environment].app_name}-http-alb-tg"
   port                 = 80
   protocol             = "TCP"
   vpc_id               = data.aws_vpc.shared.id
