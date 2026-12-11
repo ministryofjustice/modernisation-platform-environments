@@ -121,7 +121,7 @@
           "share_with_cloud_platform": false,
           "create_glue_connection": true
         },
-        "dps-pinphone": {
+        "dps-pin-phone": {
           "share_with_cloud_platform": true,
           "create_glue_connection": true
         },
@@ -467,7 +467,7 @@
           "share_with_cloud_platform": false,
           "create_glue_connection": true
         },
-        "dps-pinphone": {
+        "dps-pin-phone": {
           "share_with_cloud_platform": false,
           "create_glue_connection": true
         },
@@ -796,7 +796,7 @@
           "share_with_cloud_platform": false,
           "create_glue_connection": true
         },
-        "dps-pinphone": {
+        "dps-pin-phone": {
           "share_with_cloud_platform": false,
           "create_glue_connection": true
         },
@@ -1138,7 +1138,7 @@
           "share_with_cloud_platform": false,
           "create_glue_connection": true
         },
-        "dps-pinphone": {
+        "dps-pin-phone": {
           "share_with_cloud_platform": false,
           "create_glue_connection": true
         },

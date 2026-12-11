@@ -411,14 +411,11 @@ moved {
   to   = module.dps_source_secret["dps-personal-rela"].aws_secretsmanager_secret_version.this
 }
 
-moved {
-  from = aws_secretsmanager_secret.dps["dps-pinphone"]
-  to   = module.dps_source_secret["dps-pinphone"].aws_secretsmanager_secret.this
-}
-
-moved {
-  from = aws_secretsmanager_secret_version.dps["dps-pinphone"]
-  to   = module.dps_source_secret["dps-pinphone"].aws_secretsmanager_secret_version.this
+# Adopt the secret left behind when the domain key was renamed to dps-pinphone.
+# Creating this name again would fail because the secret already exists.
+import {
+  to = module.dps_source_secret["dps-pin-phone"].aws_secretsmanager_secret.this
+  id = "external/dpr-dps-pin-phone-source-secrets"
 }
 
 moved {
