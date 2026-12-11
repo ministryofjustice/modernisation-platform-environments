@@ -2,3 +2,4 @@
 builds
 contrib/*.json
 github_conf
+!.terraform.lock.hcl
