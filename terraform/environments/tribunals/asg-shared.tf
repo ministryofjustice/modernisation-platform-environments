@@ -263,12 +263,6 @@ resource "aws_autoscaling_group" "tribunals-all-asg" {
   min_size            = 1
   name                = local.app_name
 
-  # RST-cve-2026-105519: temporarily suspended while patching KB5143582
-  # (IIS RCE OOB fix) on the running instance via SSM, so a transient
-  # unhealthy reading during the in-guest reboot can't trigger ASG
-  # replacement. Remove once all environments are confirmed patched.
-  suspended_processes = ["HealthCheck", "ReplaceUnhealthy", "AZRebalance"]
-
   launch_template {
     id      = aws_launch_template.tribunals-all-lt.id
     version = "$Latest"
