@@ -325,7 +325,7 @@ resource "aws_security_group_rule" "alb_managed_egress_managed_http_lb" {
   protocol          = "tcp"
   from_port         = 80
   to_port           = 80
-  cidr_blocks       = [data.aws_subnet.private_subnets_a.cidr_block, data.aws_subnet.private_subnets_b.cidr_block, data.aws_subnet.private_subnets_c.cidr_block]
+  source_security_group_id       = aws_security_group.alb_managed.id
 }
 
 resource "aws_security_group" "alb_http_managed" {
