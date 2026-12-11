@@ -237,7 +237,7 @@ resource "aws_ecs_service" "managed" {
     for_each = local.alb_80_enabled ? [1] : []
 
     content {
-      target_group_arn = aws_lb_target_group.managed_alb_https[count.index].id
+      target_group_arn = aws_lb_target_group.managed_alb_https[0].id
       container_name   = "${local.application_data.accounts[local.environment].app_name}-managed"
       container_port   = local.application_data.accounts[local.environment].managed_ssl_port
     }
