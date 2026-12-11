@@ -33,6 +33,8 @@
           "description": "MOJ Network"
         }
       ],
+      "workspace_users_secret_name": "eucs-appstream-workspace-users",
+      "workspace_users_from_secret": false,
       "workspace_users": {
         "arron-ruecroft": "arron.ruecroft",
         "svc-appstream": "svc_appstream",
@@ -93,6 +95,8 @@
           "description": "MOJ Network"
         }
       ],
+      "workspace_users_secret_name": "eucs-appstream-workspace-users",
+      "workspace_users_from_secret": false,
       "workspace_users": {
         "asha-sonani": "asha.sonani",
         "leanne-ingleson": "LeanneInglesonNPS",
