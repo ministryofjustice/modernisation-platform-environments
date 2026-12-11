@@ -304,3 +304,53 @@ resource "aws_vpc_security_group_egress_rule" "efs-security-group-egress" {
   ip_protocol       = "-1"
   cidr_ipv4         = "0.0.0.0/0"
 }
+
+# MP Workspaces (V1) - HTTP Access
+resource "aws_security_group_rule" "alb_managed_mp_v1_workspaces_ingress_80" {
+  count             = local.alb_80_enabled ? 1 : 0
+  security_group_id = aws_security_group.alb_managed.id
+  type              = "ingress"
+  description       = "HTTP - AWS Workspaces"
+  protocol          = "TCP"
+  from_port         = 80
+  to_port           = 80
+  cidr_blocks       = [local.application_data.accounts[local.environment].aws_workspace_cidr]
+}
+
+resource "aws_security_group_rule" "alb_managed_egress_managed_http_lb" {
+  count             = local.alb_80_enabled ? 1 : 0
+  security_group_id = aws_security_group.alb_managed.id
+  type              = "egress"
+  description       = "Egress to Application Load Balancer on port 80"
+  protocol          = "tcp"
+  from_port         = 80
+  to_port           = 80
+  cidr_blocks       = [data.aws_subnet.private_subnets_a.cidr_block, data.aws_subnet.private_subnets_b.cidr_block, data.aws_subnet.private_subnets_c.cidr_block]
+}
+
+resource "aws_security_group" "alb_http_managed" {
+  count       = local.alb_80_enabled ? 1 : 0
+  name        = "${local.application_data.accounts[local.environment].app_name}_alb_http_managed"
+  description = "Controls Traffic for SOA Managed Application Load Balancer"
+  vpc_id      = data.aws_vpc.shared.id
+}
+
+resource "aws_vpc_security_group_ingress_rule" "soa_managed_nlb_managed_http_alb" {
+  count                        = local.alb_80_enabled ? 1 : 0
+  security_group_id            = aws_security_group.alb_http_managed[count.index].id
+  description                  = "managed nlb to managed alb"
+  ip_protocol                  = "TCP"
+  from_port                    = 80
+  to_port                      = 80
+  referenced_security_group_id = aws_security_group.alb_managed.id
+}
+
+resource "aws_vpc_security_group_egress_rule" "soa_managed_http_alb_managed_tg_instance" {
+  count                        = local.alb_80_enabled ? 1 : 0
+  security_group_id            = aws_security_group.alb_http_managed[count.index].id
+  description                  = "managed alb https target group"
+  ip_protocol                  = "TCP"
+  from_port                    = 7002
+  to_port                      = 7002
+  cidr_ipv4                    =[data.aws_subnet.private_subnets_a.cidr_block, data.aws_subnet.private_subnets_b.cidr_block, data.aws_subnet.private_subnets_c.cidr_block]
+}
