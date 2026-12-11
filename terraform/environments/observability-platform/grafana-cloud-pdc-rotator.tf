@@ -258,7 +258,7 @@ resource "aws_sns_topic_policy" "gc_pdc_failure_alerts" {
 module "gc_pdc_failure_chatbot" {
   for_each = local.gc_pdc_failure_alerts
 
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-aws-chatbot?ref=ec27e1bdd428db4b0441c2b2d1276d712278b55f"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-aws-chatbot?ref=1d7f6fbce45681fd6aa44a9f3cb822c17660b6e8" # v3.0.1
 
   slack_channel_id    = each.value.slack_channel_id
   slack_team_id       = "T02DYEB3A"

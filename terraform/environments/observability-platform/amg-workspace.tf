@@ -31,10 +31,10 @@ module "managed_grafana" {
 
   role_associations = {
     "ADMIN" = {
-      "group_ids" = [for group in data.aws_identitystore_group.observability_platform_admins : group.id]
+      "group_ids" = [for name in ["observability-platform", "operations-engineering", "azure-aws-sso-modernisation-platform"] : local.amg_identity_centre_group_ids[name]]
     }
     "EDITOR" = {
-      "group_ids" = [for team in data.aws_identitystore_group.amg_identity_centre_teams : team.id]
+      "group_ids" = [for name in local.amg_identity_centre_teams : local.amg_identity_centre_group_ids[name]]
     }
   }
 
