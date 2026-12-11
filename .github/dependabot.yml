@@ -498,7 +498,6 @@ updates:
       - "terraform/environments/data-platform/cluster/modules/kubernetes/namespace"
       - "terraform/environments/data-platform/dns"
       - "terraform/environments/data-platform/iac"
-      - "terraform/environments/data-platform/llm-gateway"
       - "terraform/environments/data-platform/modules/monitoring"
       - "terraform/environments/data-platform/monitoring"
       - "terraform/environments/data-platform/network"
