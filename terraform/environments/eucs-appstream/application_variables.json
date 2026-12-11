@@ -37,8 +37,7 @@
       "workspace_users_from_secret": true,
       "workspace_users": {
         "arron-ruecroft": "arron.ruecroft",
-        "svc-appstream": "svc_appstream",
-        "dragen-letic": "dragen.letic"
+        "svc-appstream": "svc_appstream"
       }
     },
     "test": {
