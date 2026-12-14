@@ -108,6 +108,7 @@ locals {
         tags = merge(local.ec2_instances.bods.tags, {
           oasys-national-reporting-environment = "t2"
           domain-name                          = "azure.noms.root"
+          "Patch Group"                        = "patchgroup1"
         })
       })
 
@@ -132,6 +133,7 @@ locals {
         tags = merge(local.ec2_instances.bods.tags, {
           oasys-national-reporting-environment = "t2"
           domain-name                          = "azure.noms.root"
+          "Patch Group"                        = "patchgroup2"
         })
       })
 

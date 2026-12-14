@@ -121,6 +121,7 @@ locals {
         tags = merge(local.ec2_instances.bods.tags, {
           oasys-national-reporting-environment = "pp"
           domain-name                          = "azure.hmpp.root"
+          "Patch Group"                        = "patchgroup1"
         })
         cloudwatch_metric_alarms = merge(
           module.baseline_presets.cloudwatch_metric_alarms.ec2,
@@ -151,6 +152,7 @@ locals {
         tags = merge(local.ec2_instances.bods.tags, {
           oasys-national-reporting-environment = "pp"
           domain-name                          = "azure.hmpp.root"
+          "Patch Group"                        = "patchgroup2"
         })
         cloudwatch_metric_alarms = merge(
           module.baseline_presets.cloudwatch_metric_alarms.ec2,

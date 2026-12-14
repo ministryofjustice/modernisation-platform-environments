@@ -46,6 +46,7 @@ locals {
         description            = "onr bip CMS"
         instance-access-policy = "full"
         os-type                = "Linux"
+        "Patch Group"          = "patchgroup1"
         server-type            = "onr-bip-cms"
         update-ssm-agent       = "patchgroup1"
       }
@@ -94,6 +95,7 @@ locals {
         backup                 = "false"
         instance-access-policy = "full"
         os-type                = "Linux"
+        "Patch Group"          = "patchgroup1"
         server-type            = "onr-web"
         update-ssm-agent       = "patchgroup1"
       }
@@ -139,12 +141,14 @@ locals {
         create_external_record = true
       }
       tags = {
-        ami              = "hmpps_windows_server_2019"
-        backup           = "false"
-        component        = "onr_bods"
-        os-type          = "Windows"
-        server-type      = "Bods"
-        update-ssm-agent = "patchgroup1"
+        ami                = "hmpps_windows_server_2019"
+        backup             = "false"
+        component          = "onr_bods"
+        os-type            = "Windows"
+        "Patch Group"      = "patchgroup1"
+        run-patch-baseline = ["weekly"]
+        server-type        = "Bods"
+        update-ssm-agent   = "patchgroup1"
       }
     }
 
@@ -176,6 +180,9 @@ locals {
         key_name                     = "ec2-user"
         metadata_options_http_tokens = "required"
         vpc_security_group_ids       = ["bods", "ec2-windows", "ad-join"]
+        tags = {
+          backup-plan = "daily-and-weekly"
+        }
       }
       route53_records = {
         create_internal_record = true
@@ -183,9 +190,10 @@ locals {
       }
       tags = {
         ami              = "hmpps_windows_server_2022"
-        backup           = "false" # no need to backup as this is just for migrating data
+        backup           = "false"
         description      = "Windows Server 2022 BIP instance for NART"
         os-type          = "Windows"
+        "Patch Group"    = "patchgroup1"
         server-type      = "BIPTemp"
         update-ssm-agent = "patchgroup1"
       }
