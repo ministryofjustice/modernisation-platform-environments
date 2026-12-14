@@ -472,7 +472,7 @@ data "aws_iam_policy_document" "em_data_validation_permissions" {
   }
 }
 
-data "aws_iam_policy_document" "em_ data_api_permissions" {
+data "aws_iam_policy_document" "em_data_api_permissions" {
   statement {
     sid       = "ListAccountAliasForEnvironmentClass"
     effect    = "Allow"

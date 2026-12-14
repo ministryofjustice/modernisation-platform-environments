@@ -59,7 +59,7 @@ variable "de_role_arn" {
   description = "The arn of the data engineering module"
 }
 
-variable "data_bucket_lf_resource" {
+variable "data_bucket_lf_resources" {
   nullable    = false
   type        = string
   description = "The arn of the LakeFormation resource where our parquet files are held"

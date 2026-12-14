@@ -66,7 +66,7 @@ resource "aws_lakeformation_permissions" "s3_bucket_permissions_de" {
   permissions = ["DATA_LOCATION_ACCESS"]
 
   data_location {
-    arn = var.data_bucket_lf_resource
+    arn = var.data_bucket_lf_resources
   }
 }
 
