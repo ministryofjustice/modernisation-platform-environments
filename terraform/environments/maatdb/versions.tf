@@ -5,12 +5,12 @@ terraform {
       source  = "hashicorp/aws"
     }
     http = {
-      version = "~> 3.0"
+      version = "3.6.3"
       source  = "hashicorp/http"
     }
     archive = {
       source  = "hashicorp/archive"
-      version = "~> 2.0"
+      version = "2.8.1"
     }
   }
   required_version = "~> 1.10"
