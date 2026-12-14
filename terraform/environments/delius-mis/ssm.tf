@@ -12,7 +12,6 @@ resource "aws_ssm_parameter" "hmpps_bot_priv_key" {
       value
     ]
   }
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "hmpps_bot_installation_id" {
@@ -24,7 +23,6 @@ resource "aws_ssm_parameter" "hmpps_bot_installation_id" {
       value
     ]
   }
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "hmpps_bot_app_id" {
@@ -36,5 +34,4 @@ resource "aws_ssm_parameter" "hmpps_bot_app_id" {
       value
     ]
   }
-  tags = local.tags
 }

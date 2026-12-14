@@ -10,9 +10,7 @@ resource "aws_efs_file_system" "lucene" {
     transition_to_ia = "AFTER_30_DAYS"
   }
 
-  tags = {
-    Name = "${local.application_name}-efs"
-  }
+  tags = { Name = "${local.application_name}-efs" }
 }
 
 resource "aws_efs_mount_target" "lucene" {
@@ -43,9 +41,7 @@ resource "aws_efs_access_point" "lucene" {
     gid = 1001
   }
 
-  tags = {
-    Name = "${local.application_name}-efs-ap"
-  }
+  tags = { Name = "${local.application_name}-efs-ap" }
 }
 
 resource "aws_ssm_parameter" "efs_id" {

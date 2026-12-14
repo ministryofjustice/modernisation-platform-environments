@@ -1,0 +1,335 @@
+{
+  "table_name": "provider_offices",
+  "endpoint_name": "provider_office_details",
+  "description": "GET /api/v1/provider-offices/{officeCode} for each distinct office code in the configured Athena parameter source (data-claims.submission.office_account_number)",
+  "iceberg_version": 2,
+  "required_business_columns": ["request_office_code", "firm_office_code"],
+  "columns": [
+    {
+      "id": 1,
+      "name": "request_office_code",
+      "athena_type": "string",
+      "required": true,
+      "source": "request_office_code"
+    },
+    {
+      "id": 2,
+      "name": "firm_number",
+      "athena_type": "string",
+      "required": false,
+      "source": "firm_number"
+    },
+    {
+      "id": 3,
+      "name": "firm_id",
+      "athena_type": "bigint",
+      "required": false,
+      "source": "firm_id"
+    },
+    {
+      "id": 4,
+      "name": "ccms_firm_id",
+      "athena_type": "bigint",
+      "required": false,
+      "source": "ccms_firm_id"
+    },
+    {
+      "id": 5,
+      "name": "parent_firm_id",
+      "athena_type": "bigint",
+      "required": false,
+      "source": "parent_firm_id"
+    },
+    {
+      "id": 6,
+      "name": "firm_name",
+      "athena_type": "string",
+      "required": false,
+      "source": "firm_name"
+    },
+    {
+      "id": 7,
+      "name": "firm_type",
+      "athena_type": "string",
+      "required": false,
+      "source": "firm_type"
+    },
+    {
+      "id": 8,
+      "name": "constitutional_status",
+      "athena_type": "string",
+      "required": false,
+      "source": "constitutional_status"
+    },
+    {
+      "id": 9,
+      "name": "solicitor_advocate_yn",
+      "athena_type": "string",
+      "required": false,
+      "source": "solicitor_advocate_yn"
+    },
+    {
+      "id": 10,
+      "name": "advocate_level",
+      "athena_type": "string",
+      "required": false,
+      "source": "advocate_level"
+    },
+    {
+      "id": 11,
+      "name": "bar_council_roll",
+      "athena_type": "string",
+      "required": false,
+      "source": "bar_council_roll"
+    },
+    {
+      "id": 12,
+      "name": "company_house_number",
+      "athena_type": "string",
+      "required": false,
+      "source": "company_house_number"
+    },
+    {
+      "id": 13,
+      "name": "firm_office_id",
+      "athena_type": "bigint",
+      "required": false,
+      "source": "firm_office_id"
+    },
+    {
+      "id": 14,
+      "name": "ccms_firm_office_id",
+      "athena_type": "bigint",
+      "required": false,
+      "source": "ccms_firm_office_id"
+    },
+    {
+      "id": 15,
+      "name": "firm_office_code",
+      "athena_type": "string",
+      "required": false,
+      "source": "firm_office_code"
+    },
+    {
+      "id": 16,
+      "name": "office_name",
+      "athena_type": "string",
+      "required": false,
+      "source": "office_name"
+    },
+    {
+      "id": 17,
+      "name": "office_code_alt",
+      "athena_type": "string",
+      "required": false,
+      "source": "office_code_alt"
+    },
+    {
+      "id": 18,
+      "name": "type",
+      "athena_type": "string",
+      "required": false,
+      "source": "type"
+    },
+    {
+      "id": 19,
+      "name": "address_line1",
+      "athena_type": "string",
+      "required": false,
+      "source": "address_line1"
+    },
+    {
+      "id": 20,
+      "name": "address_line2",
+      "athena_type": "string",
+      "required": false,
+      "source": "address_line2"
+    },
+    {
+      "id": 21,
+      "name": "address_line3",
+      "athena_type": "string",
+      "required": false,
+      "source": "address_line3"
+    },
+    {
+      "id": 22,
+      "name": "address_line4",
+      "athena_type": "string",
+      "required": false,
+      "source": "address_line4"
+    },
+    {
+      "id": 23,
+      "name": "city",
+      "athena_type": "string",
+      "required": false,
+      "source": "city"
+    },
+    {
+      "id": 24,
+      "name": "county",
+      "athena_type": "string",
+      "required": false,
+      "source": "county"
+    },
+    {
+      "id": 25,
+      "name": "post_code",
+      "athena_type": "string",
+      "required": false,
+      "source": "post_code"
+    },
+    {
+      "id": 26,
+      "name": "dx_centre",
+      "athena_type": "string",
+      "required": false,
+      "source": "dx_centre"
+    },
+    {
+      "id": 27,
+      "name": "dx_number",
+      "athena_type": "string",
+      "required": false,
+      "source": "dx_number"
+    },
+    {
+      "id": 28,
+      "name": "telephone_area_code",
+      "athena_type": "string",
+      "required": false,
+      "source": "telephone_area_code"
+    },
+    {
+      "id": 29,
+      "name": "telephone_number",
+      "athena_type": "string",
+      "required": false,
+      "source": "telephone_number"
+    },
+    {
+      "id": 30,
+      "name": "fax_area_code",
+      "athena_type": "string",
+      "required": false,
+      "source": "fax_area_code"
+    },
+    {
+      "id": 31,
+      "name": "fax_number",
+      "athena_type": "string",
+      "required": false,
+      "source": "fax_number"
+    },
+    {
+      "id": 32,
+      "name": "email_address",
+      "athena_type": "string",
+      "required": false,
+      "source": "email_address"
+    },
+    {
+      "id": 33,
+      "name": "vat_registration_number",
+      "athena_type": "string",
+      "required": false,
+      "source": "vat_registration_number"
+    },
+    {
+      "id": 34,
+      "name": "head_office",
+      "athena_type": "string",
+      "required": false,
+      "source": "head_office"
+    },
+    {
+      "id": 35,
+      "name": "creation_date",
+      "athena_type": "date",
+      "required": false,
+      "source": "creation_date"
+    },
+    {
+      "id": 36,
+      "name": "lsc_region",
+      "athena_type": "string",
+      "required": false,
+      "source": "lsc_region"
+    },
+    {
+      "id": 37,
+      "name": "lsc_bid_zone",
+      "athena_type": "string",
+      "required": false,
+      "source": "lsc_bid_zone"
+    },
+    {
+      "id": 38,
+      "name": "lsc_area_office",
+      "athena_type": "string",
+      "required": false,
+      "source": "lsc_area_office"
+    },
+    {
+      "id": 39,
+      "name": "cjs_force_name",
+      "athena_type": "string",
+      "required": false,
+      "source": "cjs_force_name"
+    },
+    {
+      "id": 40,
+      "name": "local_authority",
+      "athena_type": "string",
+      "required": false,
+      "source": "local_authority"
+    },
+    {
+      "id": 41,
+      "name": "police_station_area_name",
+      "athena_type": "string",
+      "required": false,
+      "source": "police_station_area_name"
+    },
+    {
+      "id": 42,
+      "name": "duty_solicitor_area_name",
+      "athena_type": "string",
+      "required": false,
+      "source": "duty_solicitor_area_name"
+    },
+    {
+      "id": 43,
+      "name": "_row_id",
+      "athena_type": "string",
+      "required": true,
+      "source": "_row_id",
+      "description": "Per-run UUID4 for the row (not a natural key)"
+    },
+    {
+      "id": 44,
+      "name": "_source_endpoint",
+      "athena_type": "string",
+      "required": true,
+      "source": "_source_endpoint",
+      "description": "API endpoint or Athena source reference"
+    },
+    {
+      "id": 45,
+      "name": "_mojap_timestamp",
+      "athena_type": "timestamp",
+      "required": false,
+      "source": "_mojap_timestamp",
+      "description": "AIRFLOW_TIMESTAMP of the run (UTC)"
+    },
+    {
+      "id": 46,
+      "name": "_image_version",
+      "athena_type": "string",
+      "required": false,
+      "source": "_image_version",
+      "description": "MOJAP_IMAGE_VERSION of the extractor"
+    }
+  ]
+}

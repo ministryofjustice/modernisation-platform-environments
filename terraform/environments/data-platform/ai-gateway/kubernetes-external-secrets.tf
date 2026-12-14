@@ -263,7 +263,7 @@ resource "kubernetes_manifest" "external_secret_litellm_registry_client" {
         for key in ["client_id", "client_secret", "token_url", "registry_url"] : {
           secretKey = key
           remoteRef = {
-            key      = tostring(module.litellm_enterprise_registry_secret[0].secret_id)
+            key      = tostring(module.litellm_enterprise_registry_secret.secret_id)
             property = key
           }
         }

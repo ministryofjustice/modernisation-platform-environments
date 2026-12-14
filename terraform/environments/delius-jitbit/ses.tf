@@ -150,6 +150,4 @@ resource "aws_sesv2_configuration_set" "jitbit_ses_configuration_set" {
       "COMPLAINT"
     ]
   }
-
-  tags = local.tags
 }

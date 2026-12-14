@@ -1,5 +1,4 @@
 module "ldap" {
-
   source = "../components/ldap"
 
   providers = {
@@ -15,7 +14,6 @@ module "ldap" {
   ldap_config    = var.ldap_config
 
   platform_vars           = var.platform_vars
-  tags                    = local.tags
   enable_platform_backups = var.enable_platform_backups
   task_role_arn           = "arn:aws:iam::${var.account_info.id}:role/${var.env_name}-ldap-ecs-task"
 }

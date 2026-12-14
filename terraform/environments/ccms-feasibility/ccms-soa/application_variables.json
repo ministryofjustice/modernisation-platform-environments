@@ -29,7 +29,7 @@
       "managed_container_cpu": 4096,
       "managed_container_memory": 15360,
       "managed_wl_mem_args": "-Xms8192m -Xmx12288m -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:InitiatingHeapOccupancyPercent=35 -XX:G1HeapRegionSize=16M -XX:MinMetaspaceFreeRatio=50 -XX:MaxMetaspaceFreeRatio=80 -XX:+AlwaysPreTouch",
-      "managed_app_count": 1,
+      "managed_app_count": 2,
 
       "root_volume_size": 60,
 

@@ -1,12 +1,7 @@
 resource "aws_backup_vault" "ldap_backup_vault" {
   #checkov:skip=CKV_AWS_166
   name = "${var.env_name}-ldap-efs-vault"
-  tags = merge(
-    var.tags,
-    {
-      Name = "${var.env_name}-ldap-efs-vault"
-    },
-  )
+  tags = { Name = "${var.env_name}-ldap-efs-vault" }
 }
 
 resource "aws_backup_plan" "ldap_backup_plan" {
@@ -29,12 +24,7 @@ resource "aws_backup_plan" "ldap_backup_plan" {
     }
   }
 
-  tags = merge(
-    var.tags,
-    {
-      Name = "${var.env_name}-ldap-efs-plan"
-    },
-  )
+  tags = { Name = "${var.env_name}-ldap-efs-plan" }
 }
 
 resource "aws_backup_selection" "efs_backup" {
@@ -64,7 +54,6 @@ data "aws_iam_policy_document" "delius_core_backup" {
 resource "aws_iam_role" "ldap_efs_backup_role" {
   name               = "${var.env_name}-ldap-efs-awsbackup-role"
   assume_role_policy = data.aws_iam_policy_document.delius_core_backup.json
-  tags               = var.tags
 }
 
 data "aws_iam_policy_document" "delius_core_backup_policy" {

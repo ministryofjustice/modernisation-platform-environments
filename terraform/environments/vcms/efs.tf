@@ -4,10 +4,18 @@ resource "aws_efs_file_system" "vcms" {
   creation_token                  = "vcms-${local.environment}"
   encrypted                       = true
   kms_key_id                      = local.account_config.kms_keys.general_shared
-  throughput_mode                 = "bursting"
+  throughput_mode                 = local.app_config.efs_throughput_mode
   provisioned_throughput_in_mibps = null
   protection {
     replication_overwrite = "DISABLED"
+  }
+
+  lifecycle_policy {
+    transition_to_ia = local.app_config.efs_transition_to_ia_after_days
+  }
+
+  lifecycle_policy {
+    transition_to_primary_storage_class = "AFTER_1_ACCESS"
   }
 
   tags = local.tags

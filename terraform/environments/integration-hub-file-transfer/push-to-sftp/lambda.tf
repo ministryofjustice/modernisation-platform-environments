@@ -1,15 +1,15 @@
 data "aws_kms_key" "secrets" {
-  key_id = local.secrets_kms_key_alias
+  key_id = "alias/secrets/${terraform.workspace}"
 }
 
 data "aws_kms_key" "logs" {
-  key_id = local.logs_kms_key_alias
+  key_id = "alias/logs/${terraform.workspace}"
 }
 
 module "lambda_file_mover" {
   #checkov:skip=CKV_TF_1:Module registry does not support commit hashes for versions
   source  = "terraform-aws-modules/lambda/aws"
-  version = "8.9.0"
+  version = "8.13.3"
 
   architectures                     = ["arm64"]
   attach_tracing_policy             = true
@@ -23,7 +23,7 @@ module "lambda_file_mover" {
   handler                           = "handler.lambda_handler"
   ignore_source_code_hash           = true
   memory_size                       = 512
-  role_name                         = local.lambda_role_name
+  role_name                         = local.pattern_name
   runtime                           = "python3.14"
   source_path                       = local.lambda_source_path
   hash_extra                        = "file-mover-${sha256(jsonencode(local.lambda_docker_additional_options))}"
@@ -94,56 +94,12 @@ module "lambda_file_mover" {
   })
 
   tags = local.tags
-
-  depends_on = [terraform_data.delivery_configuration]
-}
-
-resource "terraform_data" "delivery_configuration" {
-  lifecycle {
-    precondition {
-      condition     = length(local.private_subnet_ids) > 0 && data.aws_region.current.region == "eu-west-2"
-      error_message = "SFTP requires shared private subnets in eu-west-2."
-    }
-
-    precondition {
-      condition     = alltrue([for name in values(local.delivery_resource_names) : length(name) <= 64])
-      error_message = "Push-to-SFTP delivery role names must be at most 64 characters."
-    }
-
-    precondition {
-      condition = alltrue([
-        for entry in values(local.push_to_sftp_entries) :
-        !startswith(entry.action.push_to_sftp.destination_prefix, "/") &&
-        (entry.action.push_to_sftp.destination_prefix == "" || endswith(entry.action.push_to_sftp.destination_prefix, "/")) &&
-        alltrue([for segment in split("/", trimsuffix(entry.action.push_to_sftp.destination_prefix, "/")) :
-          entry.action.push_to_sftp.destination_prefix == "" || (segment != "" && segment != "." && segment != "..")
-        ]) &&
-        length(regexall("[\\\\\\x00-\\x1f\\x7f]", entry.action.push_to_sftp.destination_prefix)) == 0
-      ])
-      error_message = "SFTP destination prefixes must be empty or safe relative directories ending in '/'."
-    }
-
-    precondition {
-      condition = alltrue([
-        for entry in values(local.push_to_sftp_entries) :
-        length(entry.action.push_to_sftp.destination_cidr_blocks) > 0 &&
-        alltrue([for cidr in entry.action.push_to_sftp.destination_cidr_blocks :
-          can(cidrnetmask(cidr)) && try(tonumber(split("/", cidr)[1]) > 0, false)
-        ]) &&
-        try(entry.action.push_to_sftp.port, 22) >= 1 &&
-        try(entry.action.push_to_sftp.port, 22) <= 65535 &&
-        floor(try(entry.action.push_to_sftp.port, 22)) == try(entry.action.push_to_sftp.port, 22) &&
-        length(entry.action.push_to_sftp.host_public_keys) > 0
-      ])
-      error_message = "SFTP requires explicit IPv4 recipient CIDRs (not /0), a valid integer TCP port and trusted host public keys."
-    }
-  }
 }
 
 module "lambda_dlq_reporter" {
   #checkov:skip=CKV_TF_1:Module registry does not support commit hashes for versions
   source  = "terraform-aws-modules/lambda/aws"
-  version = "8.9.0"
+  version = "8.13.3"
 
   architectures                     = ["arm64"]
   attach_tracing_policy             = true

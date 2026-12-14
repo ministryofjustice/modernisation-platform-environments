@@ -54,6 +54,4 @@ module "disable_out_of_hours_alarms" {
   disable_weekend = true
 
   alarm_patterns = ["*high-error-count*"]
-
-  tags = local.tags
 }

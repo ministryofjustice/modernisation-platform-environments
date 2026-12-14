@@ -57,6 +57,35 @@ notifications: a quiet metric does not mean the file was delivered, so resolve t
 
 At present no impact as the service is under development.
 
+### **Recovery objectives (RTO/RPO):**
+
+- **RTO:** about 2 hours. This is the time to rebuild the service from Terraform and restore the secrets that are set by hand.
+- **RPO:** minimal. The service holds files only while they are in transit, and senders keep their copy until delivery is confirmed. If a bucket or region fails, files in flight may need to be sent again.
+
+### **File size limits:**
+
+Files up to roughly 300–500 GB should transfer in one go. Above that, the `stage` and `route` Lambdas can hit their 900-second timeout part way through the copy.
+
+Files over 1,000 GiB are rejected before copying starts (`MULTIPART_PART_SIZE_BYTES` is 1 GiB and `MULTIPART_MAX_PARTS` is 1000).
+
+If a transfer times out:
+
+1. Find the failed event in the `stage` or `route` DLQ. Use the CloudWatch logs and the DynamoDB workflow table to confirm it was a timeout, and note the object key and `VersionId`.
+2. Check the workflow item. A timed-out item stays in `MULTIPART_CREATED` with its `multipart_upload_id` saved. Confirm the source version still exists (in `incoming` for `stage`, `processing` for `route`).
+3. Extract the original EventBridge event from the DLQ message body and invoke the corresponding `stage` or `route` Lambda with that event unchanged, not an SQS envelope. These Lambda DLQs do not support SQS redrive back to the function. The copy carries on from the remaining parts, as long as the S3 lifecycle rule has not already aborted the upload.
+4. If the file is over 1,000 GiB, or the upload or source object expires before it finishes, ask the sender to split the file and resend it. The [operations guide](https://user-guide.integration-hub.service.justice.gov.uk/file-transfer-service/operations/) has the full process.
+5. Delete the DLQ message only once you have confirmed what happened to the transfer.
+
+Do not clear idempotency records or skip malware scanning to force a transfer through.
+
+### **Onboarding checklist:**
+
+Before a partner goes live:
+
+- Check the transfer identity, source prefixes, IP allow-lists and credentials are set up. Record any secrets entered by hand in 1Password.
+- Check the dispatch configuration is deployed and the downstream delivery is authorised for the partner's prefix.
+- Upload a non-sensitive test file to the partner's real prefix and confirm it arrives end to end: upload, scan, routing and delivery or notification.
+
 ### **Out of hours response types:**
 
 No out-of-hours support at present.
@@ -72,6 +101,15 @@ None yet; the service is still under development.
 ### **Restrictions on access:**
 
 You must be a Ministry of Justice service. You may request access on behalf of a third party which needs to send files to you.
+
+### **Inbound SFTP/FTPS client requirements:**
+
+The AWS Transfer Family server is backed by Amazon S3 with upload-only permissions (`s3:ListBucket` and `s3:PutObject`). Sending clients must:
+
+- Stream files sequentially over a single connection directly to the final filename. Multi-connection/parallel-chunk uploads, random-access writes and append operations are not supported by S3-backed Transfer Family.
+- Disable temporary-file upload-and-rename staging (for example WinSCP's transfer-resume `.filepart` mode or `posix-rename@openssh.com`). Transfer Family does not support overwrite rename, upload-only users lack `s3:GetObject`/`s3:DeleteObject`, and closing a temporary file triggers immediate S3 `Object Created` ingestion before any rename.
+- Disable post-upload `SETSTAT` (`chmod`/`chmtime`) attribute updates unless `set_stat_option = "ENABLE_NO_OP"` is enabled on the Transfer Family server.
+- Note that if a client disconnects mid-upload without sending `CLOSE`, Transfer Family still commits the received bytes to S3 and logs `PARTIAL_CLOSE`; coordinate integrity checks (such as checksums or manifests) where truncated uploads must be detected.
 
 ### **How to resolve specific issues:**
 

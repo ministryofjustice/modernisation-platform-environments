@@ -73,23 +73,7 @@ locals {
       }
     }
     bods_secondary = {
-      bods-data-services-process-count = {
-        alarm_description   = "This alarm checks that the PID count for Data Services does not drop below 1."
-        namespace           = "CWAgent"
-        metric_name         = "procstat_lookup pid_count"
-        period              = 60
-        evaluation_periods  = 1
-        statistic           = "Average"
-        comparison_operator = "LessThanThreshold"
-        threshold           = 1
-        treat_missing_data  = "breaching"
-        alarm_actions       = ["pagerduty"]
-        ok_actions          = ["pagerduty"]
-        dimensions = {
-          exe        = "AL_JobService"
-          pid_finder = "native"
-        }
-      }
+      # processes are shutdown on the secondary server, no additional alarms required
     }
   }
 }

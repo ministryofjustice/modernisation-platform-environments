@@ -37,6 +37,17 @@ locals {
                 "ns-806.awsdns-36.net."
               ]
             }
+            wrapped-ns = {
+              type = "NS"
+              name = "wrapped"
+              ttl  = 86400
+              records = [
+                "ns-1187.awsdns-20.org.",
+                "ns-1701.awsdns-20.co.uk.",
+                "ns-249.awsdns-31.com.",
+                "ns-820.awsdns-38.net."
+              ]
+            }
           }
         }
       }

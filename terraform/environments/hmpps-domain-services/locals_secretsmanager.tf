@@ -46,6 +46,16 @@ locals {
 
 
   secretsmanager_secrets = {
+    azure_dso_passwords = {
+      secrets = {
+        keyvault-types = {
+          description = "Azure KeyVault secret type for DSO team, typically usernames"
+        }
+        keyvault-values = {
+          description = "Azure KeyVault secret value backup for DSO team, typically passwords"
+        }
+      }
+    }
     domain = {
       secrets = {
         shared-passwords = {

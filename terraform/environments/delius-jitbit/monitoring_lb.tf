@@ -16,7 +16,7 @@ resource "aws_cloudwatch_metric_alarm" "lb_high_5XX_count" {
     LoadBalancer = aws_lb.external.arn
   }
 
-  tags = merge(local.tags, { Name = local.application_name })
+  tags = { Name = local.application_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "lb_high_4XX_count" {
@@ -37,7 +37,7 @@ resource "aws_cloudwatch_metric_alarm" "lb_high_4XX_count" {
     LoadBalancer = aws_lb.external.arn
   }
 
-  tags = merge(local.tags, { Name = local.application_name })
+  tags = { Name = local.application_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "lb_high_target_response_time" {
@@ -58,7 +58,7 @@ resource "aws_cloudwatch_metric_alarm" "lb_high_target_response_time" {
     LoadBalancer = aws_lb.external.arn
   }
 
-  tags = merge(local.tags, { Name = local.application_name })
+  tags = { Name = local.application_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "lb_high_unhealthy_host_count_blue" {
@@ -80,7 +80,7 @@ resource "aws_cloudwatch_metric_alarm" "lb_high_unhealthy_host_count_blue" {
     TargetGroup  = aws_lb_target_group.target_group_fargate_blue.arn_suffix
   }
 
-  tags = merge(local.tags, { Name = local.application_name })
+  tags = { Name = local.application_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "lb_high_unhealthy_host_count_green" {
@@ -102,7 +102,7 @@ resource "aws_cloudwatch_metric_alarm" "lb_high_unhealthy_host_count_green" {
     TargetGroup  = aws_lb_target_group.target_group_fargate_green.arn_suffix
   }
 
-  tags = merge(local.tags, { Name = local.application_name })
+  tags = { Name = local.application_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "target_group_high_4XX_error_rate_blue" {
@@ -123,7 +123,7 @@ resource "aws_cloudwatch_metric_alarm" "target_group_high_4XX_error_rate_blue" {
     TargetGroupArn = aws_lb_target_group.target_group_fargate_blue.arn_suffix
   }
 
-  tags = merge(local.tags, { Name = local.application_name })
+  tags = { Name = local.application_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "target_group_high_4XX_error_rate_green" {
@@ -144,7 +144,7 @@ resource "aws_cloudwatch_metric_alarm" "target_group_high_4XX_error_rate_green" 
     TargetGroupArn = aws_lb_target_group.target_group_fargate_green.arn_suffix
   }
 
-  tags = merge(local.tags, { Name = local.application_name })
+  tags = { Name = local.application_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "target_group_high_5XX_error_rate_blue" {
@@ -165,7 +165,7 @@ resource "aws_cloudwatch_metric_alarm" "target_group_high_5XX_error_rate_blue" {
     TargetGroupArn = aws_lb_target_group.target_group_fargate_blue.arn
   }
 
-  tags = merge(local.tags, { Name = local.application_name })
+  tags = { Name = local.application_name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "target_group_high_5XX_error_rate_green" {
@@ -186,6 +186,6 @@ resource "aws_cloudwatch_metric_alarm" "target_group_high_5XX_error_rate_green" 
     TargetGroupArn = aws_lb_target_group.target_group_fargate_green.arn
   }
 
-  tags = merge(local.tags, { Name = local.application_name })
+  tags = { Name = local.application_name }
 }
 

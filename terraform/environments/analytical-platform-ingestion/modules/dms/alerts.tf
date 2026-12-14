@@ -60,7 +60,7 @@ data "aws_iam_policy_document" "dms_events_topic" {
       test     = "ArnEquals"
       variable = "aws:SourceArn"
       values = [
-        aws_cloudwatch_event_rule.dms_task_events.arn,
+        aws_cloudwatch_event_rule.dms_task_events_notify.arn,
         aws_cloudwatch_event_rule.dms_task_events_by_category.arn,
         aws_cloudwatch_event_rule.dms_instance_events.arn,
         aws_cloudwatch_event_rule.dms_alarms.arn,
@@ -86,7 +86,7 @@ resource "aws_sns_topic_subscription" "slack" {
   endpoint  = data.aws_secretsmanager_secret_version.slack_webhook[0].secret_string
 }
 
-# Started / stopped / reload / reading paused+resumed / deleted; DMS auto-retry "resume" starts are skipped
+# All started / stopped / reload / reading paused+resumed / deleted events, for the audit log; DMS auto-retry "resume" starts are skipped
 resource "aws_cloudwatch_event_rule" "dms_task_events" {
   name        = "${var.db}-dms-task-events"
   description = "DMS replication task state changes for ${var.db}"
@@ -98,6 +98,25 @@ resource "aws_cloudwatch_event_rule" "dms_task_events" {
     detail = {
       category      = ["StateChange", "Deletion"]
       detailMessage = [{ "anything-but" = { wildcard = "*resume*" } }]
+    }
+  })
+
+  tags = var.tags
+}
+
+# Slack only gets unexpected state changes: routine starts and successful full-load finishes are covered by the daily summary
+resource "aws_cloudwatch_event_rule" "dms_task_events_notify" {
+  name        = "${var.db}-dms-task-events-notify"
+  description = "Unexpected DMS replication task state changes for ${var.db}"
+
+  event_pattern = jsonencode({
+    source        = ["aws.dms"]
+    "detail-type" = ["DMS Replication Task State Change"]
+    resources     = local.dms_alert_task_arns
+    detail = {
+      category      = ["StateChange", "Deletion"]
+      eventType     = [{ "anything-but" = ["REPLICATION_TASK_STARTED"] }]
+      detailMessage = [{ "anything-but" = { wildcard = ["*resume*", "*FULL_LOAD_ONLY_FINISHED*"] } }]
     }
   })
 
@@ -136,7 +155,7 @@ resource "aws_cloudwatch_event_rule" "dms_instance_events" {
 }
 
 resource "aws_cloudwatch_event_target" "dms_task_events" {
-  rule      = aws_cloudwatch_event_rule.dms_task_events.name
+  rule      = aws_cloudwatch_event_rule.dms_task_events_notify.name
   target_id = "DMSTaskAlertToSNS"
   arn       = aws_sns_topic.dms_events.arn
 

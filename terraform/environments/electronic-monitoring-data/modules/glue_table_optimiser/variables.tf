@@ -1,5 +1,17 @@
-variable "databases" {
-  type = set(string)
+variable "tables_to_optimize_flat" {
+  type = map(object({
+    database_name = string
+    table_name    = string
+  }))
+  description = "Map of ICEBERG tables to optimize"
+}
+
+variable "tables_to_compact_flat" {
+  type = map(object({
+    database_name = string
+    table_name    = string
+  }))
+  description = "Map of ICEBERG tables to compact (filtered from tables_to_optimize_flat)"
 }
 
 variable "optimizer_bucket_id" {
@@ -40,10 +52,5 @@ variable "role_arn" {
 
 variable "environment" {
   type = string
-}
-
-variable "dbt_databases" {
-  type    = set(string)
-  default = []
 }
 

@@ -67,4 +67,3 @@ data "aws_kms_key" "common_secrets_manager_kms" {
 data "aws_eks_cluster" "eks" {
   name = local.eks_cluster_name
 }
-

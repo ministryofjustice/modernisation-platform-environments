@@ -1,4 +1,4 @@
-# Grafana provider — manages Grafana-internal objects in the centralised AMG
+# Grafana provider — manages Grafana-internal objects in this workspace's AMG
 # workspace (teams, data sources, data-source permissions, folders) for BU
 # metric isolation (cloud-platform#8509).
 #
@@ -11,7 +11,7 @@
 #           per run, never stored).
 #
 # On workspaces where AMG is not deployed, var.grafana_url is empty and every
-# Grafana resource is gated off by local.enable_amg, so the provider is
+# Grafana resource is gated off (local.grafana_bus is empty), so the provider is
 # configured but never invoked. This mirrors how the kubernetes/helm/kubectl
 # providers in the cluster-* components are configured with try(..., null) and
 # left unused where no cluster exists.

@@ -3,12 +3,14 @@
 # OPA HUB AWS Secrets
 
 resource "aws_secretsmanager_secret" "opahub_secrets" {
+  count       = local.is-development ? 1 : 0
   name        = "${local.opa_app_name}-secrets"
   description = "OPAHub Application Secrets"
 }
 
 resource "aws_secretsmanager_secret_version" "opahub_secrets" {
-  secret_id = aws_secretsmanager_secret.opahub_secrets.id
+  count     = local.is-development ? 1 : 0
+  secret_id = aws_secretsmanager_secret.opahub_secrets[0].id
   secret_string = jsonencode({
     "opahub_password"     = "",
     "db_user"             = "",
@@ -29,7 +31,8 @@ resource "aws_secretsmanager_secret_version" "opahub_secrets" {
 }
 
 data "aws_secretsmanager_secret_version" "opahub_secrets" {
-  secret_id = aws_secretsmanager_secret.opahub_secrets.id
+  count     = local.is-development ? 1 : 0
+  secret_id = aws_secretsmanager_secret.opahub_secrets[0].id
 }
 
 # # OPAHub App Password

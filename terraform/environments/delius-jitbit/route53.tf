@@ -101,9 +101,7 @@ resource "aws_acm_certificate" "external" {
   validation_method = "DNS"
 
   subject_alternative_names = local.acm_subject_alternative_names
-  tags = {
-    Environment = local.environment
-  }
+  tags                      = { Environment = local.environment }
 
   lifecycle {
     create_before_destroy = true

@@ -60,7 +60,7 @@
       "rds_output_parquest_file_size": 200,
       "short_name_environment": "prod",
       "ppud_replication_environment": "prod",
-      "rds_module_sql_engine_version": "15.00.4420.2.v1",
+      "rds_module_sql_engine_version": "16.00.4295.3.v1",
       "analytical_platform_share": [
         {
           "target_account_name": "analytical-platform-data-production",

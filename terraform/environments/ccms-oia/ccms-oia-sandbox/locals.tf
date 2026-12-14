@@ -13,17 +13,17 @@ locals {
 
 
   # Subnet CIDR blocks
-  data_subnets_cidr_blocks = [
-    data.aws_subnet.data_subnets_a.cidr_block,
-    data.aws_subnet.data_subnets_b.cidr_block,
-    data.aws_subnet.data_subnets_c.cidr_block
-  ]
+  data_subnets_cidr_blocks = local.is-development ? [
+    data.aws_subnet.data_subnets_a[0].cidr_block,
+    data.aws_subnet.data_subnets_b[0].cidr_block,
+    data.aws_subnet.data_subnets_c[0].cidr_block
+  ] : []
 
-  private_subnets_cidr_blocks = [
-    data.aws_subnet.private_subnets_a.cidr_block,
-    data.aws_subnet.private_subnets_b.cidr_block,
-    data.aws_subnet.private_subnets_c.cidr_block
-  ]
+  private_subnets_cidr_blocks = local.is-development ? [
+    data.aws_subnet.private_subnets_a[0].cidr_block,
+    data.aws_subnet.private_subnets_b[0].cidr_block,
+    data.aws_subnet.private_subnets_c[0].cidr_block
+  ] : []
 
   # lambda_source_hashes = [
   #   for f in fileset("./lambda/cloudwatch_alarm_slack_integration", "**") :
@@ -57,12 +57,12 @@ locals {
   subject_alternative_names = local.nonprod_sans
 
   # Domain validation options mapping (following the example pattern)
-  domain_types = { for dvo in aws_acm_certificate.external.domain_validation_options : dvo.domain_name => {
+  domain_types = local.is-development ? { for dvo in aws_acm_certificate.external[0].domain_validation_options : dvo.domain_name => {
     name   = dvo.resource_record_name
     record = dvo.resource_record_value
     type   = dvo.resource_record_type
     }
-  }
+  } : {}
 
   # Split domain validation by domain type
   modernisation_platform_validations = [for k, v in local.domain_types : v if strcontains(k, "modernisation-platform.service.justice.gov.uk")]

@@ -4,7 +4,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 
 def _install_stub_modules():
@@ -232,6 +232,33 @@ class TestMetadataExtractor(unittest.TestCase):
             extractor.get_database_metadata("metadata-bucket")
 
         extractor._write_database_objects.assert_not_called()
+
+    def test_filtered_views_take_the_original_table_name(self):
+        extractor = self.MetadataExtractor.__new__(self.MetadataExtractor)
+
+        for view, table in [
+            ("finished_job_history_filtered", "finished_job_history"),
+            ("finished_job_variable_FILTERED", "finished_job_variable"),
+            ("dbo.variable_filtered", "dbo.variable"),
+            ("job_history", "job_history"),
+        ]:
+            metadata = types.SimpleNamespace(name=view)
+            extractor._rename_filtered_view(metadata)
+            self.assertEqual(metadata.name, table)
+
+    def test_objects_file_lists_filtered_views_under_original_table_names(self):
+        extractor = self.MetadataExtractor.__new__(self.MetadataExtractor)
+        extractor.database_identifier = "tempus_spp_process_platform"
+        extractor.objects = ["dbo.variable_filtered", "dbo.job"]
+        extractor.blobs = []
+        extractor.deleted_tables = []
+        extractor.dms_mapping_rules = {}
+
+        with patch.object(self.module, "s3") as s3:
+            extractor._write_database_objects("metadata-bucket")
+
+        written = json.loads(s3.put_object.call_args.kwargs["Body"])
+        self.assertEqual(written["objects"], ["dbo.job", "dbo.variable"])
 
 
 if __name__ == "__main__":

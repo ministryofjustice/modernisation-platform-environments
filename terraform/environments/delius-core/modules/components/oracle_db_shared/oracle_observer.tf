@@ -62,6 +62,6 @@ module "oracle_observer" {
   }
 
   container_secrets_default = {
-    "DATABASE_SECRETS_JSON" = "arn:aws:secretsmanager:eu-west-2:${var.account_info.id}:secret:${var.app_name}-${var.env_name}-oracle-db-dba-passwords"
+    "DATABASE_SECRETS_JSON" = "arn:aws:secretsmanager:eu-west-2:${var.account_info.id}:secret:${var.app_name}-${var.env_name}${var.env_name == "training" ? "-production" : ""}-oracle-db-dba-passwords"
   }
 }

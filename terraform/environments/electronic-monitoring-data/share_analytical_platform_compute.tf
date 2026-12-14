@@ -28,6 +28,7 @@ locals {
     "check",
     "acquisitive_crime",
     "data_insights",
+    "staged_cemo",
   ]
   seed_dbs = [
     "acquisitive_crime_test_cases"
@@ -36,7 +37,7 @@ locals {
     "allied_mdss",
     "serco_fms",
     "cemo",
-    # "person_record",
+    "person_record",
   ]
   historic_source_dbs = local.is-production ? [
     "buddi_buddi",

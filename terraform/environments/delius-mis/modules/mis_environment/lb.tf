@@ -32,12 +32,7 @@ resource "aws_security_group" "mis_alb" {
   description = "Security group for ALB"
   vpc_id      = var.account_info.vpc_id
 
-  tags = merge(
-    local.tags,
-    {
-      "Name" = "${local.lb_name}-sg"
-    },
-  )
+  tags = { "Name" = "${local.lb_name}-sg" }
 }
 
 # Security group for ALB - Staff access
@@ -47,12 +42,7 @@ resource "aws_security_group" "mis_alb_staff" {
   description = "Security group for MIS ALB - Staff access"
   vpc_id      = var.account_config.shared_vpc_id
 
-  tags = merge(
-    local.tags,
-    {
-      "Name" = "${local.lb_name}-staff-sg"
-    },
-  )
+  tags = { "Name" = "${local.lb_name}-staff-sg" }
 }
 
 # Security group for ALB - MOJO access
@@ -62,12 +52,7 @@ resource "aws_security_group" "mis_alb_mojo" {
   description = "Security group for MIS ALB - MOJO access"
   vpc_id      = var.account_config.shared_vpc_id
 
-  tags = merge(
-    local.tags,
-    {
-      "Name" = "${local.lb_name}-mojo-sg"
-    },
-  )
+  tags = { "Name" = "${local.lb_name}-mojo-sg" }
 }
 
 # Security group for ALB - Infrastructure access
@@ -77,12 +62,7 @@ resource "aws_security_group" "mis_alb_infrastructure" {
   description = "Security group for MIS ALB - Infrastructure access"
   vpc_id      = var.account_config.shared_vpc_id
 
-  tags = merge(
-    local.tags,
-    {
-      "Name" = "${local.lb_name}-infra-sg"
-    },
-  )
+  tags = { "Name" = "${local.lb_name}-infra-sg" }
 }
 
 resource "aws_vpc_security_group_egress_rule" "mis_alb_egress" {
@@ -100,8 +80,6 @@ resource "aws_vpc_security_group_egress_rule" "mis_alb_egress" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 resource "aws_vpc_security_group_egress_rule" "mis_alb_egress_bcs_win" {
@@ -117,8 +95,6 @@ resource "aws_vpc_security_group_egress_rule" "mis_alb_egress_bcs_win" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 # HTTP rules for staff access
@@ -130,8 +106,6 @@ resource "aws_vpc_security_group_ingress_rule" "mis_alb_http_staff" {
   from_port         = 80
   to_port           = 80
   description       = "Allow HTTP traffic from staff networks: ${each.value}"
-
-  tags = local.tags
 }
 
 # HTTPS rules for staff access
@@ -143,8 +117,6 @@ resource "aws_vpc_security_group_ingress_rule" "mis_alb_https_staff" {
   from_port         = 443
   to_port           = 443
   description       = "Allow HTTPS traffic from staff networks: ${each.value}"
-
-  tags = local.tags
 }
 
 # HTTP rules for MOJO access
@@ -156,8 +128,6 @@ resource "aws_vpc_security_group_ingress_rule" "mis_alb_http_mojo" {
   from_port         = 80
   to_port           = 80
   description       = "Allow HTTP traffic from MOJO networks: ${each.value}"
-
-  tags = local.tags
 }
 
 # HTTPS rules for MOJO access
@@ -169,8 +139,6 @@ resource "aws_vpc_security_group_ingress_rule" "mis_alb_https_mojo" {
   from_port         = 443
   to_port           = 443
   description       = "Allow HTTPS traffic from MOJO networks: ${each.value}"
-
-  tags = local.tags
 }
 
 # HTTP rules for infrastructure access
@@ -182,8 +150,6 @@ resource "aws_vpc_security_group_ingress_rule" "mis_alb_http_infrastructure" {
   from_port         = 80
   to_port           = 80
   description       = "Allow HTTP traffic from infrastructure networks: ${each.value}"
-
-  tags = local.tags
 }
 
 # HTTPS rules for infrastructure access
@@ -195,8 +161,6 @@ resource "aws_vpc_security_group_ingress_rule" "mis_alb_https_infrastructure" {
   from_port         = 443
   to_port           = 443
   description       = "Allow HTTPS traffic from infrastructure networks: ${each.value}"
-
-  tags = local.tags
 }
 
 # HTTP rules for staff access
@@ -208,8 +172,6 @@ resource "aws_vpc_security_group_ingress_rule" "mis_alb_http_additional" {
   from_port         = 80
   to_port           = 80
   description       = "Allow HTTP traffic from ${each.value}"
-
-  tags = local.tags
 }
 
 # HTTPS rules for staff access
@@ -221,8 +183,6 @@ resource "aws_vpc_security_group_ingress_rule" "mis_alb_https_additional" {
   from_port         = 443
   to_port           = 443
   description       = "Allow HTTPS traffic from ${each.value}"
-
-  tags = local.tags
 }
 
 # Application Load Balancer - shared by DFI and DIS services
@@ -249,12 +209,7 @@ resource "aws_lb" "mis" {
     enabled = true
   }
 
-  tags = merge(
-    local.tags,
-    {
-      "Name" = format("%s", local.lb_name)
-    },
-  )
+  tags = { "Name" = format("%s", local.lb_name) }
 }
 
 # Target Group for DFI instances - only created if DFI instances exist
@@ -286,12 +241,7 @@ resource "aws_lb_target_group" "dfi" {
     cookie_duration = 86400 # 1 day
   }
 
-  tags = merge(
-    local.tags,
-    {
-      "Name" = "${local.lb_name}-dfi-tg"
-    },
-  )
+  tags = { "Name" = "${local.lb_name}-dfi-tg" }
 }
 
 # Target Group for DIS instances - only created if DIS instances exist
@@ -323,12 +273,7 @@ resource "aws_lb_target_group" "dis" {
     cookie_duration = 86400 # 1 day
   }
 
-  tags = merge(
-    local.tags,
-    {
-      "Name" = "${local.lb_name}-dis-tg"
-    },
-  )
+  tags = { "Name" = "${local.lb_name}-dis-tg" }
 }
 
 # Target Group for BWS instances - only created if BWS instances exist
@@ -360,12 +305,7 @@ resource "aws_lb_target_group" "bws" {
     cookie_duration = 86400 # 1 day
   }
 
-  tags = merge(
-    local.tags,
-    {
-      "Name" = "${local.lb_name}-bws-tg"
-    },
-  )
+  tags = { "Name" = "${local.lb_name}-bws-tg" }
 }
 
 # Target Group for BCS_WIN instances - only created if BCS_WIN instances exist
@@ -397,12 +337,7 @@ resource "aws_lb_target_group" "bcs_win" {
     cookie_duration = 86400 # 1 day
   }
 
-  tags = merge(
-    local.tags,
-    {
-      "Name" = "${local.lb_name}-bcs-win-tg"
-    },
-  )
+  tags = { "Name" = "${local.lb_name}-bcs-win-tg" }
 }
 
 # HTTP listener - redirect to HTTPS
@@ -422,8 +357,6 @@ resource "aws_lb_listener" "mis_http" {
       status_code = "HTTP_301"
     }
   }
-
-  tags = local.tags
 }
 
 # HTTPS Listener (port 443) - default action is HTTP 501 if no rules are matched
@@ -445,8 +378,6 @@ resource "aws_lb_listener" "mis_https" {
       status_code  = "501"
     }
   }
-
-  tags = local.tags
 }
 
 resource "aws_lb_listener_rule" "dfi_https" {
@@ -464,8 +395,6 @@ resource "aws_lb_listener_rule" "dfi_https" {
       values = [local.dfi_fqdn]
     }
   }
-
-  tags = local.tags
 }
 
 resource "aws_lb_listener_rule" "dis_https" {
@@ -483,8 +412,6 @@ resource "aws_lb_listener_rule" "dis_https" {
       values = [local.dis_fqdn]
     }
   }
-
-  tags = local.tags
 }
 
 resource "aws_lb_listener_rule" "bws_https" {
@@ -505,8 +432,6 @@ resource "aws_lb_listener_rule" "bws_https" {
       ]
     }
   }
-
-  tags = local.tags
 }
 
 resource "aws_lb_listener_rule" "bcs_win_https" {
@@ -524,8 +449,6 @@ resource "aws_lb_listener_rule" "bcs_win_https" {
       values = [local.bcs_win_fqdn]
     }
   }
-
-  tags = local.tags
 }
 
 resource "aws_lb_listener_rule" "maintenance" {
@@ -555,8 +478,6 @@ resource "aws_lb_listener_rule" "maintenance" {
       ]
     }
   }
-
-  tags = local.tags
 }
 
 # ACM certificate using the modernisation platform pattern - dynamically includes SANs based on enabled services

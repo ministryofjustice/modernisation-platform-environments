@@ -76,7 +76,6 @@ module "weblogic_eis" {
   enable_platform_backups = var.enable_platform_backups
 
   platform_vars = var.platform_vars
-  tags          = var.tags
 }
 
 resource "aws_launch_template" "weblogic_eis" {

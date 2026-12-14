@@ -75,24 +75,6 @@ data "aws_secretsmanager_secret_version" "ndelius" {
   depends_on = [aws_secretsmanager_secret.ndelius[0]]
 }
 
-# Source nDelius Secrets
-data "aws_secretsmanager_secret" "ndmis" {
-  count = local.is_non_prod ? 1 : 0
-
-  name = aws_secretsmanager_secret.ndmis[0].id
-
-  depends_on = [aws_secretsmanager_secret_version.ndmis[0]]
-}
-
-data "aws_secretsmanager_secret_version" "ndmis" {
-  count = local.is_non_prod ? 1 : 0
-
-  secret_id = data.aws_secretsmanager_secret.ndmis[0].id
-
-  depends_on = [aws_secretsmanager_secret.ndmis[0]]
-}
-
-
 # Source DataMart Secrets
 data "aws_secretsmanager_secret" "datamart" {
   name = aws_secretsmanager_secret.redshift.id
@@ -111,7 +93,7 @@ data "aws_secretsmanager_secret" "dps" {
   for_each = toset(local.dps_domains_list)
   name     = "external/${local.project}-${each.value}-source-secrets"
 
-  depends_on = [aws_secretsmanager_secret_version.dps]
+  depends_on = [module.dps_source_secret]
 }
 
 data "aws_secretsmanager_secret_version" "dps" {
@@ -119,7 +101,7 @@ data "aws_secretsmanager_secret_version" "dps" {
 
   secret_id = data.aws_secretsmanager_secret.dps[each.value].id
 
-  depends_on = [aws_secretsmanager_secret.dps]
+  depends_on = [module.dps_source_secret]
 }
 
 # DPR Secret

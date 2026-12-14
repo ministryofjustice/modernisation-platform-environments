@@ -1,11 +1,11 @@
 data "aws_cloudwatch_event_bus" "file_transfer" {
-  name = local.parent_event_bus_name
+  name = local.application_name
 }
 
 module "eventbridge_push_to_sftp" {
   #checkov:skip=CKV_TF_1:Module registry does not support commit hashes for versions
   source  = "terraform-aws-modules/eventbridge/aws"
-  version = "4.3.2"
+  version = "4.4.1"
 
   bus_name                   = data.aws_cloudwatch_event_bus.file_transfer.name
   create_bus                 = false

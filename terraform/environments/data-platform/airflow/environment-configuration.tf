@@ -22,6 +22,31 @@ locals {
       airflow_celery_worker_autoscale = "7,1"
       airflow_dagbag_import_timeout   = 60
 
+      # >>> TEMPORARY (Airflow 3 DAG bundle test): START
+      /* Extra Airflow config options, merged into the MWAA environment.
+         Keeps the existing "dags-folder" local bundle and adds an S3 bundle. */
+      airflow_extra_configuration_options = {
+        "dag_processor.dag_bundle_config_list" = jsonencode([
+          {
+            name      = "dags-folder"
+            classpath = "airflow.dag_processing.bundles.local.LocalDagBundle"
+            kwargs = {
+              path = "/usr/local/airflow/dags"
+            }
+          },
+          {
+            name      = "bundle-test"
+            classpath = "airflow.providers.amazon.aws.bundles.s3.S3DagBundle"
+            kwargs = {
+              aws_conn_id      = "aws_default"
+              bucket_name      = "mojdp-test-mwaa"
+              prefix           = "bundle-test/"
+              refresh_interval = 60
+            }
+          }
+        ])
+      }
+      # <<< TEMPORARY (Airflow 3 DAG bundle test): END
     }
   }
 }

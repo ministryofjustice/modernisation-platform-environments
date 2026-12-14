@@ -2,7 +2,7 @@
   "accounts": {
     "development": {
       "key_name": "",
-      "ec2_instance_type_ebsdb": "m5d.4xlarge",
+      "ec2_instance_type_ebsdb": "x2iedn.4xlarge",
       "ebsdb_ami_id": "ami-01321d07947791ee8",
       "ec2_instance_type_ebsapps": "m5d.2xlarge",
       "ebsapps_count": 2,

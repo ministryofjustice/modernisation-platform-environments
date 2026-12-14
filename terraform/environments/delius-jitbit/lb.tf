@@ -27,12 +27,7 @@ resource "aws_lb" "external" {
   enable_deletion_protection = true
   drop_invalid_header_fields = true
 
-  tags = merge(
-    local.tags,
-    {
-      Name = local.application_name
-    }
-  )
+  tags = { Name = local.application_name }
 }
 
 resource "aws_security_group" "load_balancer_security_group" {
@@ -40,12 +35,7 @@ resource "aws_security_group" "load_balancer_security_group" {
   description = "controls access to lb"
   vpc_id      = data.aws_vpc.shared.id
 
-  tags = merge(
-    local.tags,
-    {
-      Name = "${local.application_name}-loadbalancer-security-group"
-    }
-  )
+  tags = { Name = "${local.application_name}-loadbalancer-security-group" }
 
   lifecycle {
     create_before_destroy = true
@@ -100,12 +90,7 @@ resource "aws_lb_listener" "listener" {
     ]
   }
 
-  tags = merge(
-    local.tags,
-    {
-      Name = local.application_name
-    }
-  )
+  tags = { Name = local.application_name }
 }
 
 resource "aws_ssm_parameter" "active_deployment_colour" {
@@ -142,12 +127,7 @@ resource "aws_lb_target_group" "target_group_fargate_blue" {
     timeout             = "5"
   }
 
-  tags = merge(
-    local.tags,
-    {
-      Name = "${local.application_name}-blue"
-    }
-  )
+  tags = { Name = "${local.application_name}-blue" }
 }
 
 resource "aws_lb_target_group" "target_group_fargate_green" {
@@ -173,12 +153,7 @@ resource "aws_lb_target_group" "target_group_fargate_green" {
     timeout             = "5"
   }
 
-  tags = merge(
-    local.tags,
-    {
-      Name = "${local.application_name}-green"
-    }
-  )
+  tags = { Name = "${local.application_name}-green" }
 }
 
 resource "aws_lb_listener_rule" "listener_rule_blue" {

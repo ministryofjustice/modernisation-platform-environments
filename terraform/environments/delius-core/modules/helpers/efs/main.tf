@@ -8,7 +8,6 @@ resource "aws_efs_file_system" "this" {
   provisioned_throughput_in_mibps = var.provisioned_throughput_in_mibps
 
   tags = merge(
-    var.tags,
     { Name = "${var.account_info.application_name}-${var.env_name}-${var.name}" },
     var.enable_platform_backups != null ? { "backup" = var.enable_platform_backups ? "true" : "false" } : {}
   )
@@ -30,12 +29,7 @@ resource "aws_efs_access_point" "this" {
   root_directory {
     path = "/"
   }
-  tags = merge(
-    var.tags,
-    {
-      Name = "${var.account_info.application_name}-${var.env_name}-efs-access-point"
-    }
-  )
+  tags = { Name = "${var.account_info.application_name}-${var.env_name}-efs-access-point" }
 }
 
 # Security Group
@@ -44,12 +38,7 @@ resource "aws_security_group" "default" {
   description = "Allow traffic between ${var.name} service and efs in ${var.env_name}"
   vpc_id      = var.vpc_id
 
-  tags = merge(
-    var.tags,
-    {
-      Name = "${var.name}-efs-${var.env_name}"
-    }
-  )
+  tags = { Name = "${var.name}-efs-${var.env_name}" }
 
   lifecycle {
     create_before_destroy = true

@@ -1,0 +1,38 @@
+# From the Tetragon v1.7.1 policy library: examples/policylibrary/modules.yaml
+# https://tetragon.io/docs/policy-library/observability/#kernel-module-audit-trail
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: monitor-kernel-modules
+  annotations:
+    description: "Monitor kernel modules operations"
+spec:
+  kprobes:
+    - call: "security_kernel_module_request"
+      syscall: false
+      return: true
+      message: "Kernel module requested and is being loaded automatically"
+      args:
+        - index: 0
+          type: "string"
+      returnArg:
+        index: 0
+        type: "int"
+    - call: "security_kernel_read_file"
+      syscall: false
+      return: true
+      message: "Kernel module is being loaded"
+      args:
+        - index: 0
+          type: "file"
+        - index: 1
+          type: "int"
+      returnArg:
+        index: 0
+        type: "int"
+      selectors:
+        - matchArgs:
+            - index: 1
+              operator: "Equal"
+              values:
+                - "2" # READING_MODULE

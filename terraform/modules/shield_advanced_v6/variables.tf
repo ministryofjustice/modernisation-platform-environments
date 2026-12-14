@@ -19,6 +19,18 @@ variable "waf_acl_rules" {
   description = "A map of values to be used in a dynamic WAF ACL rule block."
 }
 
+variable "managed_rule_groups" {
+  type = list(object({
+    name                  = string
+    vendor_name           = string
+    version               = optional(string)
+    priority              = number
+    rule_action_overrides = optional(map(string), {})
+  }))
+  default     = []
+  description = "Managed rule groups to add to the WAF ACL. rule_action_overrides maps a rule name to block or count."
+}
+
 variable "enable_logging" {
   type        = bool
   default     = true

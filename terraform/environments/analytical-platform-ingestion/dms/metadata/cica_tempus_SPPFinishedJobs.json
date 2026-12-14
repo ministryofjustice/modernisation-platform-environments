@@ -7,6 +7,18 @@
     "dbo.FINISHED_CASE_INSTANCE",
     "dbo.FINISHED_JOB"
   ],
+  "filtered_views": [
+    {
+      "object_name": "dbo.FINISHED_JOB_HISTORY",
+      "view_name": "dbo.FINISHED_JOB_HISTORY_FILTERED",
+      "apply_to_environments": ["production"]
+    },
+    {
+      "object_name": "dbo.FINISHED_JOB_VARIABLE",
+      "view_name": "dbo.finished_job_variable_FILTERED",
+      "apply_to_environments": ["production"]
+    }
+  ],
   "blobs": [],
   "columns_to_exclude": [
     {

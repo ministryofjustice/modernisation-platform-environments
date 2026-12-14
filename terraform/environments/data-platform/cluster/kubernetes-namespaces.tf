@@ -81,3 +81,17 @@ module "metrics_server_namespace" {
   name     = "metrics-server"
   workload = "system"
 }
+
+module "tetragon_namespace" {
+  count = local.tetragon_enabled ? 1 : 0
+
+  source = "./modules/kubernetes/namespace"
+
+  name     = local.tetragon_namespace
+  workload = "system"
+  # The agent runs privileged with the host network, /proc and BPF filesystem on every node
+  pod_security_mode = "privileged"
+
+  # Kyverno must exclude the namespace before creation, or it generates a default-deny NetworkPolicy
+  depends_on = [helm_release.kyverno_policies]
+}

@@ -10,9 +10,7 @@ resource "aws_efs_file_system" "lucene_sandbox" {
     transition_to_ia = "AFTER_30_DAYS"
   }
 
-  tags = {
-    Name = "${local.application_name}-sandbox-efs"
-  }
+  tags = { Name = "${local.application_name}-sandbox-efs" }
 }
 
 resource "aws_efs_mount_target" "lucene_sandbox" {
@@ -45,9 +43,7 @@ resource "aws_efs_access_point" "lucene_sandbox" {
     gid = 1001
   }
 
-  tags = {
-    Name = "${local.application_name}-sandbox-efs-ap"
-  }
+  tags = { Name = "${local.application_name}-sandbox-efs-ap" }
 }
 
 resource "aws_ssm_parameter" "efs_id_sandbox" {

@@ -35,7 +35,6 @@ resource "aws_ssm_parameter" "ldap_bind_password" {
       value
     ]
   }
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "ldap_host" {
@@ -48,7 +47,6 @@ resource "aws_ssm_parameter" "ldap_host" {
       value
     ]
   }
-  tags = var.tags
 }
 
 resource "aws_ssm_parameter" "ldap_admin_password" {
@@ -61,7 +59,6 @@ resource "aws_ssm_parameter" "ldap_admin_password" {
       value
     ]
   }
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "ldap_seed_uri" {
@@ -74,7 +71,6 @@ resource "aws_ssm_parameter" "ldap_seed_uri" {
       value
     ]
   }
-  tags = var.tags
 }
 
 resource "aws_ssm_parameter" "ldap_principal" {
@@ -87,7 +83,6 @@ resource "aws_ssm_parameter" "ldap_principal" {
       value
     ]
   }
-  tags = var.tags
 }
 
 resource "aws_ssm_parameter" "ldap_rbac_version" {
@@ -100,7 +95,6 @@ resource "aws_ssm_parameter" "ldap_rbac_version" {
       value
     ]
   }
-  tags = var.tags
 }
 
 resource "aws_ssm_parameter" "oasys_user" {
@@ -113,8 +107,6 @@ resource "aws_ssm_parameter" "oasys_user" {
       value
     ]
   }
-  tags = local.tags
-
 }
 
 resource "aws_ssm_parameter" "oasys_password" {
@@ -127,8 +119,6 @@ resource "aws_ssm_parameter" "oasys_password" {
       value
     ]
   }
-  tags = local.tags
-
 }
 
 resource "aws_ssm_parameter" "iaps_user" {
@@ -141,8 +131,6 @@ resource "aws_ssm_parameter" "iaps_user" {
       value
     ]
   }
-  tags = local.tags
-
 }
 
 resource "aws_ssm_parameter" "iaps_user_password" {
@@ -155,8 +143,6 @@ resource "aws_ssm_parameter" "iaps_user_password" {
       value
     ]
   }
-  tags = local.tags
-
 }
 
 resource "aws_ssm_parameter" "dss_user" {
@@ -169,8 +155,6 @@ resource "aws_ssm_parameter" "dss_user" {
       value
     ]
   }
-  tags = local.tags
-
 }
 
 resource "aws_ssm_parameter" "dss_user_password" {
@@ -183,8 +167,6 @@ resource "aws_ssm_parameter" "dss_user_password" {
       value
     ]
   }
-  tags = local.tags
-
 }
 
 resource "aws_ssm_parameter" "casenotes_user" {
@@ -197,8 +179,6 @@ resource "aws_ssm_parameter" "casenotes_user" {
       value
     ]
   }
-  tags = local.tags
-
 }
 
 resource "aws_ssm_parameter" "casenotes_user_password" {
@@ -211,7 +191,6 @@ resource "aws_ssm_parameter" "casenotes_user_password" {
       value
     ]
   }
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "test_user_password" {
@@ -224,8 +203,6 @@ resource "aws_ssm_parameter" "test_user_password" {
       value
     ]
   }
-
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "performance_test_user_password" {
@@ -238,8 +215,6 @@ resource "aws_ssm_parameter" "performance_test_user_password" {
       value
     ]
   }
-
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_gdpr_api_client_secret" {
@@ -253,8 +228,6 @@ resource "aws_ssm_parameter" "delius_core_gdpr_api_client_secret" {
       value
     ]
   }
-
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_pwm_config_password" {
@@ -268,8 +241,6 @@ resource "aws_ssm_parameter" "delius_core_pwm_config_password" {
       value
     ]
   }
-
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_merge_api_client_secret" {
@@ -283,8 +254,6 @@ resource "aws_ssm_parameter" "delius_core_merge_api_client_secret" {
       value
     ]
   }
-
-  tags = local.tags
 }
 
 data "aws_ssm_parameter" "delius_core_merge_api_client_secret" {
@@ -302,8 +271,6 @@ resource "aws_ssm_parameter" "delius_core_weblogic_ndelius_domain_umt_client_sec
       value
     ]
   }
-
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_umt_jwt_secret" {
@@ -317,8 +284,6 @@ resource "aws_ssm_parameter" "delius_core_umt_jwt_secret" {
       value
     ]
   }
-
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_umt_delius_secret" {
@@ -332,8 +297,6 @@ resource "aws_ssm_parameter" "delius_core_umt_delius_secret" {
       value
     ]
   }
-
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_gdpr_db_admin_password" {
@@ -346,7 +309,6 @@ resource "aws_ssm_parameter" "delius_core_gdpr_db_admin_password" {
       value
     ]
   }
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_gdpr_db_pool_password" {
@@ -359,7 +321,6 @@ resource "aws_ssm_parameter" "delius_core_gdpr_db_pool_password" {
       value
     ]
   }
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_merge_db_admin_password" {
@@ -372,7 +333,6 @@ resource "aws_ssm_parameter" "delius_core_merge_db_admin_password" {
       value
     ]
   }
-  tags = local.tags
 }
 
 resource "aws_ssm_parameter" "delius_core_merge_db_pool_password" {
@@ -385,7 +345,6 @@ resource "aws_ssm_parameter" "delius_core_merge_db_pool_password" {
       value
     ]
   }
-  tags = local.tags
 }
 
 
@@ -393,7 +352,6 @@ resource "aws_ssm_parameter" "delius_core_merge_db_pool_password" {
 # S3 Bucket for ssm session manager
 ######################################
 module "s3_bucket_ssm_sessions" {
-
   source = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=9facf9fc8f8b8e3f93ffbda822028534b9a75399" #v9.0.0
 
   bucket_prefix      = local.bucket_prefix_final

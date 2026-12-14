@@ -16,7 +16,6 @@
 
 resource "aws_lb" "PPUD-internal-ALB" {
   # checkov:skip=CKV_AWS_152: "ALB target groups only have 2 targets so cross zone load balancing is not required"
-  # checkov:skip=CKV_AWS_91: "ELB Logging not required"
   count              = local.is-development == false ? 1 : 0
   name               = local.application_data.accounts[local.environment].PPUD_Internal_ALB
   internal           = true
@@ -28,6 +27,14 @@ resource "aws_lb" "PPUD-internal-ALB" {
 
   enable_deletion_protection = true
   drop_invalid_header_fields = true
+
+  access_logs {
+    bucket  = aws_s3_bucket.s3_general[local.alb_access_logs_bucket].id
+    prefix  = "alb-logs/ppud-internal-alb"
+    enabled = true
+  }
+
+  depends_on = [aws_s3_bucket_policy.s3_general]
 
   tags = {
     Name = "${var.networking[0].business-unit}-${local.environment}"

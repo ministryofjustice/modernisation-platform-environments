@@ -68,10 +68,10 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = merge(
-        local.tags,
-        { backup = true }
-      )
+      tags = {
+        backup  = true
+        os-type = "linux"
+      }
     }
   }
 
@@ -99,10 +99,10 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = merge(
-        local.tags,
-        { backup = true }
-      )
+      tags = {
+        backup  = true
+        os-type = "linux"
+      }
     }
   }
 
@@ -130,10 +130,10 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = merge(
-        local.tags,
-        { backup = true }
-      )
+      tags = {
+        backup  = true
+        os-type = "linux"
+      }
     }
   }
 
@@ -178,12 +178,10 @@ locals {
         hostname_type                        = "resource-name"
       }
 
-      tags = merge(
-        local.tags,
-        {
-          backup = true
-        }
-      )
+      tags = {
+        backup  = true
+        os-type = "windows"
+      }
     }
   }
   # automation test instance only - do not use
@@ -223,12 +221,11 @@ locals {
         hostname_type                        = "resource-name"
       }
 
-      tags = merge(
-        local.tags,
-        { backup      = false
-          server-type = "MISDis"
-        }
-      )
+      tags = {
+        backup      = false
+        server-type = "MISDis"
+        os-type     = "windows"
+      }
     }
   }
 
@@ -270,11 +267,10 @@ locals {
         hostname_type                        = "resource-name"
       }
 
-      tags = merge(
-        local.tags,
-        { backup = true
-        }
-      )
+      tags = {
+        backup  = true
+        os-type = "windows"
+      }
     }
   }
 
@@ -321,6 +317,7 @@ locals {
       ansible_repo_basedir = "ansible"
       ansible_args         = "oracle_19c_install"
     }
+    tags = { os-type = "linux" }
   }
 
   # use slightly different config for each database
@@ -371,5 +368,9 @@ locals {
     expire_noncurrent_after_days = 10
   }
 
+  ssm_patching_dev = {
+    bip1_baseline_approve_until_date  = "2026-12-11"
+    bods1_baseline_approve_until_date = "2026-12-11"
+  }
 }
 

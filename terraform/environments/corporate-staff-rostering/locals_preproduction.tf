@@ -243,6 +243,7 @@ locals {
           oracle-sids         = "PPIWFM"
           pre-migration       = "PPCDL00019"
           server-type         = "csr-db"
+          update-ssm-agent    = "patchgroup1"
         })
       })
 
@@ -935,6 +936,13 @@ locals {
           passwords = { description = "database passwords" }
         }
       }
+    }
+
+    ssm_patch_baselines = {
+      OracleLinuxPatchGroup1Baseline = merge(module.baseline_presets.ssm_patch_baselines["OracleLinuxPatchGroup1Baseline"], {
+        rule1_approve_after_days = null
+        rule1_approve_until_date = "2026-11-04"
+      })
     }
   }
 }

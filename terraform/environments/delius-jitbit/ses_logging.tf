@@ -4,8 +4,6 @@
 resource "aws_sns_topic" "jitbit_ses_destination_topic" {
   name              = format("%s-ses-destination-topic", local.application_name)
   kms_master_key_id = data.aws_kms_key.general_shared.arn
-
-  tags = local.tags
 }
 
 resource "aws_sesv2_configuration_set_event_destination" "jitbit_ses_event_destination" {
@@ -62,8 +60,6 @@ resource "aws_lambda_function" "sns_to_cloudwatch" {
   dead_letter_config {
     target_arn = aws_sqs_queue.sns_to_cloudwatch_dlq.arn
   }
-
-  tags = local.tags
 }
 
 resource "aws_cloudwatch_log_group" "sns_logs" {
@@ -71,8 +67,6 @@ resource "aws_cloudwatch_log_group" "sns_logs" {
   name              = format("%s-ses-logs", local.application_name)
   retention_in_days = local.application_data.accounts[local.environment].ses_log_retention_days
   kms_key_id        = aws_kms_key.cloudwatch_logs.arn
-
-  tags = local.tags
 }
 
 resource "aws_cloudwatch_log_group" "execution_logs" {
@@ -80,15 +74,11 @@ resource "aws_cloudwatch_log_group" "execution_logs" {
   name              = format("/aws/lambda/%s", aws_lambda_function.sns_to_cloudwatch.function_name)
   retention_in_days = 3
   kms_key_id        = aws_kms_key.cloudwatch_logs.arn
-
-  tags = local.tags
 }
 
 resource "aws_iam_role" "lambda_logging" {
   name               = "sns_to_cloudwatch-role"
   assume_role_policy = data.aws_iam_policy_document.lambda_assume_role_policy.json
-
-  tags = local.tags
 }
 
 data "aws_iam_policy_document" "lambda_assume_role_policy" {
@@ -135,8 +125,6 @@ resource "aws_sns_topic_subscription" "lambda" {
 resource "aws_sqs_queue" "sns_to_cloudwatch_dlq" {
   name              = "sns-to-cloudwatch-dlq"
   kms_master_key_id = data.aws_kms_key.general_shared.arn
-
-  tags = local.tags
 }
 
 resource "aws_iam_role_policy" "lambda_dlq" {

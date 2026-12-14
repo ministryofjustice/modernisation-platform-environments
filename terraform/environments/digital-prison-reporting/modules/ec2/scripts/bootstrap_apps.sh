@@ -36,26 +36,62 @@ chmod 440 /etc/sudoers.d/ssm-user
 
 echo "assumeyes=1" >> /etc/yum.conf
 
-# Update all packages
+# Update all packages on first boot (full update)
 sudo yum -y update
+
+# ---------------------------------------------------------------------------
+# Enable automatic security updates
+# ---------------------------------------------------------------------------
+# AL2023 uses dnf-automatic; this applies *security-only* patches daily
+# between planned ASG refresh cycles (which apply full AMI updates).
+# Fall back gracefully if dnf-automatic is unavailable (e.g. AL2 image).
+if command -v dnf &> /dev/null; then
+  dnf install -y dnf-automatic || true
+
+  # Apply security updates automatically; leave other upgrades for the
+  # maintenance window (AWS-RunPatchBaseline / SSM Patch Manager).
+  if [ -f /etc/dnf/automatic.conf ]; then
+    sed -i 's/^upgrade_type = default/upgrade_type = security/' /etc/dnf/automatic.conf
+    sed -i 's/^apply_updates = no/apply_updates = yes/' /etc/dnf/automatic.conf
+  fi
+
+  systemctl enable --now dnf-automatic.timer || true
+  echo "dnf-automatic enabled for automatic security updates"
+else
+  # Amazon Linux 2 fallback: enable yum-cron for security updates
+  yum install -y yum-cron || true
+  if [ -f /etc/yum/yum-cron.conf ]; then
+    sed -i 's/^update_cmd = default/update_cmd = security/' /etc/yum/yum-cron.conf
+    sed -i 's/^apply_updates = no/apply_updates = yes/' /etc/yum/yum-cron.conf
+  fi
+  systemctl enable --now yum-cron || true
+  echo "yum-cron enabled for automatic security updates"
+fi
 
 # Setup YUM install Kinesis Agent
 sudo yum -y install wget unzip jq
 
 # Setup Oracle Client Tools
-sudo yum install https://yum.oracle.com/repo/OracleLinux/OL7/oracle/instantclient21/x86_64/getPackage/oracle-instantclient-basic-21.8.0.0.0-1.x86_64.rpm
-sudo yum install https://yum.oracle.com/repo/OracleLinux/OL7/oracle/instantclient21/x86_64/getPackage/oracle-instantclient-tools-21.8.0.0.0-1.x86_64.rpm
-sudo yum install https://yum.oracle.com/repo/OracleLinux/OL7/oracle/instantclient21/x86_64/getPackage/oracle-instantclient-devel-21.8.0.0.0-1.x86_64.rpm
-sudo yum install https://yum.oracle.com/repo/OracleLinux/OL7/oracle/instantclient21/x86_64/getPackage/oracle-instantclient-sqlplus-21.8.0.0.0-1.x86_64.rpm
+# Using || true so a failure here (e.g. OL7 RPMs unavailable on AL2023)
+# does not abort the script before the port-forwarder scripts are written.
+sudo yum install -y https://yum.oracle.com/repo/OracleLinux/OL7/oracle/instantclient21/x86_64/getPackage/oracle-instantclient-basic-21.8.0.0.0-1.x86_64.rpm || true
+sudo yum install -y https://yum.oracle.com/repo/OracleLinux/OL7/oracle/instantclient21/x86_64/getPackage/oracle-instantclient-tools-21.8.0.0.0-1.x86_64.rpm || true
+sudo yum install -y https://yum.oracle.com/repo/OracleLinux/OL7/oracle/instantclient21/x86_64/getPackage/oracle-instantclient-devel-21.8.0.0.0-1.x86_64.rpm || true
+sudo yum install -y https://yum.oracle.com/repo/OracleLinux/OL7/oracle/instantclient21/x86_64/getPackage/oracle-instantclient-sqlplus-21.8.0.0.0-1.x86_64.rpm || true
 echo "Oracle Client Libs Installed okay !"
 
 # Install SSM Agent, if it is not installed already
 cd /tmp
-rpm -qa | grep amazon-ssm-agent || yum install -y https://s3.amazonaws.com/ec2-downloads-windows/SSMAgent/latest/linux_amd64/amazon-ssm-agent.rpm
+rpm -qa | grep amazon-ssm-agent || yum install -y https://s3.amazonaws.com/ec2-downloads-windows/SSMAgent/latest/linux_amd64/amazon-ssm-agent.rpm || true
 echo "SSM Agent Libs Installed okay !"
 
 # Install Postgresql
-sudo amazon-linux-extras install postgresql10
+# amazon-linux-extras is only available on AL2; guard against AL2023 where it does not exist.
+if command -v amazon-linux-extras &> /dev/null; then
+  sudo amazon-linux-extras install -y postgresql10 || true
+else
+  echo "amazon-linux-extras not available (AL2023 detected), skipping postgresql10 install"
+fi
 
 # CLI Install
 echo "Seup AWSCLI V2....."
@@ -64,16 +100,20 @@ unzip awscliv2.zip
 ./aws/install
 
 # Configure MP -> NOMIS Connectivity, for Development Env Workaround
-if [ ${environment} = "development" ]; then
+# shellcheck disable=SC2154  # environment and static_ip are Terraform templatefile variables
+if [ "${environment}" = "development" ]; then
 
 # Add Secondary IP
 # Get the Network Interface ID
-interface_id=`aws ec2 describe-network-interfaces --region eu-west-2  --filters Name=attachment.instance-id,Values=$(aws sts get-caller-identity --query UserId --output text | cut -d : -f 2) --query "NetworkInterfaces[0].NetworkInterfaceId" --output text`
+instance_id=$(aws sts get-caller-identity --query UserId --output text | cut -d : -f 2)
+interface_id=$(aws ec2 describe-network-interfaces --region eu-west-2 \
+  --filters "Name=attachment.instance-id,Values=$instance_id" \
+  --query "NetworkInterfaces[0].NetworkInterfaceId" --output text)
 echo "___Interface ID: $interface_id"
 
 sleep 300
 # Add Secondary IP
-aws ec2 assign-private-ip-addresses --network-interface-id $interface_id --private-ip-addresses ${static_ip}
+aws ec2 assign-private-ip-addresses --network-interface-id "$interface_id" --private-ip-addresses "${static_ip}"
 
 # Get Secrets
 nomis_cp_k8s_server=$(aws secretsmanager get-secret-value --secret-id external/cloud_platform/k8s_auth | jq --raw-output '.SecretString' | jq -r .cloud_platform_k8s_server)
@@ -122,8 +162,8 @@ EOF
 chmod 0755 $kubeconfig
 
 # NOMIS
-# Generate a Port forwarder script 
-sudo cat <<EOF > $nomis_portforwarder_script
+# Generate a Port forwarder script
+sudo tee "$nomis_portforwarder_script" <<EOF
 #!/bin/bash
 
 unset KUBE_CONFIG; unset KUBECONFIG
@@ -185,8 +225,8 @@ EOF
 chmod 0755 $bodmis_kubeconfig
 
 # BODMIS
-# Generate a Port forwarder script 
-sudo cat <<EOF > $bodmis_portforwarder_script
+# Generate a Port forwarder script
+sudo tee "$bodmis_portforwarder_script" <<EOF
 #!/bin/bash
 
 unset KUBE_CONFIG; unset KUBECONFIG
@@ -315,7 +355,8 @@ rm -f /tmp/amazon-corretto-21-x64-linux-jdk.rpm
 #EOF
 
 # Configure MP -> NOMIS Connectivity, for Development Env Workaround
-if [ ${environment} = "development" ]; then
+# shellcheck disable=SC2154  # environment is a Terraform templatefile variable
+if [ "${environment}" = "development" ]; then
 # Set up service (headless BI)
 mkdir -p /opt/headless-bi
 cd /opt/headless-bi

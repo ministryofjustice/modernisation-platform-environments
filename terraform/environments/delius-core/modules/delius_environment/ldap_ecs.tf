@@ -45,7 +45,6 @@ module "ldap_ecs" {
   cluster_security_group_id = aws_security_group.cluster.id
 
   bastion_sg_id = module.bastion_linux.bastion_security_group
-  tags          = var.tags
 
   platform_vars   = var.platform_vars
   container_image = "${var.platform_vars.environment_management.account_ids["core-shared-services-production"]}.dkr.ecr.eu-west-2.amazonaws.com/delius-core-openldap-ecr-repo:${var.delius_microservice_configs.ldap.image_tag}"
@@ -348,7 +347,6 @@ resource "aws_acm_certificate" "ldap_external" {
   domain_name               = "modernisation-platform.service.justice.gov.uk"
   validation_method         = "DNS"
   subject_alternative_names = [aws_route53_record.ldap_external.name]
-  tags                      = var.tags
 
   lifecycle {
     create_before_destroy = true
@@ -376,7 +374,6 @@ resource "aws_cloudwatch_log_group" "ldap_automation" {
   #checkov:skip=CKV_AWS_158: "CloudWatch log group is not public facing, does not contain any sensitive information and does not need encryption"
   name              = "/ecs/ldap-automation-${var.env_name}"
   retention_in_days = 7
-  tags              = var.tags
 }
 
 resource "aws_cloudwatch_log_data_protection_policy" "ldap_automation" {

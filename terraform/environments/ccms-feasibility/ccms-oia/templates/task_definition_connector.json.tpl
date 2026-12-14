@@ -55,7 +55,7 @@
       },
       {
         "name": "SPRING_PROFILES_ACTIVE",
-        "value": "aws"
+        "value": "prod"
       },
       {
         "name": "CCMS_S3_DOCUMENTS",

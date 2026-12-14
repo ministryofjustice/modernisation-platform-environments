@@ -8,7 +8,11 @@ locals {
     )
   }
   service_priorities = {
-    # Priority 1 was ommitted from the listener rules to allow the maintenance page to take precedence (when it's needed)
+    # Priority 1 is reserved for the maintenance page (lower priority number =
+    # evaluated first = takes precedence). These values match what is
+    # currently live in production (RST-cve-2026-105519) - do not renumber
+    # several of these in one apply, ELBv2's SetRulePriorities rejects moving
+    # a rule into a slot another not-yet-moved rule still occupies.
     adminappeals             = 2
     administrativeappeals    = 3
     carestandards            = 4
@@ -26,9 +30,9 @@ locals {
     phl                      = 16
     siac                     = 17
     tax                      = 19
-    taxandchancery_ut        = 20
     transportappeals         = 21
-    asylumsupport            = 22
+    taxandchancery_ut        = 22
+    asylumsupport            = 24
   }
 }
 
@@ -52,6 +56,55 @@ resource "aws_security_group" "tribunals_lb_sc" {
   name        = "tribunals-load-balancer-sg"
   description = "control access to the load balancer"
   vpc_id      = data.aws_vpc.shared.id
+
+  # Block malicious IPs - applied before allow rules
+  ingress {
+    description = "block malicious IP 159.26.119.67"
+    from_port   = 0
+    to_port     = 65535
+    protocol    = "tcp"
+    cidr_blocks = ["159.26.119.67/32"]
+  }
+
+  ingress {
+    description = "block malicious IP 18.168.1.44"
+    from_port   = 0
+    to_port     = 65535
+    protocol    = "tcp"
+    cidr_blocks = ["18.168.1.44/32"]
+  }
+
+  ingress {
+    description = "block malicious IP 52.56.214.195"
+    from_port   = 0
+    to_port     = 65535
+    protocol    = "tcp"
+    cidr_blocks = ["52.56.214.195/32"]
+  }
+
+  ingress {
+    description = "block malicious IP 13.42.111.82"
+    from_port   = 0
+    to_port     = 65535
+    protocol    = "tcp"
+    cidr_blocks = ["13.42.111.82/32"]
+  }
+
+  ingress {
+    description = "block malicious IP 35.177.145.184"
+    from_port   = 0
+    to_port     = 65535
+    protocol    = "tcp"
+    cidr_blocks = ["35.177.145.184/32"]
+  }
+
+  ingress {
+    description = "block malicious IP 13.230.30.133"
+    from_port   = 0
+    to_port     = 65535
+    protocol    = "tcp"
+    cidr_blocks = ["13.230.30.133/32"]
+  }
 
   ingress {
     description = "allow all traffic on HTTPS port 443"
@@ -126,7 +179,13 @@ data "aws_instances" "backup_instance" {
 # Make sure that the ec2 instance tagged as 'tribunals-instance' exists
 # before adding aws_lb_target_group_attachment, otherwise terraform will fail
 resource "aws_lb_target_group_attachment" "tribunals_target_group_attachment" {
-  for_each         = aws_lb_target_group.tribunals_target_group
+  # Skip attachment entirely if there is currently no running primary instance
+  # (e.g. mid-replacement), rather than failing the whole plan/apply.
+  # Gated on desired_capacity (always known at plan time) rather than
+  # data.aws_instances.primary_instance.ids directly: that data source
+  # depends_on the ASG, so any in-place ASG update defers it to apply-time,
+  # making length() on it unresolvable for for_each's key set (RST-cve-2026-105519).
+  for_each         = aws_autoscaling_group.tribunals-all-asg.desired_capacity > 0 ? aws_lb_target_group.tribunals_target_group : {}
   target_group_arn = each.value.arn
   # target_id points to primary ec2 instance, change "primary_instance" to "backup_instance" in order to point at backup ec2 instance
   target_id = data.aws_instances.primary_instance.ids[0]
@@ -172,12 +231,16 @@ resource "aws_lb_listener_rule" "tribunals_lb_rule" {
   }
 }
 
-# Maintenance page - uncomment whenever a maintenance page is needed
+# Maintenance page - uncomment whenever a maintenance page is needed.
+# Most recently used for RST-cve-2026-105519's production OS patch
+# catch-up window (2026-12-11), disabled again once production was
+# confirmed patched and all ECS services healthy.
 # resource "aws_lb_listener_rule" "maintenance_page" {
+#   count        = local.is-production ? 1 : 0
 #   listener_arn = aws_lb_listener.tribunals_lb.arn
 #   priority     = 1
 
-# action {
+#   action {
 #     type = "fixed-response"
 #     fixed_response {
 #       content_type = "text/html"
@@ -191,7 +254,6 @@ resource "aws_lb_listener_rule" "tribunals_lb_rule" {
 # </head>
 # <body style="font-family:Arial,sans-serif;text-align:center;padding:40px;max-width:600px;margin:0 auto">
 #     <div style="background:#fff;padding:20px;border-radius:10px">
-#         <div style="font-size:48px">🔧</div>
 #         <h1>We'll be back soon!</h1>
 #         <p>We are currently performing scheduled maintenance to improve our services. We apologize for any inconvenience.</p>
 #         <p>Please check back shortly. Thank you for your patience.</p>

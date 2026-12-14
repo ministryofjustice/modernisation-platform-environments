@@ -1,9 +1,10 @@
 # Connector Load Balancer Security Group
 
 resource "aws_security_group" "connector_load_balancer" {
+  count       = local.is-development ? 1 : 0
   name_prefix = "${local.connector_app_name}-load-balancer-sg"
   description = "Controls access to ${local.connector_app_name} lb"
-  vpc_id      = data.aws_vpc.shared.id
+  vpc_id      = data.aws_vpc.shared[0].id
 
   tags = merge(local.tags,
     { Name = lower(format("%s-lb-sg", local.connector_app_name)) }
@@ -12,8 +13,9 @@ resource "aws_security_group" "connector_load_balancer" {
 
 # HTTPS ingress from private subnets
 resource "aws_vpc_security_group_ingress_rule" "connector_alb_ingress_443_a" {
-  security_group_id = aws_security_group.connector_load_balancer.id
-  cidr_ipv4         = data.aws_subnet.private_subnets_a.cidr_block
+  count             = local.is-development ? 1 : 0
+  security_group_id = aws_security_group.connector_load_balancer[0].id
+  cidr_ipv4         = data.aws_subnet.private_subnets_a[0].cidr_block
   ip_protocol       = "tcp"
   from_port         = 443
   to_port           = 443
@@ -21,8 +23,9 @@ resource "aws_vpc_security_group_ingress_rule" "connector_alb_ingress_443_a" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "connector_alb_ingress_443_b" {
-  security_group_id = aws_security_group.connector_load_balancer.id
-  cidr_ipv4         = data.aws_subnet.private_subnets_b.cidr_block
+  count             = local.is-development ? 1 : 0
+  security_group_id = aws_security_group.connector_load_balancer[0].id
+  cidr_ipv4         = data.aws_subnet.private_subnets_b[0].cidr_block
   ip_protocol       = "tcp"
   from_port         = 443
   to_port           = 443
@@ -30,8 +33,9 @@ resource "aws_vpc_security_group_ingress_rule" "connector_alb_ingress_443_b" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "connector_alb_ingress_443_c" {
-  security_group_id = aws_security_group.connector_load_balancer.id
-  cidr_ipv4         = data.aws_subnet.private_subnets_c.cidr_block
+  count             = local.is-development ? 1 : 0
+  security_group_id = aws_security_group.connector_load_balancer[0].id
+  cidr_ipv4         = data.aws_subnet.private_subnets_c[0].cidr_block
   ip_protocol       = "tcp"
   from_port         = 443
   to_port           = 443
@@ -39,7 +43,8 @@ resource "aws_vpc_security_group_ingress_rule" "connector_alb_ingress_443_c" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "connector_alb_ingress_workspace" {
-  security_group_id = aws_security_group.connector_load_balancer.id
+  count             = local.is-development ? 1 : 0
+  security_group_id = aws_security_group.connector_load_balancer[0].id
   cidr_ipv4         = local.application_data.accounts[local.environment].aws_workspace
   ip_protocol       = "tcp"
   from_port         = 443
@@ -49,20 +54,22 @@ resource "aws_vpc_security_group_ingress_rule" "connector_alb_ingress_workspace"
 
 # Allow all outbound (to be restricted later)
 resource "aws_vpc_security_group_egress_rule" "connector_alb_egress_ecs_tasks" {
-  security_group_id            = aws_security_group.connector_load_balancer.id
+  count                        = local.is-development ? 1 : 0
+  security_group_id            = aws_security_group.connector_load_balancer[0].id
   ip_protocol                  = "tcp"
   description                  = "Allow all outbound traffic (to be locked down later)"
   from_port                    = local.application_data.accounts[local.environment].connector_server_port
   to_port                      = local.application_data.accounts[local.environment].connector_server_port
-  referenced_security_group_id = aws_security_group.ecs_tasks_connector.id
+  referenced_security_group_id = aws_security_group.ecs_tasks_connector[0].id
 }
 
 # Container Security Group
 
 resource "aws_security_group" "ecs_tasks_connector" {
+  count       = local.is-development ? 1 : 0
   name_prefix = "${local.connector_app_name}-ecs-tasks-security-group"
   description = "Controls access to ${local.connector_app_name} containers"
-  vpc_id      = data.aws_vpc.shared.id
+  vpc_id      = data.aws_vpc.shared[0].id
 
   tags = merge(local.tags,
     { Name = lower(format("%s-task-sg", local.connector_app_name)) }
@@ -81,8 +88,9 @@ resource "aws_security_group" "ecs_tasks_connector" {
 
 # Ingress from Connector ALB to ECS containers
 resource "aws_vpc_security_group_ingress_rule" "ecs_tasks_connector_ingress_ec2" {
-  security_group_id            = aws_security_group.ecs_tasks_connector.id
-  referenced_security_group_id = aws_security_group.connector_load_balancer.id
+  count                        = local.is-development ? 1 : 0
+  security_group_id            = aws_security_group.ecs_tasks_connector[0].id
+  referenced_security_group_id = aws_security_group.connector_load_balancer[0].id
   ip_protocol                  = "tcp"
   from_port                    = local.application_data.accounts[local.environment].connector_server_port
   to_port                      = local.application_data.accounts[local.environment].connector_server_port
@@ -97,12 +105,12 @@ resource "aws_vpc_security_group_ingress_rule" "ecs_tasks_connector_ingress_ec2"
 # }
 
 resource "aws_vpc_security_group_egress_rule" "ecs_tasks_connector_egress_vpce" {
-  for_each = toset([
-    data.aws_subnet.vpce_subnets_a.cidr_block,
-    data.aws_subnet.vpce_subnets_b.cidr_block,
-    data.aws_subnet.vpce_subnets_c.cidr_block,
-  ])
-  security_group_id = aws_security_group.ecs_tasks_connector.id
+  for_each = local.is-development ? toset([
+    data.aws_subnet.vpce_subnets_a[0].cidr_block,
+    data.aws_subnet.vpce_subnets_b[0].cidr_block,
+    data.aws_subnet.vpce_subnets_c[0].cidr_block,
+  ]) : toset([])
+  security_group_id = aws_security_group.ecs_tasks_connector[0].id
   description       = "Allow egress to VPC endpoints (logs/ecs/secrets)"
   ip_protocol       = "tcp"
   from_port         = 443
@@ -111,21 +119,22 @@ resource "aws_vpc_security_group_egress_rule" "ecs_tasks_connector_egress_vpce" 
 }
 
 resource "aws_vpc_security_group_egress_rule" "ecs_tasks_connector_egress_s3" {
-  security_group_id = aws_security_group.ecs_tasks_connector.id
+  count             = local.is-development ? 1 : 0
+  security_group_id = aws_security_group.ecs_tasks_connector[0].id
   description       = "Allow S3 access via gateway endpoint (prefix list)"
   ip_protocol       = "tcp"
   from_port         = 443
   to_port           = 443
-  prefix_list_id    = data.aws_prefix_list.s3.id
+  prefix_list_id    = data.aws_prefix_list.s3[0].id
 }
 
 resource "aws_vpc_security_group_egress_rule" "ecs_tasks_connector_egress_443" {
-  for_each = toset([
-    data.aws_subnet.private_subnets_a.cidr_block,
-    data.aws_subnet.private_subnets_b.cidr_block,
-    data.aws_subnet.private_subnets_c.cidr_block
-  ])
-  security_group_id = aws_security_group.ecs_tasks_connector.id
+  for_each = local.is-development ? toset([
+    data.aws_subnet.private_subnets_a[0].cidr_block,
+    data.aws_subnet.private_subnets_b[0].cidr_block,
+    data.aws_subnet.private_subnets_c[0].cidr_block
+  ]) : toset([])
+  security_group_id = aws_security_group.ecs_tasks_connector[0].id
   description       = "HTTPS"
   ip_protocol       = "tcp"
   from_port         = 443
@@ -134,12 +143,12 @@ resource "aws_vpc_security_group_egress_rule" "ecs_tasks_connector_egress_443" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "ecs_tasks_connector_egress_1521" {
-  for_each = toset([
-    data.aws_subnet.data_subnets_a.cidr_block,
-    data.aws_subnet.data_subnets_b.cidr_block,
-    data.aws_subnet.data_subnets_c.cidr_block,
-  ])
-  security_group_id = aws_security_group.ecs_tasks_connector.id
+  for_each = local.is-development ? toset([
+    data.aws_subnet.data_subnets_a[0].cidr_block,
+    data.aws_subnet.data_subnets_b[0].cidr_block,
+    data.aws_subnet.data_subnets_c[0].cidr_block,
+  ]) : toset([])
+  security_group_id = aws_security_group.ecs_tasks_connector[0].id
   description       = "Allow egress to protected subnets"
   ip_protocol       = "tcp"
   from_port         = 1521
@@ -148,12 +157,12 @@ resource "aws_vpc_security_group_egress_rule" "ecs_tasks_connector_egress_1521" 
 }
 
 resource "aws_vpc_security_group_egress_rule" "ecs_tasks_connector_egress_1522" {
-  for_each = toset([
-    data.aws_subnet.data_subnets_a.cidr_block,
-    data.aws_subnet.data_subnets_b.cidr_block,
-    data.aws_subnet.data_subnets_c.cidr_block,
-  ])
-  security_group_id = aws_security_group.ecs_tasks_connector.id
+  for_each = local.is-development ? toset([
+    data.aws_subnet.data_subnets_a[0].cidr_block,
+    data.aws_subnet.data_subnets_b[0].cidr_block,
+    data.aws_subnet.data_subnets_c[0].cidr_block,
+  ]) : toset([])
+  security_group_id = aws_security_group.ecs_tasks_connector[0].id
   description       = "Allow egress to protected subnets on port 1522"
   ip_protocol       = "tcp"
   from_port         = 1522

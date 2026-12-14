@@ -5,7 +5,7 @@ module "managed_grafana" {
   #checkov:skip=CKV2_AWS_5:AMG doesn't run in a VPC, so it doesn't need a security group
 
   source  = "terraform-aws-modules/managed-service-grafana/aws"
-  version = "2.2.0"
+  version = "2.3.1"
 
   name = local.application_name
 
@@ -31,10 +31,10 @@ module "managed_grafana" {
 
   role_associations = {
     "ADMIN" = {
-      "group_ids" = [for group in data.aws_identitystore_group.observability_platform_admins : group.id]
+      "group_ids" = [for name in ["observability-platform", "operations-engineering", "azure-aws-sso-modernisation-platform"] : local.amg_identity_centre_group_ids[name]]
     }
     "EDITOR" = {
-      "group_ids" = [for team in data.aws_identitystore_group.amg_identity_centre_teams : team.id]
+      "group_ids" = [for name in local.amg_identity_centre_teams : local.amg_identity_centre_group_ids[name]]
     }
   }
 
@@ -105,16 +105,21 @@ resource "grafana_notification_policy" "root" {
 
 /* Prometheus Source */
 resource "grafana_data_source" "observability_platform_prometheus" {
-  type       = "prometheus"
+  type       = local.environment_configuration_amg.prometheus_data_source_type
   name       = "observability-platform-prometheus"
   url        = module.managed_prometheus.workspace_prometheus_endpoint
   is_default = true
-  json_data_encoded = jsonencode({
-    httpMethod    = "POST"
-    sigV4Auth     = true
-    sigV4AuthType = "ec2_iam_role"
-    sigV4Region   = "eu-west-2"
-  })
+  json_data_encoded = jsonencode(merge(
+    {
+      httpMethod    = "POST"
+      sigV4Auth     = true
+      sigV4AuthType = "ec2_iam_role"
+      sigV4Region   = "eu-west-2"
+    },
+    local.environment_configuration_amg.prometheus_data_source_type == "grafana-amazonprometheus-datasource" ? {
+      "prometheus-type-migration" = true
+    } : {}
+  ))
 }
 
 /* GitHub Source */

@@ -68,10 +68,7 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = merge(
-        local.tags,
-        { backup = true }
-      )
+      tags = { backup = true }
     }
   }
 
@@ -99,10 +96,7 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = merge(
-        local.tags,
-        { backup = true }
-      )
+      tags = { backup = true }
     }
   }
 
@@ -130,10 +124,7 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = merge(
-        local.tags,
-        { backup = true }
-      )
+      tags = { backup = true }
     }
   }
 
@@ -178,10 +169,7 @@ locals {
         hostname_type                        = "resource-name"
       }
 
-      tags = merge(
-        local.tags,
-        { backup = true }
-      )
+      tags = { backup = true }
     }
   }
 
@@ -222,11 +210,7 @@ locals {
         hostname_type                        = "resource-name"
       }
 
-      tags = merge(
-        local.tags,
-        { backup = true
-        }
-      )
+      tags = { backup = true }
     }
   }
 
@@ -451,4 +435,8 @@ locals {
     expire_noncurrent_after_days = 10
   }
 
+  ssm_patching_stage = {
+    bip1_baseline_approve_until_date  = "2026-12-11"
+    bods1_baseline_approve_until_date = "2026-12-11"
+  }
 }

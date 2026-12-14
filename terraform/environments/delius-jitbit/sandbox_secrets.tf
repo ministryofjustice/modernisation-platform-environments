@@ -5,12 +5,7 @@ resource "aws_secretsmanager_secret" "db_app_connection_string_sandbox" {
   name                    = "${var.networking[0].application}-app-connection-string-sandbox"
   recovery_window_in_days = 0
   kms_key_id              = data.aws_kms_key.general_shared.arn
-  tags = merge(
-    local.tags,
-    {
-      Name = "${var.networking[0].application}-app-connection-string-sandbox"
-    },
-  )
+  tags                    = { Name = "${var.networking[0].application}-app-connection-string-sandbox" }
 }
 
 data "aws_secretsmanager_secret_version" "rds_password" {

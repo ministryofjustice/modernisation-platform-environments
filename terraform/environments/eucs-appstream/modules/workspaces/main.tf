@@ -220,7 +220,7 @@ resource "aws_workspaces_workspace" "this" {
 
   tags = merge(var.tags, {
     "Name" = "${var.application_name}-${var.environment}-workspace-${each.key}"
-    "User" = each.value
+    "User" = replace(each.value, "'", "")
   })
 
   lifecycle {

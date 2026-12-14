@@ -5,7 +5,6 @@ locals {
       "10.0.0.0/8"
     ]
     http80 = flatten([
-      module.ip_addresses.azure_fixngo_cidrs.devtest_jumpservers,
       module.ip_addresses.mp_cidr[module.environment.vpc_name]
     ])
   }
@@ -15,7 +14,6 @@ locals {
       "10.0.0.0/8"
     ]
     http80 = flatten([
-      module.ip_addresses.azure_fixngo_cidrs.prod_jumpservers,
       module.ip_addresses.mp_cidr[module.environment.vpc_name]
     ])
   }

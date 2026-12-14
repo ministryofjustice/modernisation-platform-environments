@@ -3,33 +3,40 @@
 <!-- This is a template that should be populated by the development team when moving to the modernisation platform, but also reviewed and kept up to date.
 To ensure that people looking at your runbook can get the information they need quickly, your runbook should be short but clear. Throughout, only use acronyms if you’re confident that someone who has just been woken up at 3am would understand them. -->
 
-_If you have any questions surrounding this page please post in the `#team-name` channel._
+_If you have any questions surrounding this page please post in the `#ask-laa-data-factory` channel._
 
 ## Mandatory Information
 
 ### **Last review date:**
 
 <!-- Adding the last date this page was reviewed, with any accompanying information -->
+30/11/2026
 
 ### **Description:**
 
 <!-- A short (less than 50 word) description of what your service does, and who it’s for.-->
+The LAA Data Factory is an analytical data platform being delivered by Justice Data in partnership with LAA Digital. It is intended to provide the strategic data foundations required to support the LAA's analytical, reporting and future data-driven capabilities.
 
 ### **Service URLs:**
 
 <!--  The URL(s) of the service’s production environment, and test environments if possible-->
+This service currently has no active service URL
 
 ### **Incident response hours:**
 
 <!-- When your service receives support for urgent issues. This should be written in a clear, unambiguous way. For example: 24/7/365, Office hours, usually 9am-6pm on working days, or 7am-10pm, 365 days a year. -->
+09:00 am to 5:00 pm Monday to Friday
 
 ### **Incident contact details:**
 
 <!-- How people can raise an urgent issue with your service. This must not be the email address or phone number of an individual on your team, it should be a shared email address, phone number, or website that allows someone with an urgent issue to raise it quickly. -->
+For any issues or questions please post in the `#ask-laa-data-factory` channel.
 
 ### **Service team contact:**
 
 <!-- How people with non-urgent issues or questions can get in touch with your team. As with incident contact details, this must not be the email address or phone number of an individual on the team, it should be a shared email address or a ticket tracking system.-->
+
+For any issues or questions please post in the `#ask-laa-data-factory` channel.
 
 ### **Hosting environment:**
 

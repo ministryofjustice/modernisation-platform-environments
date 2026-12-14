@@ -153,6 +153,12 @@ module "merge_into_emdi_position" {
   planner_function_arn            = module.merge_redrive_planner.lambda_function_arn
   reconciliation_consumer         = "EMDI"
   reconciliation_state_prefix_arn = "${module.s3-logging-bucket.bucket.arn}/downstream-reconciliation/${local.environment_shorthand}"
+
+  merge_queue = {
+    arn              = aws_sqs_queue.merge_emdi_position.arn
+    url              = aws_sqs_queue.merge_emdi_position.id
+    message_group_id = "EMDI_POSITION"
+  }
 }
 
 # ------------------------------------------
@@ -414,9 +420,9 @@ resource "aws_sfn_state_machine" "landing_dlq_redriver" {
   })
 }
 
-# ------------------------------------------
-# Trigger cadt step function
-# ------------------------------------------
+# --------------------------------------------
+# Trigger create-a-derived-table step function
+# --------------------------------------------
 
 module "trigger_cadt_step_function" {
   source       = "./modules/step_function"

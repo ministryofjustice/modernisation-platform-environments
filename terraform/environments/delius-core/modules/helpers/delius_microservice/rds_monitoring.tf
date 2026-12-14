@@ -18,12 +18,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_cpu_over_threshold" {
     DBInstanceIdentifier = aws_db_instance.this[0].identifier
   }
 
-  tags = merge(
-    var.tags,
-    {
-      Name = var.name
-    }
-  )
+  tags = { Name = var.name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "rds_memory_over_threshold" {
@@ -45,12 +40,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_memory_over_threshold" {
     DBInstanceIdentifier = aws_db_instance.this[0].identifier
   }
 
-  tags = merge(
-    var.tags,
-    {
-      Name = var.name
-    }
-  )
+  tags = { Name = var.name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "rds_read_latency_over_threshold" {
@@ -72,12 +62,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_read_latency_over_threshold" {
     DBInstanceIdentifier = aws_db_instance.this[0].identifier
   }
 
-  tags = merge(
-    var.tags,
-    {
-      Name = var.name
-    }
-  )
+  tags = { Name = var.name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "rds_write_latency_over_threshold" {
@@ -99,12 +84,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_write_latency_over_threshold" {
     DBInstanceIdentifier = aws_db_instance.this[0].identifier
   }
 
-  tags = merge(
-    var.tags,
-    {
-      Name = var.name
-    }
-  )
+  tags = { Name = var.name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "rds_connections_over_threshold" {
@@ -126,12 +106,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_connections_over_threshold" {
     DBInstanceIdentifier = aws_db_instance.this[0].identifier
   }
 
-  tags = merge(
-    var.tags,
-    {
-      Name = var.name
-    }
-  )
+  tags = { Name = var.name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "rds_allocated_storage_queue_depth_over_threshold" {
@@ -153,12 +128,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_allocated_storage_queue_depth_over_t
     DBInstanceIdentifier = aws_db_instance.this[0].identifier
   }
 
-  tags = merge(
-    var.tags,
-    {
-      Name = var.name
-    }
-  )
+  tags = { Name = var.name }
 }
 
 resource "aws_cloudwatch_metric_alarm" "rds_freeable_memory_less_than_threshold" {
@@ -181,10 +151,5 @@ resource "aws_cloudwatch_metric_alarm" "rds_freeable_memory_less_than_threshold"
     DBInstanceIdentifier = aws_db_instance.this[0].identifier
   }
 
-  tags = merge(
-    var.tags,
-    {
-      Name = var.name
-    }
-  )
+  tags = { Name = var.name }
 }

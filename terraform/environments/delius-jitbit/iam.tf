@@ -13,7 +13,6 @@ data "aws_iam_policy_document" "ecs_task" {
 resource "aws_iam_role" "ecs_task" {
   name               = format("hmpps-%s-%s-task", local.environment, local.application_name)
   assume_role_policy = data.aws_iam_policy_document.ecs_task.json
-  tags               = local.tags
 }
 
 data "aws_iam_policy_document" "ecs_service" {
@@ -31,7 +30,6 @@ data "aws_iam_policy_document" "ecs_service" {
 resource "aws_iam_role" "ecs_service" {
   name               = format("hmpps-%s-%s-service", local.environment, local.application_name)
   assume_role_policy = data.aws_iam_policy_document.ecs_service.json
-  tags               = local.tags
 }
 
 data "aws_iam_policy_document" "ecs_service_policy" {
@@ -94,7 +92,6 @@ data "aws_iam_policy_document" "ecs_task_exec" {
 resource "aws_iam_role" "ecs_exec" {
   name               = format("hmpps-%s-%s-task-exec", local.environment, local.application_name)
   assume_role_policy = data.aws_iam_policy_document.ecs_task_exec.json
-  tags               = local.tags
 }
 
 data "aws_iam_policy_document" "ecs_exec" {
@@ -163,9 +160,7 @@ resource "aws_iam_role_policy_attachment" "task_exec_jitbit_secrets_reader" {
 resource "aws_iam_user" "s3_user" {
   # checkov:skip=CKV_AWS_273:"SSO not used as this is used by an app to authenticate"
   name = format("%s-%s-s3_user", local.application_name, local.environment)
-  tags = merge(local.tags,
-    { Name = format("%s-%s-s3_user", local.application_name, local.environment) }
-  )
+  tags = { Name = format("%s-%s-s3_user", local.application_name, local.environment) }
 }
 
 resource "aws_iam_user_policy" "s3_user_policy" {

@@ -491,7 +491,10 @@ data "aws_iam_policy_document" "redshift_federated_query" {
     actions = [
       "secretsmanager:GetSecretValue"
     ]
-    resources = [for s in module.probation_source_secret : s.secret_arn]
+    resources = concat(
+      [for s in module.probation_source_secret : s.secret_arn],
+      [for name, secret in module.dps_source_secret : secret.secret_arn if local.dps_domains[name].share_with_cloud_platform]
+    )
   }
 }
 
@@ -820,9 +823,7 @@ data "aws_iam_policy_document" "glue_catalog_readonly" {
       "arn:aws:glue:${local.current_account_region}:${local.current_account_id}:database/curated",
       "arn:aws:glue:${local.current_account_region}:${local.current_account_id}:table/curated/*",
       "arn:aws:glue:${local.current_account_region}:${local.current_account_id}:database/raw",
-      "arn:aws:glue:${local.current_account_region}:${local.current_account_id}:table/raw/*",
-      "arn:aws:glue:${local.current_account_region}:${local.current_account_id}:database/structured",
-      "arn:aws:glue:${local.current_account_region}:${local.current_account_id}:table/structured/*"
+      "arn:aws:glue:${local.current_account_region}:${local.current_account_id}:table/raw/*"
     ]
   }
 }

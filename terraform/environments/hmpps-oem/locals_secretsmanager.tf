@@ -36,6 +36,8 @@ locals {
       "arn:aws:iam::${module.environment.account_ids.nomis-combined-reporting-production}:role/EC2OracleEnterpriseManagementSecretsRole",
       "arn:aws:iam::${module.environment.account_ids.nomis-production}:role/EC2OracleEnterpriseManagementSecretsRole",
       "arn:aws:iam::${module.environment.account_ids.oasys-production}:role/EC2OracleEnterpriseManagementSecretsRole",
+      "arn:aws:iam::${module.environment.account_ids.delius-core-training-production}:role/EC2OracleEnterpriseManagementSecretsRole",
+      "arn:aws:iam::${module.environment.account_ids.delius-core-training-production}:role/modernisation-platform-oidc-cicd",
     ]
   }
 

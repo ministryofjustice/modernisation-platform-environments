@@ -1,9 +1,18 @@
 # Local to parse the JSON
 locals {
-  input_data         = jsondecode(file(var.dms_mapping_rules))
-  objects            = [for object in local.input_data.objects : replace(object, "-", "_")]
-  blobs              = local.input_data.blobs
-  columns_to_exclude = local.input_data.columns_to_exclude
+  input_data = jsondecode(file(var.dms_mapping_rules))
+  # Tables read through a filtered source view in this environment only (e.g. production)
+  view_for_object = {
+    for view in try(local.input_data.filtered_views, []) : view.object_name => view.view_name
+    if contains(view.apply_to_environments, var.environment)
+  }
+  source_objects = [for object in local.input_data.objects : lookup(local.view_for_object, object, object)]
+  objects        = [for object in local.source_objects : replace(object, "-", "_")]
+  blobs          = local.input_data.blobs
+  columns_to_exclude = [
+    for column in local.input_data.columns_to_exclude :
+    merge(column, { object_name = lookup(local.view_for_object, column.object_name, column.object_name) })
+  ]
   rules = flatten(concat(
     [
       for idx, obj in local.objects : {
@@ -82,6 +91,21 @@ locals {
         }
       }
       if endswith(obj, "_MV")
+    ],
+    [
+      # Filtered source views load under the original table name, e.g. dbo.VARIABLE_FILTERED -> VARIABLE
+      for idx, obj in [for o in local.objects : o if endswith(upper(o), "_FILTERED")] : {
+        rule-type   = "transformation"
+        rule-id     = (length(local.objects) * 4) + length(local.blobs) + length(local.columns_to_exclude) + idx + 1
+        rule-name   = "rename-${lower(obj)}"
+        rule-action = "rename"
+        rule-target = "table"
+        value       = trimsuffix(upper(split(".", obj)[length(split(".", obj)) - 1]), "_FILTERED")
+        object-locator = {
+          schema-name = length(split(".", obj)) > 1 ? split(".", obj)[0] : local.input_data.schema
+          table-name  = length(split(".", obj)) > 1 ? split(".", obj)[1] : obj
+        }
+      }
     ],
   ))
 }

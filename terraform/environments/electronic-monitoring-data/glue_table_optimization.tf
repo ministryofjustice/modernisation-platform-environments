@@ -1,18 +1,35 @@
-module "glue_table_optimiser" {
-  source = "./modules/glue_table_optimiser"
-
-  databases                  = local.live_feed_dbs_to_grant
-  optimizer_bucket_id        = module.s3-create-a-derived-table-bucket.bucket.id
-  role_arn                   = aws_iam_role.glue_table_optimiser.arn
-  environment                = local.environment_shorthand
-  dbt_databases              = local.dbt_dbs_to_grant
-  compaction_excluded_tables = []
-  depends_on                 = [
-    aws_lakeformation_permissions.glue_table_optimizer_table_permissions,
-    aws_lakeformation_permissions.glue_table_optimizer_database_permissions,
-    ]
+locals {
+  tables_to_optimize_flat = {
+    "acquisitive_crime-position" = {
+      database_name = "acquisitive_crime${local.dbt_suffix}"
+      table_name    = "position"
+    }
+    "allied_mdss-_dlt_loads" = {
+      database_name = "allied_mdss${local.db_suffix}"
+      table_name    = "_dlt_loads"
+    }
+    "allied_mdss-event" = {
+      database_name = "allied_mdss${local.db_suffix}"
+      table_name    = "event"
+    }
+    "allied_mdss-position" = {
+      database_name = "allied_mdss${local.db_suffix}"
+      table_name    = "position"
+    }
+    "data_insights-position" = {
+      database_name = "data_insights${local.dbt_suffix}"
+      table_name    = "position"
+    }
+    "staged_mdss-position" = {
+      database_name = "staged_mdss${local.db_suffix}"
+      table_name    = "position"
+    }
+    "staged_mdss-event" = {
+      database_name = "staged_mdss${local.db_suffix}"
+      table_name    = "event"
+    }
+  }
 }
-
 
 data "aws_iam_policy_document" "glue_table_optimiser_assume_role_policy" {
   statement {

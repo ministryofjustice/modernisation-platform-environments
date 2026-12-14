@@ -1,0 +1,39 @@
+# Based on the Tetragon v1.7.1 policy library: examples/policylibrary/bpf.yaml
+# https://tetragon.io/docs/policy-library/observability/#ebpf-subsystem-interactions
+# The library's BPFFS read/write hooks are omitted: they attach to every file access on the node.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: bpf-activity
+  annotations:
+    description: "Audit BPF program loads, map creation and perf event allocation"
+spec:
+  kprobes:
+    - call: "bpf_check"
+      syscall: false
+      message: "BPF program loaded"
+      args:
+        - index: 1
+          type: "bpf_attr"
+    - call: "security_perf_event_alloc"
+      syscall: false
+      message: "Perf event allocated"
+      args:
+        - index: 0
+          type: "perf_event"
+    - call: "security_bpf_map_alloc" # Linux < 6.9
+      syscall: false
+      message: "BPF map created"
+      args:
+        - index: 0
+          type: "bpf_map"
+      ignore:
+        callNotFound: true
+    - call: "security_bpf_map_create" # Linux >= 6.9
+      syscall: false
+      message: "BPF map created"
+      args:
+        - index: 0
+          type: "bpf_map"
+      ignore:
+        callNotFound: true

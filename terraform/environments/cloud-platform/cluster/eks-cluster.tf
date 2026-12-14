@@ -88,7 +88,20 @@ module "eks" {
         }
       }
     }
-  } : {})
+    } : {}, {
+    wiz-access = {
+      principal_arn = "arn:aws:iam::${local.environment_management.account_ids[local.cp_vpc_name]}:role/WizAccess-Role"
+      user_name     = "arn:aws:sts::${local.environment_management.account_ids[local.cp_vpc_name]}:assumed-role/WizAccess-Role/{{SessionName}}"
+      policy_associations = {
+        eks-view = {
+          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSAdminViewPolicy"
+          access_scope = {
+            type = "cluster"
+          }
+        }
+      }
+    }
+  })
 
   # Hardcode the KMS principals otherwise they fall back to current identity
   kms_key_administrators = [

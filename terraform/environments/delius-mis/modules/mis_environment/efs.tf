@@ -4,9 +4,7 @@ resource "aws_security_group" "efs" {
   description = "Security group for EFS"
   vpc_id      = var.account_info.vpc_id
 
-  tags = merge(local.tags, {
-    Name = "${var.app_name}-${var.env_name}-boe-efs-sg"
-  })
+  tags = { Name = "${var.app_name}-${var.env_name}-boe-efs-sg" }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "efs" {
@@ -23,8 +21,6 @@ resource "aws_vpc_security_group_ingress_rule" "efs" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 resource "aws_vpc_security_group_egress_rule" "efs" {
@@ -39,8 +35,6 @@ resource "aws_vpc_security_group_egress_rule" "efs" {
   from_port                    = lookup(each.value, "port", lookup(each.value, "from_port", null))
   to_port                      = lookup(each.value, "port", lookup(each.value, "to_port", null))
   referenced_security_group_id = lookup(each.value, "referenced_security_group_id", null)
-
-  tags = local.tags
 }
 
 module "boe_efs" {

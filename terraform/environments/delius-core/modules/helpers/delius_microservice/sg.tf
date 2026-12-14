@@ -4,7 +4,6 @@ resource "aws_security_group" "ecs_service" {
   name        = "ecs-service-${var.name}-${var.env_name}"
   description = "Security group for the ${var.env_name} ${var.name} service"
   vpc_id      = var.account_config.shared_vpc_id
-  tags        = var.tags
   lifecycle {
     create_before_destroy = true
   }

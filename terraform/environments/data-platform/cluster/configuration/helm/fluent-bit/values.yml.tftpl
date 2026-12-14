@@ -19,6 +19,16 @@ input:
 filter:
   bufferSize: 128k
 
+%{ if tetragon_enabled ~}
+# Tetragon events are parsed into `data` by the kubernetes filter; drop the raw copy so each event is stored once
+additionalFilters: |
+  [FILTER]
+      Name       modify
+      Match      kube.var.log.containers.*_${tetragon_namespace}_export-stdout-*
+      Condition  Key_exists data
+      Remove     log
+
+%{ endif ~}
 serviceAccount:
   create: true
   name: fluent-bit

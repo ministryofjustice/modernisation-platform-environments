@@ -107,7 +107,7 @@ resource "aws_ecs_service" "admin" {
   deployment_minimum_healthy_percent = 0
   launch_type                        = "EC2"
 
-  health_check_grace_period_seconds = 1800
+  health_check_grace_period_seconds = 2700
 
   ordered_placement_strategy {
     field = "attribute:ecs.availability-zone"
@@ -231,6 +231,16 @@ resource "aws_ecs_service" "managed" {
     target_group_arn = aws_lb_target_group.managed_https.id
     container_name   = "${local.application_data.accounts[local.environment].app_name}-managed"
     container_port   = local.application_data.accounts[local.environment].managed_ssl_port
+  }
+
+  dynamic "load_balancer" {
+    for_each = local.alb_80_enabled ? [1] : []
+
+    content {
+      target_group_arn = aws_lb_target_group.managed_alb_https[0].id
+      container_name   = "${local.application_data.accounts[local.environment].app_name}-managed"
+      container_port   = local.application_data.accounts[local.environment].managed_ssl_port
+    }
   }
 
   lifecycle {
