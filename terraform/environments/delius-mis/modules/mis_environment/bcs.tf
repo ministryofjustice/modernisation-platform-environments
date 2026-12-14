@@ -192,7 +192,7 @@ module "bcs_win_instance" {
     delius-environment = var.env_name
     computer-name      = "${var.bcs_config_win.computer_name}-${count.index + 1}"
     domain-name        = var.environment_config.ad_domain_name
-    "Patch Group"      = "patchbip1"
+    "Patch Group"      = "${var.env_name}bip1"
     server-type        = "DeliusMisBcs"
   }
 

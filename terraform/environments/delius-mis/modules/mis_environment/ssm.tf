@@ -18,8 +18,8 @@ module "s3_bucket_ssm_sessions" {
 
 resource "aws_ssm_patch_baseline" "bip1" {
   approved_patches = lookup(var.ssm_patching, "bip1_baseline_approved_patches", null)
-  description      = "Apply security and bugfixes to Redhat Enterprise Linux BIP instances"
-  name             = "RedHatPatchGroupBip1Baseline"
+  description      = "Apply security and bugfixes to Redhat Enterprise Linux BIP ${var.env_name} instances"
+  name             = "RedHatPatchGroupBip${var.env_name}1Baseline"
   operating_system = "REDHAT_ENTERPRISE_LINUX"
 
   approval_rule {
@@ -47,13 +47,13 @@ resource "aws_ssm_patch_baseline" "bip1" {
 
 resource "aws_ssm_patch_group" "bip1" {
   baseline_id = aws_ssm_patch_baseline.bip1.id
-  patch_group = "patchbip1"
+  patch_group = "${var.env_name}bip1"
 }
 
 resource "aws_ssm_patch_baseline" "bods1" {
   approved_patches = lookup(var.ssm_patching, "bods1_baseline_approved_patches", null)
-  description      = "Apply security and bugfixes to Windows BODS instances"
-  name             = "WindowsPatchGroupBodsBaseline"
+  description      = "Apply security and bugfixes to Windows BODS ${var.env_name} instances"
+  name             = "WindowsPatchGroupBods${var.env_name}1Baseline"
   operating_system = "WINDOWS"
 
   approval_rule {
@@ -81,5 +81,5 @@ resource "aws_ssm_patch_baseline" "bods1" {
 
 resource "aws_ssm_patch_group" "bods1" {
   baseline_id = aws_ssm_patch_baseline.bods1.id
-  patch_group = "patchbods1"
+  patch_group = "${var.env_name}bods1"
 }

@@ -111,7 +111,7 @@ module "bps_instance" {
   tags = {
     delius-environment  = var.env_name
     instance-scheduling = "skip-scheduling"
-    "Patch Group"       = "patchbip1"
+    "Patch Group"       = "${var.env_name}bip1"
     server-type         = "delius-bip-app"
   }
 }
