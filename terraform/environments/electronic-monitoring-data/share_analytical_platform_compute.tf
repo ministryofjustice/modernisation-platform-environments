@@ -698,7 +698,7 @@ module "existing_audit_dbs_with_roles" {
   count                   = local.is-test ? 0 : 1
   source                  = "./modules/lakeformation_database_share"
   dbs_to_grant            = ["ears_sars_audit"]
-  data_bucket_lf_resources = set(aws_lakeformation_resource.data_bucket.arn)
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
   role_arn                = aws_iam_role.dataapi_cross_role.arn
   de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
   db_exists               = true
@@ -709,7 +709,7 @@ module "share_existing_dbs_with_roles" {
   count                   = length(local.existing_dbs_to_grant) > 0 ? 1 : 0
   source                  = "./modules/lakeformation_database_share"
   dbs_to_grant            = local.existing_dbs_to_grant
-  data_bucket_lf_resources = set(aws_lakeformation_resource.data_bucket.arn)
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
   role_arn                = aws_iam_role.dataapi_cross_role.arn
   de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
   db_exists               = true
