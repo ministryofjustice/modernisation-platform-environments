@@ -442,7 +442,7 @@ locals {
   }
 
   ssm_patching_production = {
-    bip1_baseline_approve_until_date = "2026-12-11"
+    bip1_baseline_approve_until_date  = "2026-12-11"
     bods1_baseline_approve_until_date = "2026-12-11"
   }
 }
