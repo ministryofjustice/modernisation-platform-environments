@@ -45,7 +45,7 @@ resource "aws_lakeformation_permissions" "de_s3_bucket_permissions" {
   permissions = ["DATA_LOCATION_ACCESS"]
   principal   = each.value
   data_location {
-    arn = var.data_bucket_lf_resource
+    arn =  var.data_bucket_lf_resourcess
   }
 }
 
@@ -56,7 +56,7 @@ resource "aws_lakeformation_permissions" "s3_bucket_permissions" {
   permissions_with_grant_option = ["DATA_LOCATION_ACCESS"]
 
   data_location {
-    arn = var.data_bucket_lf_resource
+    arn =  var.data_bucket_lf_resourcess
   }
 }
 
