@@ -166,7 +166,7 @@ module "ap_database_sharing" {
 module "share_dbs_with_roles" {
   source                  = "../lakeformation_database_share"
   dbs_to_grant            = toset([local.snake-database])
-  data_bucket_lf_resource = var.data_bucket_lf_resource
+  data_bucket_lf_resources = var.data_bucket_lf_resource
   role_arn                = module.ap_database_sharing.iam_role.arn
   de_role_arn             = var.de_role_arn
   db_exists               = var.db_exists
@@ -175,7 +175,7 @@ module "share_dbs_with_roles" {
 module "share_stg_db_with_roles" {
   source                  = "../lakeformation_database_share"
   dbs_to_grant            = toset(["${local.snake-database}_staging"])
-  data_bucket_lf_resource = var.data_bucket_lf_resource
+  data_bucket_lf_resources = var.data_bucket_lf_resource
   role_arn                = module.ap_database_sharing.iam_role.arn
   de_role_arn             = var.de_role_arn
   db_exists               = !local.create_stg_db

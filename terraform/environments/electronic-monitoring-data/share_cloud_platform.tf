@@ -179,6 +179,11 @@ resource "aws_lakeformation_resource" "data_bucket" {
   role_arn = module.lakeformation_registration_iam_role.arn
 }
 
+resource "aws_lakeformation_resource" "raw_formatted_data_bucket" {
+  arn      = module.s3-raw-formatted-data-bucket.bucket.arn
+  role_arn = module.lakeformation_registration_iam_role.arn
+}
+
 module "emd_ears_sars_cp_role" {
   #checkov:skip=CKV_TF_1:Module registry does not support commit hashes for versions
   #checkov:skip=CKV_TF_2:Module registry does not support tags for versions
@@ -467,7 +472,7 @@ data "aws_iam_policy_document" "em_data_validation_permissions" {
   }
 }
 
-data "aws_iam_policy_document" "em_data_api_permissions" {
+data "aws_iam_policy_document" "em_ data_api_permissions" {
   statement {
     sid       = "ListAccountAliasForEnvironmentClass"
     effect    = "Allow"
@@ -756,7 +761,7 @@ module "specials_cmt_front_end_assumable_role" {
 #     data.aws_iam_role.github_actions_role.arn,
 #     data.aws_iam_session_context.current.issuer_arn
 #   ]
-#   data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
+#   data_bucket_lf_resources = set(aws_lakeformation_resource.data_bucket.arn)
 #   role_arn                = module.cmt_front_end_assumable_role.iam_role_arn
 # }
 
@@ -771,7 +776,7 @@ module "specials_cmt_front_end_assumable_role" {
 #     data.aws_iam_role.github_actions_role.arn,
 #     data.aws_iam_session_context.current.issuer_arn
 #   ]
-#   data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
+#   data_bucket_lf_resources = set(aws_lakeformation_resource.data_bucket.arn)
 #   role_arn                = module.specials_cmt_front_end_assumable_role.iam_role_arn
 # }
 
