@@ -92,42 +92,6 @@ locals {
         Role = "Domain Controller" }
       )
     }
-    COR-A-CTX01 = {
-      instance_type          = "t3a.large"
-      subnet_id              = data.aws_subnet.private_subnets_a.id
-      vpc_security_group_ids = [aws_security_group.aws_citrix_security_group.id, aws_security_group.all_internal_groups.id]
-      root_block_device = [
-        {
-          encrypted   = true
-          volume_type = "gp3"
-          volume_size = 100
-          kms_key_id  = aws_kms_key.this.arn
-          tags = merge(local.tags,
-            { Name = "${local.name}-COR-A-CTX01-root-block" }
-          )
-        }
-      ]
-      ebs_block_device = [
-        {
-          device_name = "/dev/sdf"
-          volume_type = "gp3"
-          volume_size = 100
-          encrypted   = true
-          kms_key_id  = aws_kms_key.this.arn
-          tags = merge(local.tags,
-            { Name = "${local.name}-COR-A-CTX01-ebs-block" }
-          )
-        }
-      ]
-      metadata_options = {
-        http_endpoint = "enabled"
-        http_tokens   = "required"
-      }
-      tags = merge(local.tags,
-        { Name = "${local.name}-COR-A-CTX01"
-        Role = "Citrix Infrastructure" }
-      )
-    }
     COR-A-CTX02 = {
       instance_type          = "t3a.large"
       subnet_id              = data.aws_subnet.private_subnets_a.id
