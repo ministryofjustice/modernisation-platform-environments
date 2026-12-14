@@ -2,8 +2,9 @@
 # Task Definition for CCMS Service Adaptor
 
 resource "aws_ecs_task_definition" "ecs_adaptor_task_definition" {
+  count              = local.is-development ? 1 : 0
   family             = "${local.adaptor_app_name}-task"
-  execution_role_arn = aws_iam_role.ecs_task_execution_role.arn
+  execution_role_arn = aws_iam_role.ecs_task_execution_role[0].arn
   network_mode       = "awsvpc"
   requires_compatibilities = [
     "EC2",
@@ -25,10 +26,10 @@ resource "aws_ecs_task_definition" "ecs_adaptor_task_definition" {
       logging_config                            = local.application_data.accounts[local.environment].logging_config
       logging_level_root                        = local.application_data.accounts[local.environment].logging_level_root
       logging_level_uk_gov_justice_laa_ccms     = local.application_data.accounts[local.environment].logging_level_uk_gov_justice_laa_ccms
-      client_opa12assess_security_user_name     = "${aws_secretsmanager_secret.service_adaptor_secrets.arn}:client_opa12assess_security_user_name::"
-      client_opa12assess_security_user_password = "${aws_secretsmanager_secret.service_adaptor_secrets.arn}:client_opa12assess_security_user_password::"
-      server_opa10assess_security_user_name     = "${aws_secretsmanager_secret.service_adaptor_secrets.arn}:server_opa10assess_security_user_name::"
-      server_opa10assess_security_user_password = "${aws_secretsmanager_secret.service_adaptor_secrets.arn}:server_opa10assess_security_user_password::"
+      client_opa12assess_security_user_name     = "${aws_secretsmanager_secret.service_adaptor_secrets[0].arn}:client_opa12assess_security_user_name::"
+      client_opa12assess_security_user_password = "${aws_secretsmanager_secret.service_adaptor_secrets[0].arn}:client_opa12assess_security_user_password::"
+      server_opa10assess_security_user_name     = "${aws_secretsmanager_secret.service_adaptor_secrets[0].arn}:server_opa10assess_security_user_name::"
+      server_opa10assess_security_user_password = "${aws_secretsmanager_secret.service_adaptor_secrets[0].arn}:server_opa10assess_security_user_password::"
     }
   )
 
@@ -47,8 +48,8 @@ moved {
 resource "aws_ecs_service" "ecs_adaptor_service" {
   count           = local.is-development ? 1 : 0
   name            = local.adaptor_app_name
-  cluster         = aws_ecs_cluster.additional.id
-  task_definition = aws_ecs_task_definition.ecs_adaptor_task_definition.arn
+  cluster         = aws_ecs_cluster.additional[0].id
+  task_definition = aws_ecs_task_definition.ecs_adaptor_task_definition[0].arn
   desired_count   = local.application_data.accounts[local.environment].adaptor_app_count
 
 
@@ -83,12 +84,12 @@ resource "aws_ecs_service" "ecs_adaptor_service" {
   }
 
   network_configuration {
-    security_groups = [aws_security_group.ecs_tasks_adaptor.id]
-    subnets         = data.aws_subnets.shared-private.ids
+    security_groups = [aws_security_group.ecs_tasks_adaptor[0].id]
+    subnets         = data.aws_subnets.shared-private[0].ids
   }
 
   load_balancer {
-    target_group_arn = aws_lb_target_group.adaptor_target_group.id
+    target_group_arn = aws_lb_target_group.adaptor_target_group[0].id
     container_name   = "${local.adaptor_app_name}-container"
     container_port   = local.application_data.accounts[local.environment].adaptor_server_port
   }

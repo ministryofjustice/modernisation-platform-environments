@@ -1,4 +1,5 @@
 resource "aws_launch_template" "ec2_launch_template_main" {
+  count         = local.is-development ? 1 : 0
   name_prefix   = local.first_cluster_name
   image_id      = local.application_data.accounts[local.environment].ami_image_id
   instance_type = local.application_data.accounts[local.environment].ec2_instance_type
@@ -9,12 +10,12 @@ resource "aws_launch_template" "ec2_launch_template_main" {
   }
 
   iam_instance_profile {
-    name = aws_iam_instance_profile.ec2_instance_profile.name
+    name = aws_iam_instance_profile.ec2_instance_profile[0].name
   }
 
   network_interfaces {
     associate_public_ip_address = false
-    security_groups             = [aws_security_group.first_cluster_ec2.id]
+    security_groups             = [aws_security_group.first_cluster_ec2[0].id]
   }
 
   block_device_mappings {
@@ -52,15 +53,16 @@ resource "aws_launch_template" "ec2_launch_template_main" {
 }
 
 resource "aws_autoscaling_group" "main_cluster_scaling_group" {
+  count                 = local.is-development ? 1 : 0
   name                  = "${local.first_cluster_name}-auto-scaling-group"
-  vpc_zone_identifier   = data.aws_subnets.shared-private.ids
+  vpc_zone_identifier   = data.aws_subnets.shared-private[0].ids
   desired_capacity      = local.application_data.accounts[local.environment].main_cluster_ec2_desired_capacity
   max_size              = local.application_data.accounts[local.environment].main_cluster_ec2_max_size
   min_size              = local.application_data.accounts[local.environment].main_cluster_ec2_min_size
   protect_from_scale_in = true
 
   launch_template {
-    id      = aws_launch_template.ec2_launch_template_main.id
+    id      = aws_launch_template.ec2_launch_template_main[0].id
     version = "$Latest"
   }
 
@@ -94,12 +96,12 @@ resource "aws_launch_template" "ec2_launch_template_additional" {
   }
 
   iam_instance_profile {
-    name = aws_iam_instance_profile.ec2_instance_profile.name
+    name = aws_iam_instance_profile.ec2_instance_profile[0].name
   }
 
   network_interfaces {
     associate_public_ip_address = false
-    security_groups             = [aws_security_group.second_cluster_ec2.id]
+    security_groups             = [aws_security_group.second_cluster_ec2[0].id]
   }
 
   block_device_mappings {
@@ -144,7 +146,7 @@ moved {
 resource "aws_autoscaling_group" "additional_cluster_scaling_group" {
   count                 = local.is-development ? 1 : 0
   name                  = "${local.second_cluster_name}-auto-scaling-group"
-  vpc_zone_identifier   = data.aws_subnets.shared-private.ids
+  vpc_zone_identifier   = data.aws_subnets.shared-private[0].ids
   desired_capacity      = local.application_data.accounts[local.environment].additional_cluster_ec2_desired_capacity
   max_size              = local.application_data.accounts[local.environment].additional_cluster_ec2_max_size
   min_size              = local.application_data.accounts[local.environment].additional_cluster_ec2_min_size
