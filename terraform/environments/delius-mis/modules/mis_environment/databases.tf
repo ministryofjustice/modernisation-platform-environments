@@ -367,7 +367,6 @@ module "oracle_db_mis_shared" {
 }
 
 # Policy document to allow access to Delius application secrets only for mis-db
-
 data "aws_iam_policy_document" "db_access_to_delius_secrets_manager" {
   statement {
     sid       = "MisAWSAccountToReadTheDeliusSecret"
