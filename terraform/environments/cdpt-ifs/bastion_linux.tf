@@ -3,11 +3,7 @@ locals {
 }
 
 module "bastion_linux" {
-<<<<<<< HEAD
   source = "github.com/ministryofjustice/modernisation-platform-terraform-bastion-linux?ref=V4.5.0"
-=======
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-bastion-linux?ref=v4.5.0"
->>>>>>> 1e5d86dfdd745928d981693207088caa0cf60e33
 
   providers = {
     aws.share-host   = aws.core-vpc # core-vpc-(environment) holds the networking for all accounts
