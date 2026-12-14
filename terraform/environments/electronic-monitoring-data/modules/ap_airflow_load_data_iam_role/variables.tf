@@ -61,7 +61,7 @@ variable "de_role_arn" {
 
 variable "data_bucket_lf_resources" {
   nullable    = false
-  type        = string
+  type        = set(string)
   description = "The arn of the LakeFormation resource where our parquet files are held"
 }
 
