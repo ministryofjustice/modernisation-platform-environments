@@ -689,7 +689,7 @@ resource "aws_iam_role_policy_attachment" "analytical_platform_share_policy_atta
 module "share_dbs_with_roles" {
   source                  = "./modules/lakeformation_database_share"
   dbs_to_grant            = local.dbs_to_grant
-  data_bucket_lf_resources = set([aws_lakeformation_resource.data_bucket.arn, aws_lakeformation_resource.raw_formatted_data_bucket.arn])
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn, aws_lakeformation_resource.raw_formatted_data_bucket.arn])
   role_arn                = aws_iam_role.dataapi_cross_role.arn
   de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 }
