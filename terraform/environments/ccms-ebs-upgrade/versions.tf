@@ -5,7 +5,7 @@ terraform {
       version = "2.8.1"
     }
     aws = {
-      version = "6.75.0"
+      version = "5.100.0"
       source  = "hashicorp/aws"
     }
     http = {

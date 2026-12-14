@@ -13,6 +13,19 @@ data "aws_iam_policy_document" "airflow_assume_role_policy" {
       identifiers = [var.identity_provider_arn]
     }
   }
+
+  dynamic "statement" {
+    for_each = length(var.extra_role_arns) > 0 ? [1] : []
+
+    content {
+      actions = ["sts:AssumeRole"]
+
+      principals {
+        type        = "AWS"
+        identifiers = var.extra_role_arns
+      }
+    }
+  }
 }
 
 resource "aws_iam_role" "cadet" {
