@@ -169,36 +169,344 @@ resource "aws_secretsmanager_secret_version" "ndelius" {
   }
 }
 
+# Adopt existing DPS secrets into the shared module without replacing them.
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-acc-pro-custody"]
+  to   = module.dps_source_secret["dps-acc-pro-custody"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-acc-pro-custody"]
+  to   = module.dps_source_secret["dps-acc-pro-custody"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-activities"]
+  to   = module.dps_source_secret["dps-activities"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-activities"]
+  to   = module.dps_source_secret["dps-activities"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-adjudications"]
+  to   = module.dps_source_secret["dps-adjudications"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-adjudications"]
+  to   = module.dps_source_secret["dps-adjudications"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-alerts"]
+  to   = module.dps_source_secret["dps-alerts"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-alerts"]
+  to   = module.dps_source_secret["dps-alerts"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-allocations"]
+  to   = module.dps_source_secret["dps-allocations"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-allocations"]
+  to   = module.dps_source_secret["dps-allocations"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-applications"]
+  to   = module.dps_source_secret["dps-applications"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-applications"]
+  to   = module.dps_source_secret["dps-applications"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-basm"]
+  to   = module.dps_source_secret["dps-basm"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-basm"]
+  to   = module.dps_source_secret["dps-basm"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-body-scans"]
+  to   = module.dps_source_secret["dps-body-scans"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-body-scans"]
+  to   = module.dps_source_secret["dps-body-scans"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-book-vid-link"]
+  to   = module.dps_source_secret["dps-book-vid-link"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-book-vid-link"]
+  to   = module.dps_source_secret["dps-book-vid-link"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-calc-rel-date"]
+  to   = module.dps_source_secret["dps-calc-rel-date"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-calc-rel-date"]
+  to   = module.dps_source_secret["dps-calc-rel-date"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-case-notes"]
+  to   = module.dps_source_secret["dps-case-notes"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-case-notes"]
+  to   = module.dps_source_secret["dps-case-notes"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-csip"]
+  to   = module.dps_source_secret["dps-csip"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-csip"]
+  to   = module.dps_source_secret["dps-csip"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-csra"]
+  to   = module.dps_source_secret["dps-csra"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-csra"]
+  to   = module.dps_source_secret["dps-csra"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-cvl"]
+  to   = module.dps_source_secret["dps-cvl"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-cvl"]
+  to   = module.dps_source_secret["dps-cvl"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-health-and-me"]
+  to   = module.dps_source_secret["dps-health-and-me"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-health-and-me"]
+  to   = module.dps_source_secret["dps-health-and-me"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-inc-reporting"]
+  to   = module.dps_source_secret["dps-inc-reporting"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-inc-reporting"]
+  to   = module.dps_source_secret["dps-inc-reporting"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-incentives"]
+  to   = module.dps_source_secret["dps-incentives"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-incentives"]
+  to   = module.dps_source_secret["dps-incentives"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-locations"]
+  to   = module.dps_source_secret["dps-locations"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-locations"]
+  to   = module.dps_source_secret["dps-locations"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-manage-pom"]
+  to   = module.dps_source_secret["dps-manage-pom"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-manage-pom"]
+  to   = module.dps_source_secret["dps-manage-pom"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-mj-and-ma"]
+  to   = module.dps_source_secret["dps-mj-and-ma"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-mj-and-ma"]
+  to   = module.dps_source_secret["dps-mj-and-ma"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-non-assoc"]
+  to   = module.dps_source_secret["dps-non-assoc"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-non-assoc"]
+  to   = module.dps_source_secret["dps-non-assoc"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-offences"]
+  to   = module.dps_source_secret["dps-offences"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-offences"]
+  to   = module.dps_source_secret["dps-offences"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-organisations"]
+  to   = module.dps_source_secret["dps-organisations"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-organisations"]
+  to   = module.dps_source_secret["dps-organisations"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-personal-rela"]
+  to   = module.dps_source_secret["dps-personal-rela"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-personal-rela"]
+  to   = module.dps_source_secret["dps-personal-rela"].aws_secretsmanager_secret_version.this
+}
+
+# Adopt the secret left behind when the domain key was renamed to dps-pinphone.
+# Creating this name again would fail because the secret already exists.
+import {
+  to = module.dps_source_secret["dps-pin-phone"].aws_secretsmanager_secret.this
+  id = "external/dpr-dps-pin-phone-source-secrets"
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-prison-reg"]
+  to   = module.dps_source_secret["dps-prison-reg"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-prison-reg"]
+  to   = module.dps_source_secret["dps-prison-reg"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-prisoner-prop"]
+  to   = module.dps_source_secret["dps-prisoner-prop"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-prisoner-prop"]
+  to   = module.dps_source_secret["dps-prisoner-prop"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-san"]
+  to   = module.dps_source_secret["dps-san"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-san"]
+  to   = module.dps_source_secret["dps-san"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-testing"]
+  to   = module.dps_source_secret["dps-testing"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-testing"]
+  to   = module.dps_source_secret["dps-testing"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-testing2"]
+  to   = module.dps_source_secret["dps-testing2"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-testing2"]
+  to   = module.dps_source_secret["dps-testing2"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-use-of-force"]
+  to   = module.dps_source_secret["dps-use-of-force"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-use-of-force"]
+  to   = module.dps_source_secret["dps-use-of-force"].aws_secretsmanager_secret_version.this
+}
+
+moved {
+  from = aws_secretsmanager_secret.dps["dps-visits"]
+  to   = module.dps_source_secret["dps-visits"].aws_secretsmanager_secret.this
+}
+
+moved {
+  from = aws_secretsmanager_secret_version.dps["dps-visits"]
+  to   = module.dps_source_secret["dps-visits"].aws_secretsmanager_secret_version.this
+}
+
 # DPS Source Secrets
 # PlaceHolder Secrets
-resource "aws_secretsmanager_secret" "dps" {
-  #checkov:skip=CKV2_AWS_57: “Ignore - Ensure Secrets Manager secrets should have automatic rotation enabled"
-  #checkov:skip=CKV_AWS_149: "Ensure that Secrets Manager secret is encrypted using KMS CMK"
+module "dps_source_secret" {
+  for_each = local.dps_domains
 
-  for_each = toset(local.dps_domains_list)
-  name     = "external/${local.project}-${each.value}-source-secrets"
+  source = "./modules/data_source_secret"
 
+  cloud_platform_aws_account_id    = "754256621582"
+  cloud_platform_shared_kms_key_id = aws_kms_key.crossaccount_secret.arn
+  project_id                       = local.project
+  ingestion_domain_name            = each.key
+  is_cloud_platform_accessible     = each.value.share_with_cloud_platform
   tags = merge(
     local.all_tags,
     {
-      dpr-name          = "external/${local.project}-${each.value}-source-secrets"
-      dpr-resource-type = "Secrets"
-      dpr-source        = "DPS"
-      dpr-domain        = each.value
-      dpr-jira          = "DPR2-341"
+      dpr-source = "DPS"
+      dpr-jira   = "DPR2-341"
     }
   )
-}
-
-resource "aws_secretsmanager_secret_version" "dps" {
-  for_each = toset(local.dps_domains_list)
-
-  secret_id     = aws_secretsmanager_secret.dps[each.key].id
-  secret_string = jsonencode(local.dps_secrets_placeholder)
-
-  lifecycle {
-    ignore_changes = [secret_string, ]
-  }
 }
 
 # Probation Source Secrets
@@ -680,7 +988,10 @@ data "aws_iam_policy_document" "crossaccount_secret_kms" {
   }
 
   dynamic "statement" {
-    for_each = { for k, v in local.probation_domains : k => v if v.share_with_cloud_platform }
+    for_each = merge(
+      { for k, v in local.probation_domains : k => v if v.share_with_cloud_platform },
+      { for k, v in local.dps_domains : k => v if v.share_with_cloud_platform }
+    )
 
     content {
       sid    = "AllowLambdaDecrypt-${statement.key}"

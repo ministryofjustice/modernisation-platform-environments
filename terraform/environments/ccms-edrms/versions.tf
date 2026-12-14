@@ -8,10 +8,6 @@ terraform {
       version = "3.6.3"
       source  = "hashicorp/http"
     }
-    template = {
-      version = "2.2.0"
-      source  = "hashicorp/template"
-    }
     random = {
       source  = "hashicorp/random"
       version = "3.9.1"

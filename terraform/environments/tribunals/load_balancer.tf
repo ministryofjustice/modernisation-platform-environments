@@ -8,7 +8,11 @@ locals {
     )
   }
   service_priorities = {
-    # Priority 1 was ommitted from the listener rules to allow the maintenance page to take precedence (when it's needed)
+    # Priority 1 is reserved for the maintenance page (lower priority number =
+    # evaluated first = takes precedence). These values match what is
+    # currently live in production (RST-cve-2026-105519) - do not renumber
+    # several of these in one apply, ELBv2's SetRulePriorities rejects moving
+    # a rule into a slot another not-yet-moved rule still occupies.
     adminappeals             = 2
     administrativeappeals    = 3
     carestandards            = 4
@@ -26,9 +30,9 @@ locals {
     phl                      = 16
     siac                     = 17
     tax                      = 19
-    taxandchancery_ut        = 20
     transportappeals         = 21
-    asylumsupport            = 22
+    taxandchancery_ut        = 22
+    asylumsupport            = 24
   }
 }
 
@@ -227,12 +231,16 @@ resource "aws_lb_listener_rule" "tribunals_lb_rule" {
   }
 }
 
-# Maintenance page - uncomment whenever a maintenance page is needed
+# Maintenance page - uncomment whenever a maintenance page is needed.
+# Most recently used for RST-cve-2026-105519's production OS patch
+# catch-up window (2026-12-11), disabled again once production was
+# confirmed patched and all ECS services healthy.
 # resource "aws_lb_listener_rule" "maintenance_page" {
+#   count        = local.is-production ? 1 : 0
 #   listener_arn = aws_lb_listener.tribunals_lb.arn
 #   priority     = 1
 
-# action {
+#   action {
 #     type = "fixed-response"
 #     fixed_response {
 #       content_type = "text/html"
@@ -246,7 +254,6 @@ resource "aws_lb_listener_rule" "tribunals_lb_rule" {
 # </head>
 # <body style="font-family:Arial,sans-serif;text-align:center;padding:40px;max-width:600px;margin:0 auto">
 #     <div style="background:#fff;padding:20px;border-radius:10px">
-#         <div style="font-size:48px">🔧</div>
 #         <h1>We'll be back soon!</h1>
 #         <p>We are currently performing scheduled maintenance to improve our services. We apologize for any inconvenience.</p>
 #         <p>Please check back shortly. Thank you for your patience.</p>

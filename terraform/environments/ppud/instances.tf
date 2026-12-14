@@ -675,7 +675,7 @@ resource "aws_instance" "s618358rgvw201" {
   instance_type          = "c5.large"
   source_dest_check      = true
   iam_instance_profile   = aws_iam_instance_profile.ec2_profile.id
-  vpc_security_group_ids = [aws_security_group.all["WAM-Web-Portal-Server-Security-Group"].id]
+  vpc_security_group_ids = [aws_security_group.wam_portal_no_traffic[0].id]
   subnet_id              = data.aws_subnet.private_subnets_a.id
 
   metadata_options {
@@ -684,9 +684,10 @@ resource "aws_instance" "s618358rgvw201" {
   }
 
   tags = {
-    Name        = "s618358rgvw201"
-    patch_group = "uat_win_patch"
-    backup      = true
+    Name                = "s618358rgvw201"
+    patch_group         = "excluded"
+    backup              = true
+    instance-scheduling = "skip-scheduling"
   }
 }
 

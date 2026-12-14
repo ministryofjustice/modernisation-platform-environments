@@ -37,6 +37,8 @@ locals {
       enable_s3_shared_bucket                    = true
       enable_ssm_command_monitoring              = true
       s3_iam_policies                            = ["EC2S3BucketWriteAndDeleteAccessPolicy"]
+      ssm_maintenance_window_run_commands        = ["install-windows-definition-updates", "patch-manager-run-patch-baseline-group1", "patch-manager-run-patch-baseline-group2"]
+      ssm_patch_baselines                        = ["RedHatPatchGroup1Baseline", "WindowsPatchGroup1Baseline", "WindowsPatchGroup2Baseline"]
     }
   }
 
