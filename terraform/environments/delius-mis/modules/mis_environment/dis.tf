@@ -110,6 +110,7 @@ module "dis_instance" {
     delius-environment = var.env_name
     computer-name      = "${var.dis_config.computer_name}-${count.index + 1}"
     domain-name        = var.environment_config.ad_domain_name
+    "Patch Group"      = "patchbods1"
     server-type        = "DeliusMisDis"
   }
 }
