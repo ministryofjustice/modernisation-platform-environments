@@ -46,8 +46,16 @@
       "ebsapps_swap_size": 20,
       "ebsapps_temp_size": 25,
       "ebs_snapshots_ebsapps": [
-        { "swap": "snap-0d4c04684a201caa6", "temp": "snap-0dda9c1e6e5ccd70f", "home": "snap-028be221e8e6da3a9" },
-        { "swap": "snap-054b87524b2ab9e03", "temp": "snap-04e397cfd914674e8", "home": "snap-0b1258548529d2160" }
+        {
+          "swap": "snap-0d4c04684a201caa6",
+          "temp": "snap-0dda9c1e6e5ccd70f",
+          "home": "snap-028be221e8e6da3a9"
+        },
+        {
+          "swap": "snap-054b87524b2ab9e03",
+          "temp": "snap-04e397cfd914674e8",
+          "home": "snap-0b1258548529d2160"
+        }
       ],
 
       "lz_aws_workspace_nonprod_prod": "10.200.0.0/19",

@@ -197,7 +197,7 @@ data "aws_iam_policy_document" "user_terraform_plan_policy" {
   }
 }
 
-  
+
 data "aws_iam_policy_document" "user_terraform_apply_policy" {
   count = contains(keys(local.bu_all_accounts), terraform.workspace) && local.current_bu_live_account != null ? 1 : 0
 
@@ -227,7 +227,7 @@ data "aws_iam_policy_document" "user_terraform_apply_policy" {
     resources = local.current_bu_live_account != null ? ["arn:aws:s3:::${local.current_bu_live_account}-tf-state"] : []
   }
 
-    # Allow Terraform to acquire and release S3 locks
+  # Allow Terraform to acquire and release S3 locks
   statement {
     sid    = "TerraformStateLockfileAccess"
     effect = "Allow"
