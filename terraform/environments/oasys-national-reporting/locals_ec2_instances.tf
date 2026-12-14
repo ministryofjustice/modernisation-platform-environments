@@ -146,7 +146,7 @@ locals {
         component          = "onr_bods"
         os-type            = "Windows"
         "Patch Group"      = "patchgroup1"
-        run-patch-baseline = ["weekly"]
+        run-patch-baseline = "weekly"
         server-type        = "Bods"
         update-ssm-agent   = "patchgroup1"
       }
