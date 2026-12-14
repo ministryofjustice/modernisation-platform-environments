@@ -6,6 +6,6 @@ variable "maintenance_mode" {
 
 variable "maintenance_mode_message" {
   type        = string
-  default     = "This service is currently unavailable. We are working to restore it as soon as possible. Please try again later."
+  default     = "This service is currently unavailable. We are working to restore it as soon as possible."
   description = "Plain-text message displayed on the WAF maintenance page."
 }
