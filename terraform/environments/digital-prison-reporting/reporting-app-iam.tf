@@ -387,7 +387,10 @@ data "aws_iam_policy_document" "reporting_app_assume" {
   for_each = local.reporting_apps
 
   statement {
-    actions = ["sts:AssumeRole"]
+    actions = [
+      "sts:AssumeRole",
+      "sts:TagSession"
+    ]
 
     principals {
       type        = "AWS"
