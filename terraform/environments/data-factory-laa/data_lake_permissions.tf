@@ -1,3 +1,8 @@
+locals {
+  # Database created outside of data-lake.tf (currently only by the DMS module)
+  external_databases = ["data-claims"]
+}
+
 resource "aws_lakeformation_permissions" "data_engineer_access_db" {
   for_each = toset(local.environments[local.environment].lakeformation_admins)
   permissions = [
@@ -66,7 +71,10 @@ resource "aws_lakeformation_permissions" "data_engineer_pda_raw_table" {
 
 # Access for CaDeT role (Used by Airflow)
 resource "aws_lakeformation_permissions" "airflow_dbs" {
-  for_each    = toset([for db in local.databases : db if db != "aws-athena-query-results"])
+  for_each = toset(concat(
+    [for db in local.databases : db if db != "aws-athena-query-results"],
+    local.external_databases
+  ))
   permissions = ["CREATE_TABLE", "ALTER", "DROP", "DESCRIBE"]
   principal   = module.cadet_role.role_arn
 
@@ -78,7 +86,10 @@ resource "aws_lakeformation_permissions" "airflow_dbs" {
 }
 
 resource "aws_lakeformation_permissions" "airflow_tables" {
-  for_each    = toset([for db in local.databases : db if db != "aws-athena-query-results"])
+  for_each = toset(concat(
+    [for db in local.databases : db if db != "aws-athena-query-results"],
+    local.external_databases
+  ))
   permissions = ["SELECT", "INSERT", "DELETE", "ALTER", "DROP", "DESCRIBE"]
   principal   = module.cadet_role.role_arn
 
