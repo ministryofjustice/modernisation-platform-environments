@@ -49,6 +49,8 @@ Modernisation Platform
 
 ### **Automatic alerts:**
 
+When `maintenance_mode` is enabled (the default), the portal and PRTG WAFs return HTTP 503 with the text from `maintenance_mode_message`. This includes requests from allowlisted PRTG clients, so HTTP monitoring may alert. Set `maintenance_mode` to `false` and deploy the configuration to restore normal access rules for both endpoints.
+
 <!-- List, briefly, problems (or types of problem) that will automatically alert your team when they occur. -->
 
 ### **Impact of an outage:**
