@@ -427,11 +427,34 @@ locals {
       "production.reporting.oasys.service.justice.gov.uk" = {
       }
     }
+
     secretsmanager_secrets = {
       "/sap/bods/pd"             = local.secretsmanager_secrets.bods
       "/sap/bip/pd"              = local.secretsmanager_secrets.bip
       "/oracle/database/PDBOSYS" = local.secretsmanager_secrets.db
       "/oracle/database/PDBOAUD" = local.secretsmanager_secrets.db
+    }
+
+    ssm_maintenance_window_run_commands = {
+      "patch-manager-run-patch-baseline-group1" = merge(module.baseline_presets.ssm_maintenance_window_run_commands["patch-manager-run-patch-baseline-group1"], {
+        schedule = "cron(00 15 ? * WED *)"
+      })
+      "patch-manager-run-patch-baseline-group2" = merge(module.baseline_presets.ssm_maintenance_window_run_commands["patch-manager-run-patch-baseline-group1"], {
+        schedule = "cron(000 15 ? * THU *)"
+      })
+    }
+
+    ssm_patch_baselines = {
+      RedHatPatchGroup1Baseline = merge(module.baseline_presets.ssm_patch_baselines["RedHatPatchGroup1Baseline"], {
+        rule1_approve_after_days = null
+        rule1_approve_until_date = "2026-11-04"
+      })
+      WindowsPatchGroup1Baseline = merge(module.baseline_presets.ssm_patch_baselines["WindowsPatchGroup1Baseline"], {
+        rule1_approve_after_days = 14
+      })
+      WindowsPatchGroup2Baseline = merge(module.baseline_presets.ssm_patch_baselines["WindowsPatchGroup2Baseline"], {
+        rule1_approve_after_days = 15
+      })
     }
   }
 }
