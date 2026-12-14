@@ -48,6 +48,8 @@ module "environment_stage" {
 
   create_backup_role = false # since already created in stage
 
+  ssm_patching = local.ssm_patching_stage
+
   tags = local.tags
 
   db_backup_config = local.db_backup_config_stage
@@ -101,6 +103,8 @@ module "environment_preproduction" {
   pagerduty_integration_key = local.pagerduty_integration_key
 
   create_backup_role = true
+
+  ssm_patching = local.ssm_patching_preprod
 
   tags = local.tags
 

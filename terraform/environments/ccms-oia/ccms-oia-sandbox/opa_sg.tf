@@ -1,9 +1,10 @@
 # OPAHUB Load Balancer Security Group
 
 resource "aws_security_group" "opahub_load_balancer" {
+  count       = local.is-development ? 1 : 0
   name_prefix = "${local.opa_app_name}-load-balancer-sg"
   description = "Controls access to ${local.opa_app_name} lb"
-  vpc_id      = data.aws_vpc.shared.id
+  vpc_id      = data.aws_vpc.shared[0].id
 
   tags = merge(local.tags,
     { Name = lower(format("%s-lb-sg", local.opa_app_name)) }
@@ -13,7 +14,7 @@ resource "aws_security_group" "opahub_load_balancer" {
 # # Temp only for DEV
 resource "aws_vpc_security_group_ingress_rule" "alb_ingress_7001_all" {
   count             = local.is-development ? 1 : 0
-  security_group_id = aws_security_group.opahub_load_balancer.id
+  security_group_id = aws_security_group.opahub_load_balancer[0].id
   cidr_ipv4         = local.application_data.accounts[local.environment].aws_workspace
   ip_protocol       = "tcp"
   from_port         = 7001
@@ -23,8 +24,8 @@ resource "aws_vpc_security_group_ingress_rule" "alb_ingress_7001_all" {
 
 # Temp only for Pre Production
 resource "aws_vpc_security_group_ingress_rule" "alb_ingress_7001_preproduction_all" {
-  count             = local.is-preproduction ? 1 : 0
-  security_group_id = aws_security_group.opahub_load_balancer.id
+  count             = local.is-development ? (local.is-preproduction ? 1 : 0) : 0
+  security_group_id = aws_security_group.opahub_load_balancer[0].id
   cidr_ipv4         = local.application_data.accounts[local.environment].aws_workspace
   ip_protocol       = "tcp"
   from_port         = 7001
@@ -33,7 +34,8 @@ resource "aws_vpc_security_group_ingress_rule" "alb_ingress_7001_preproduction_a
 }
 
 resource "aws_vpc_security_group_ingress_rule" "alb_ingress_443_workspace" {
-  security_group_id = aws_security_group.opahub_load_balancer.id
+  count             = local.is-development ? 1 : 0
+  security_group_id = aws_security_group.opahub_load_balancer[0].id
   description       = "HTTPS from AWS Workspaces"
   ip_protocol       = "tcp"
   from_port         = 443
@@ -42,29 +44,32 @@ resource "aws_vpc_security_group_ingress_rule" "alb_ingress_443_workspace" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "alb_egress_oia_ecs" {
-  security_group_id            = aws_security_group.opahub_load_balancer.id
+  count                        = local.is-development ? 1 : 0
+  security_group_id            = aws_security_group.opahub_load_balancer[0].id
   description                  = "Allow ALB egress to OIA EC2 instances on ephemeral ports"
   ip_protocol                  = "tcp"
   from_port                    = local.application_data.accounts[local.environment].opa_server_port
   to_port                      = local.application_data.accounts[local.environment].opa_ssl_port
-  referenced_security_group_id = aws_security_group.ecs_tasks_opa.id
+  referenced_security_group_id = aws_security_group.ecs_tasks_opa[0].id
 }
 
 resource "aws_vpc_security_group_egress_rule" "alb_egress_oia_ecs_health_check" {
-  security_group_id            = aws_security_group.opahub_load_balancer.id
+  count                        = local.is-development ? 1 : 0
+  security_group_id            = aws_security_group.opahub_load_balancer[0].id
   description                  = "Allow ALB egress to OIA EC2 instances on ephemeral ports"
   ip_protocol                  = "tcp"
   from_port                    = local.application_data.accounts[local.environment].opa_health_check_port
   to_port                      = local.application_data.accounts[local.environment].opa_health_check_port
-  referenced_security_group_id = aws_security_group.ecs_tasks_opa.id
+  referenced_security_group_id = aws_security_group.ecs_tasks_opa[0].id
 }
 
 # Container Security Group
 
 resource "aws_security_group" "ecs_tasks_opa" {
+  count       = local.is-development ? 1 : 0
   name_prefix = "${local.opa_app_name}-ecs-tasks-security-group"
   description = "Controls access to ${local.opa_app_name} containers"
-  vpc_id      = data.aws_vpc.shared.id
+  vpc_id      = data.aws_vpc.shared[0].id
 
   tags = merge(local.tags,
     { Name = lower(format("%s-task-sg", local.opa_app_name)) }
@@ -72,8 +77,9 @@ resource "aws_security_group" "ecs_tasks_opa" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "ecs_tasks_opa_ingress" {
-  security_group_id            = aws_security_group.ecs_tasks_opa.id
-  referenced_security_group_id = aws_security_group.opahub_load_balancer.id
+  count                        = local.is-development ? 1 : 0
+  security_group_id            = aws_security_group.ecs_tasks_opa[0].id
+  referenced_security_group_id = aws_security_group.opahub_load_balancer[0].id
   ip_protocol                  = "tcp"
   from_port                    = local.application_data.accounts[local.environment].opa_server_port
   to_port                      = local.application_data.accounts[local.environment].opa_server_port
@@ -81,8 +87,9 @@ resource "aws_vpc_security_group_ingress_rule" "ecs_tasks_opa_ingress" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "ecs_tasks_opa_ingress_ssl" {
-  security_group_id            = aws_security_group.ecs_tasks_opa.id
-  referenced_security_group_id = aws_security_group.opahub_load_balancer.id
+  count                        = local.is-development ? 1 : 0
+  security_group_id            = aws_security_group.ecs_tasks_opa[0].id
+  referenced_security_group_id = aws_security_group.opahub_load_balancer[0].id
   ip_protocol                  = "tcp"
   from_port                    = local.application_data.accounts[local.environment].opa_ssl_port
   to_port                      = local.application_data.accounts[local.environment].opa_ssl_port
@@ -90,8 +97,9 @@ resource "aws_vpc_security_group_ingress_rule" "ecs_tasks_opa_ingress_ssl" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "ecs_tasks_opa_ingress_health_check" {
-  security_group_id            = aws_security_group.ecs_tasks_opa.id
-  referenced_security_group_id = aws_security_group.opahub_load_balancer.id
+  count                        = local.is-development ? 1 : 0
+  security_group_id            = aws_security_group.ecs_tasks_opa[0].id
+  referenced_security_group_id = aws_security_group.opahub_load_balancer[0].id
   ip_protocol                  = "tcp"
   from_port                    = local.application_data.accounts[local.environment].opa_health_check_port
   to_port                      = local.application_data.accounts[local.environment].opa_health_check_port
@@ -107,12 +115,12 @@ resource "aws_vpc_security_group_ingress_rule" "ecs_tasks_opa_ingress_health_che
 # }
 
 resource "aws_vpc_security_group_egress_rule" "ecs_tasks_opa_egress_vpce" {
-  for_each = toset([
-    data.aws_subnet.vpce_subnets_a.cidr_block,
-    data.aws_subnet.vpce_subnets_b.cidr_block,
-    data.aws_subnet.vpce_subnets_c.cidr_block,
-  ])
-  security_group_id = aws_security_group.ecs_tasks_opa.id
+  for_each = local.is-development ? toset([
+    data.aws_subnet.vpce_subnets_a[0].cidr_block,
+    data.aws_subnet.vpce_subnets_b[0].cidr_block,
+    data.aws_subnet.vpce_subnets_c[0].cidr_block,
+  ]) : toset([])
+  security_group_id = aws_security_group.ecs_tasks_opa[0].id
   description       = "Allow egress to VPC endpoints (logs/ecs/secrets)"
   ip_protocol       = "tcp"
   from_port         = 443
@@ -121,21 +129,22 @@ resource "aws_vpc_security_group_egress_rule" "ecs_tasks_opa_egress_vpce" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "ecs_tasks_opa_egress_s3" {
-  security_group_id = aws_security_group.ecs_tasks_opa.id
+  count             = local.is-development ? 1 : 0
+  security_group_id = aws_security_group.ecs_tasks_opa[0].id
   description       = "Allow S3 access via gateway endpoint (prefix list)"
   ip_protocol       = "tcp"
   from_port         = 443
   to_port           = 443
-  prefix_list_id    = data.aws_prefix_list.s3.id
+  prefix_list_id    = data.aws_prefix_list.s3[0].id
 }
 
 resource "aws_vpc_security_group_egress_rule" "ecs_tasks_opa_egress_443" {
-  for_each = toset([
-    data.aws_subnet.private_subnets_a.cidr_block,
-    data.aws_subnet.private_subnets_b.cidr_block,
-    data.aws_subnet.private_subnets_c.cidr_block,
-  ])
-  security_group_id = aws_security_group.ecs_tasks_opa.id
+  for_each = local.is-development ? toset([
+    data.aws_subnet.private_subnets_a[0].cidr_block,
+    data.aws_subnet.private_subnets_b[0].cidr_block,
+    data.aws_subnet.private_subnets_c[0].cidr_block,
+  ]) : toset([])
+  security_group_id = aws_security_group.ecs_tasks_opa[0].id
   description       = "HTTPS"
   ip_protocol       = "tcp"
   from_port         = 443
@@ -144,12 +153,12 @@ resource "aws_vpc_security_group_egress_rule" "ecs_tasks_opa_egress_443" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "ecs_tasks_opa_egress_mysql" {
-  for_each = toset([
-    data.aws_subnet.data_subnets_a.cidr_block,
-    data.aws_subnet.data_subnets_b.cidr_block,
-    data.aws_subnet.data_subnets_c.cidr_block,
-  ])
-  security_group_id = aws_security_group.ecs_tasks_opa.id
+  for_each = local.is-development ? toset([
+    data.aws_subnet.data_subnets_a[0].cidr_block,
+    data.aws_subnet.data_subnets_b[0].cidr_block,
+    data.aws_subnet.data_subnets_c[0].cidr_block,
+  ]) : toset([])
+  security_group_id = aws_security_group.ecs_tasks_opa[0].id
   description       = "MySQL"
   ip_protocol       = "tcp"
   from_port         = 3306
@@ -158,12 +167,12 @@ resource "aws_vpc_security_group_egress_rule" "ecs_tasks_opa_egress_mysql" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "ecs_tasks_opa_egress_1521" {
-  for_each = toset([
-    data.aws_subnet.data_subnets_a.cidr_block,
-    data.aws_subnet.data_subnets_b.cidr_block,
-    data.aws_subnet.data_subnets_c.cidr_block,
-  ])
-  security_group_id = aws_security_group.ecs_tasks_opa.id
+  for_each = local.is-development ? toset([
+    data.aws_subnet.data_subnets_a[0].cidr_block,
+    data.aws_subnet.data_subnets_b[0].cidr_block,
+    data.aws_subnet.data_subnets_c[0].cidr_block,
+  ]) : toset([])
+  security_group_id = aws_security_group.ecs_tasks_opa[0].id
   description       = "Allow egress to protected subnets"
   ip_protocol       = "tcp"
   from_port         = 1521
@@ -172,12 +181,12 @@ resource "aws_vpc_security_group_egress_rule" "ecs_tasks_opa_egress_1521" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "ecs_tasks_opa_egress_1522" {
-  for_each = toset([
-    data.aws_subnet.data_subnets_a.cidr_block,
-    data.aws_subnet.data_subnets_b.cidr_block,
-    data.aws_subnet.data_subnets_c.cidr_block,
-  ])
-  security_group_id = aws_security_group.ecs_tasks_opa.id
+  for_each = local.is-development ? toset([
+    data.aws_subnet.data_subnets_a[0].cidr_block,
+    data.aws_subnet.data_subnets_b[0].cidr_block,
+    data.aws_subnet.data_subnets_c[0].cidr_block,
+  ]) : toset([])
+  security_group_id = aws_security_group.ecs_tasks_opa[0].id
   description       = "Allow egress to protected subnets on port 1522"
   ip_protocol       = "tcp"
   from_port         = 1522
@@ -198,9 +207,10 @@ resource "aws_vpc_security_group_egress_rule" "ecs_tasks_opa_egress_1522" {
 # RDS Security Group
 
 resource "aws_security_group" "opahub_db" {
+  count       = local.is-development ? 1 : 0
   name        = "${local.opa_app_name}-mysql-db"
   description = "Allow MySQL DB inbound traffic"
-  vpc_id      = data.aws_vpc.shared.id
+  vpc_id      = data.aws_vpc.shared[0].id
 
   tags = merge(local.tags,
     { Name = lower(format("%s-mysql-sg", local.opa_app_name)) }
@@ -209,7 +219,8 @@ resource "aws_security_group" "opahub_db" {
 
 # Ingress from AWS Workspaces
 resource "aws_vpc_security_group_ingress_rule" "opahub_db_ingress_workspaces" {
-  security_group_id = aws_security_group.opahub_db.id
+  count             = local.is-development ? 1 : 0
+  security_group_id = aws_security_group.opahub_db[0].id
   cidr_ipv4         = local.application_data.accounts[local.environment].aws_workspace
   ip_protocol       = "tcp"
   from_port         = 3306
@@ -219,8 +230,9 @@ resource "aws_vpc_security_group_ingress_rule" "opahub_db_ingress_workspaces" {
 
 # Ingress from ECS Cluster
 resource "aws_vpc_security_group_ingress_rule" "opahub_db_ingress_ecs" {
-  security_group_id            = aws_security_group.opahub_db.id
-  referenced_security_group_id = aws_security_group.ecs_tasks_opa.id
+  count                        = local.is-development ? 1 : 0
+  security_group_id            = aws_security_group.opahub_db[0].id
+  referenced_security_group_id = aws_security_group.ecs_tasks_opa[0].id
   ip_protocol                  = "tcp"
   from_port                    = 3306
   to_port                      = 3306

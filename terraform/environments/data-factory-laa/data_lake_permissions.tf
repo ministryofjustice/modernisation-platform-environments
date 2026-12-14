@@ -101,13 +101,14 @@ resource "aws_lakeformation_permissions" "airflow_tables" {
   depends_on = [module.databases, module.cadet_role]
 }
 
-
 resource "aws_lakeformation_permissions" "airflow_data_location" {
+  for_each = module.data_lake_buckets
+
   permissions = ["DATA_LOCATION_ACCESS"]
   principal   = module.cadet_role.role_arn
 
   data_location {
-    arn = module.data_lake_buckets["derived"].bucket.arn
+    arn = each.value.bucket.arn
   }
 
   depends_on = [module.cadet_role]
@@ -116,7 +117,7 @@ resource "aws_lakeformation_permissions" "airflow_data_location" {
 # Remove after the double underscore db naming has been implemented.
 # Delete laa database once new databases have been created for the models
 resource "aws_lakeformation_permissions" "airflow_laa_db" {
-  count       = local.is-test ? 1 : 0
+  count       = local.is-test || local.is-preproduction ? 1 : 0
   permissions = ["CREATE_TABLE", "ALTER", "DROP", "DESCRIBE"]
   principal   = module.cadet_role.role_arn
 
@@ -128,7 +129,7 @@ resource "aws_lakeformation_permissions" "airflow_laa_db" {
 }
 
 resource "aws_lakeformation_permissions" "airflow_laa_tables" {
-  count       = local.is-test ? 1 : 0
+  count       = local.is-test || local.is-preproduction ? 1 : 0
   permissions = ["SELECT", "INSERT", "DELETE", "ALTER", "DROP", "DESCRIBE"]
   principal   = module.cadet_role.role_arn
 
