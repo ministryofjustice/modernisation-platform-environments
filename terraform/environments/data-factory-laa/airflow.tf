@@ -6,7 +6,7 @@ module "cadet_role" {
   source = "./modules/cadet-role"
 
   identity_provider_arn = module.airflow_oidc.oidc_arn
-  extra_role_arns       = local.environments[local.environment].lakeformation_admins
+  //extra_role_arns       = local.environments[local.environment].lakeformation_admins
   athena_workgroup_arn  = aws_athena_workgroup.laa.arn
   dbt_target_buckets = [
     for k, m in module.data_lake_buckets : m.bucket.id
