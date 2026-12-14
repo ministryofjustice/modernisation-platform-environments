@@ -1,10 +1,12 @@
 module "waf" {
-  # v2.2.0 supports per-rule overrides so we can block CVE-2026-142748 without enabling blocking for the entire Windows rule group.
-  source                   = "git::https://github.com/ministryofjustice/modernisation-platform-terraform-aws-waf?ref=c1bc86d18d582a1dbac6e573a6fb4dd81bf376e2" # v2.2.0
+  # v2.2.5 supports maintenance mode and per-rule overrides for the Windows rule group.
+  source                   = "git::https://github.com/ministryofjustice/modernisation-platform-terraform-aws-waf?ref=af3a99d679c29dec7c18bef8d416ae39c5c69655" # v2.2.5
   enable_ddos_protection   = true
   ddos_rate_limit          = 3000
   block_non_uk_traffic     = true
   associated_resource_arns = [aws_lb.waf_lb.arn]
+  enable_maintenance_mode  = var.maintenance_mode
+  maintenance_mode_message = var.maintenance_mode_message
 
   providers = {
     aws                        = aws
