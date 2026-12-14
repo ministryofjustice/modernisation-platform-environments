@@ -2,14 +2,14 @@ terraform {
   required_providers {
     archive = {
       source  = "hashicorp/archive"
-      version = "~> 2.4"
+      version = "2.8.1"
     }
     aws = {
-      version = "~> 5.0, != 5.86.0"
+      version = "6.75.0"
       source  = "hashicorp/aws"
     }
     http = {
-      version = "~> 3.0"
+      version = "3.6.3"
       source  = "hashicorp/http"
     }
   }

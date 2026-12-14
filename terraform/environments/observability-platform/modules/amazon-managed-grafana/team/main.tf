@@ -1,7 +1,7 @@
 resource "grafana_team" "this" {
   name = var.name
   team_sync {
-    groups = [data.aws_identitystore_group.this.id]
+    groups = [{ for group in data.aws_identitystore_groups.this.groups : group.display_name => group.group_id }[var.identity_centre_team]]
   }
 }
 

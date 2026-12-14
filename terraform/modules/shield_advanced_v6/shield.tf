@@ -188,6 +188,44 @@ resource "aws_wafv2_web_acl" "main" {
       }
     }
   }
+  dynamic "rule" {
+    for_each = var.managed_rule_groups
+    content {
+      name     = rule.value["name"]
+      priority = rule.value["priority"]
+      override_action {
+        none {}
+      }
+      statement {
+        managed_rule_group_statement {
+          name        = rule.value["name"]
+          vendor_name = rule.value["vendor_name"]
+          version     = rule.value["version"]
+          dynamic "rule_action_override" {
+            for_each = rule.value["rule_action_overrides"]
+            content {
+              name = rule_action_override.key
+              action_to_use {
+                dynamic "block" {
+                  for_each = rule_action_override.value == "block" ? [1] : []
+                  content {}
+                }
+                dynamic "count" {
+                  for_each = rule_action_override.value == "count" ? [1] : []
+                  content {}
+                }
+              }
+            }
+          }
+        }
+      }
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = rule.value["name"]
+        sampled_requests_enabled   = true
+      }
+    }
+  }
 }
 
 resource "aws_cloudwatch_log_group" "waf" {

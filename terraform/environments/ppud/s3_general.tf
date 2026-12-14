@@ -309,6 +309,18 @@ resource "aws_s3_bucket_policy" "s3_general" {
             AWS = local.cross_account_principals[each.key]
           }
         }
+      ] : [],
+      # ELBAccessLogs - load balancer access logs are written to the log buckets under alb-logs/
+      each.value.is_log_bucket ? [
+        {
+          Sid      = "ELBAccessLogs"
+          Effect   = "Allow"
+          Action   = "s3:PutObject"
+          Resource = "${aws_s3_bucket.s3_general[each.key].arn}/alb-logs/*"
+          Principal = {
+            AWS = data.aws_elb_service_account.main.arn
+          }
+        }
       ] : []
     )
   })
