@@ -220,7 +220,7 @@ resource "aws_security_group_rule" "alb_managed_egress_managed_http_lb" {
   protocol                 = "tcp"
   from_port                = 80
   to_port                  = 80
-  source_security_group_id = aws_security_group.alb_managed.id
+  source_security_group_id = aws_security_group.alb_http_managed.id
 }
 
 #--ECS Tasks Admin
