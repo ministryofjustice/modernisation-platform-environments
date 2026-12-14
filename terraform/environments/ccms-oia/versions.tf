@@ -1,24 +1,20 @@
 terraform {
   required_providers {
     aws = {
-      version = "~> 6.0"
+      version = "6.75.0"
       source  = "hashicorp/aws"
     }
     http = {
-      version = "~> 3.0"
+      version = "3.6.3"
       source  = "hashicorp/http"
     }
     archive = {
       source  = "hashicorp/archive"
-      version = "2.7.1"
+      version = "2.8.1"
     }
     random = {
       source  = "hashicorp/random"
-      version = "3.7.2"
-    }
-    template = {
-      version = "~> 2.2"
-      source  = "hashicorp/template"
+      version = "3.9.1"
     }
   }
   required_version = "~> 1.0"

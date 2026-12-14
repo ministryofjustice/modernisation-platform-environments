@@ -4,20 +4,20 @@ locals {
   # set of patches are applied to both patchgroup1 and patchgroup2
   patch_baselines_approve_after_days = {
     development = {
-      patchgroup1 = 7 # Tue
-      patchgroup2 = 9 # Thu
+      patchgroup1 = 6 # Tue (to pick up Patch-Tuesday from previous week)
+      patchgroup2 = 8 # Thu
     }
     test = {
-      patchgroup1 = 7 # Tue
-      patchgroup2 = 9 # Thu
+      patchgroup1 = 6 # Tue
+      patchgroup2 = 8 # Thu
     }
     preproduction = {
-      patchgroup1 = 13 # Mon (patches will have spent 1 week in dev/test)
-      patchgroup2 = 16 # Thu
+      patchgroup1 = 7 # Wed
+      patchgroup2 = 8 # Thu
     }
     production = {
-      patchgroup1 = 21 # Tue (patches will have spent 2 weeks in dev/test and 1 week in preprod)
-      patchgroup2 = 22 # Wed
+      patchgroup1 = 13 # Tue (patches will have spent 1 week in lower environments)
+      patchgroup2 = 15 # Thu
     }
   }
 
@@ -45,7 +45,7 @@ locals {
     }
     preproduction = {
       install-windows-definition-updates          = "cron(00 7 ? * * *)"
-      patch-manager-run-patch-baseline-group1     = "cron(30 7 ? * MON *)"
+      patch-manager-run-patch-baseline-group1     = "cron(30 7 ? * WED *)"
       patch-manager-run-patch-baseline-group2     = "cron(30 7 ? * THU *)"
       update-ssm-agent-patchgroup1                = "cron(00 12 ? * TUE *)"
       update-ssm-agent-patchgroup2                = "cron(00 12 ? * WED *)"
@@ -55,8 +55,8 @@ locals {
     }
     production = {
       install-windows-definition-updates          = "cron(00 20 ? * * *)"
-      patch-manager-run-patch-baseline-group1     = "cron(30 22 ? * TUE *)"
-      patch-manager-run-patch-baseline-group2     = "cron(30 22 ? * WED *)"
+      patch-manager-run-patch-baseline-group1     = "cron(00 03 ? * TUE *)"
+      patch-manager-run-patch-baseline-group2     = "cron(00 03 ? * THU *)"
       update-ssm-agent-patchgroup1                = "cron(00 18 ? * WED *)"
       update-ssm-agent-patchgroup2                = "cron(00 18 ? * THU *)"
       update-configuration-management-daily       = "cron(30 18 ? * * *)"
@@ -354,6 +354,13 @@ locals {
       }
     }
     WindowsPatchGroup1Baseline = {
+      # Emergency overrides to bypass the 13-day approval delay for Dec 2026 zero-days.
+      # Safe to remove after Dec 23, 2026 (once standard Patch Tuesday rules catch up).
+      approved_patches = [
+        "KB5143584", # Windows Server 2022 Dec 2026 OOB Cumulative Update (fixes CVE-2026-105519 & IIS2Bleed / CVE-2026-145705; supersedes KB5133464)
+        "KB5137287", # .NET Framework 3.5 & 4.8 Dec 2026 Security Update (fixes NemesIIS / CVE-2026-142748)
+        "KB5137284", # .NET Framework 3.5 & 4.8.1 Dec 2026 Security Update (fixes NemesIIS / CVE-2026-142748)
+      ]
       description              = "Apply security, bugfixes and service packs to Windows instances"
       operating_system         = "WINDOWS"
       patch_group              = "patchgroup1"
@@ -366,6 +373,13 @@ locals {
       }
     }
     WindowsPatchGroup2Baseline = {
+      # Emergency overrides to bypass the 13-day approval delay for Dec 2026 zero-days.
+      # Safe to remove after Dec 23, 2026 (once standard Patch Tuesday rules catch up).
+      approved_patches = [
+        "KB5143584", # Windows Server 2022 Dec 2026 OOB Cumulative Update (fixes CVE-2026-105519 & IIS2Bleed / CVE-2026-145705; supersedes KB5133464)
+        "KB5137287", # .NET Framework 3.5 & 4.8 Dec 2026 Security Update (fixes NemesIIS / CVE-2026-142748)
+        "KB5137284", # .NET Framework 3.5 & 4.8.1 Dec 2026 Security Update (fixes NemesIIS / CVE-2026-142748)
+      ]
       description              = "Apply security, bugfixes and service packs to Windows instances"
       operating_system         = "WINDOWS"
       patch_group              = "patchgroup2"
