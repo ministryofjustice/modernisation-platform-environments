@@ -63,6 +63,7 @@ module "instance" {
     var.tags,
     { Name = "${var.account_info.application_name}-${var.env_name}-${var.db_suffix}-${local.instance_name_index}" },
     { server-type = var.server_type_tag },
+    { os-type = "linux" },
     { database = local.database_tag },
     { delius-environment = var.env_name },
     var.enable_platform_backups != null ? { "backup" = var.enable_platform_backups ? "true" : "false" } : {}
