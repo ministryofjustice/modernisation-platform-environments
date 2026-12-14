@@ -60,7 +60,13 @@ resource "aws_ecs_task_definition" "ecs_connector_task_definition" {
 
 # ECS Service for Connector
 
+moved {
+  from = aws_ecs_service.ecs_connector_service
+  to   = aws_ecs_service.ecs_connector_service[0]
+}
+
 resource "aws_ecs_service" "ecs_connector_service" {
+  count           = local.is-development ? 1 : 0
   name            = local.connector_app_name
   cluster         = aws_ecs_cluster.additional.id
   task_definition = aws_ecs_task_definition.ecs_connector_task_definition.arn
@@ -80,7 +86,7 @@ resource "aws_ecs_service" "ecs_connector_service" {
   # stalling with "insufficient resources" because there is no room to place
   # the new task revision alongside the old one.
   capacity_provider_strategy {
-    capacity_provider = aws_ecs_capacity_provider.capacity_provider_additional.name
+    capacity_provider = aws_ecs_capacity_provider.capacity_provider_additional[0].name
     weight            = 1
     base              = 1
   }

@@ -27,11 +27,17 @@ resource "aws_ecs_capacity_provider" "capacity_provider_main" {
   )
 }
 
+moved {
+  from = aws_ecs_capacity_provider.capacity_provider_additional
+  to   = aws_ecs_capacity_provider.capacity_provider_additional[0]
+}
+
 resource "aws_ecs_capacity_provider" "capacity_provider_additional" {
-  name = "${local.second_cluster_name}-capacity-provider"
+  count = local.is-development ? 1 : 0
+  name  = "${local.second_cluster_name}-capacity-provider"
 
   auto_scaling_group_provider {
-    auto_scaling_group_arn         = aws_autoscaling_group.additional_cluster_scaling_group.arn
+    auto_scaling_group_arn         = aws_autoscaling_group.additional_cluster_scaling_group[0].arn
     managed_termination_protection = "ENABLED"
 
     # Lets ECS automatically scale the ASG out (up to ec2_max_size) when

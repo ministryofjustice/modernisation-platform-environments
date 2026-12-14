@@ -78,7 +78,12 @@ resource "aws_autoscaling_group" "main_cluster_scaling_group" {
   }
 }
 
+moved {
+  from = aws_launch_template.ec2_launch_template_additional
+  to   = aws_launch_template.ec2_launch_template_additional[0]
+}
 resource "aws_launch_template" "ec2_launch_template_additional" {
+  count         = local.is-development ? 1 : 0
   name_prefix   = local.second_cluster_name
   image_id      = local.application_data.accounts[local.environment].conn_saa_ami_image_id
   instance_type = local.application_data.accounts[local.environment].ec2_instance_type
@@ -131,7 +136,13 @@ resource "aws_launch_template" "ec2_launch_template_additional" {
   )
 }
 
+moved {
+  from = aws_autoscaling_group.additional_cluster_scaling_group
+  to   = aws_autoscaling_group.additional_cluster_scaling_group[0]
+}
+
 resource "aws_autoscaling_group" "additional_cluster_scaling_group" {
+  count                 = local.is-development ? 1 : 0
   name                  = "${local.second_cluster_name}-auto-scaling-group"
   vpc_zone_identifier   = data.aws_subnets.shared-private.ids
   desired_capacity      = local.application_data.accounts[local.environment].additional_cluster_ec2_desired_capacity
@@ -140,7 +151,7 @@ resource "aws_autoscaling_group" "additional_cluster_scaling_group" {
   protect_from_scale_in = true
 
   launch_template {
-    id      = aws_launch_template.ec2_launch_template_additional.id
+    id      = aws_launch_template.ec2_launch_template_additional[0].id
     version = "$Latest"
   }
 
