@@ -4260,6 +4260,41 @@ data "aws_iam_policy_document" "merge_redrive_planner_policy_document" {
   }
 
   statement {
+    sid    = "ListCadtRunResults"
+    effect = "Allow"
+
+    actions = [
+      "s3:ListBucket",
+    ]
+
+    resources = [
+      module.s3-create-a-derived-table-bucket.bucket.arn,
+    ]
+
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+
+      values = [
+        "em_data_artefacts/${local.environment_shorthand}/run_artifacts/cadet-em-${local.environment_shorthand}/latest/target/run_results*",
+      ]
+    }
+  }
+
+  statement {
+    sid    = "ReadCadtRunResults"
+    effect = "Allow"
+
+    actions = [
+      "s3:GetObject",
+    ]
+
+    resources = [
+      "${module.s3-create-a-derived-table-bucket.bucket.arn}/em_data_artefacts/${local.environment_shorthand}/run_artifacts/cadet-em-${local.environment_shorthand}/latest/target/run_results*.json",
+    ]
+  }
+
+  statement {
     sid    = "ReadCadtActivity"
     effect = "Allow"
 

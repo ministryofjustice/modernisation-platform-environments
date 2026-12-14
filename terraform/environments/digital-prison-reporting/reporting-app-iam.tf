@@ -19,6 +19,7 @@ locals {
       athena_workgroup_arn = module.athena_workgroup_reporting_app["prisons"].arn
       athena_output_path   = local.reporting_app_athena_output_paths["prisons"]
       redshift_output_path = local.reporting_app_redshift_output_paths["prisons"]
+      secret_version       = aws_secretsmanager_secret_version.redshift_app_user["prisons"]
     }
     probation = {
       irsa_role_name       = local.application_data.accounts[local.environment].reporting_app_irsa_role_names.probation
@@ -27,6 +28,7 @@ locals {
       athena_workgroup_arn = module.athena_workgroup_reporting_app["probation"].arn
       athena_output_path   = local.reporting_app_athena_output_paths["probation"]
       redshift_output_path = local.reporting_app_redshift_output_paths["probation"]
+      secret_version       = aws_secretsmanager_secret_version.redshift_app_user["probation"]
     }
   }
 
@@ -387,7 +389,10 @@ data "aws_iam_policy_document" "reporting_app_assume" {
   for_each = local.reporting_apps
 
   statement {
-    actions = ["sts:AssumeRole"]
+    actions = [
+      "sts:AssumeRole",
+      "sts:TagSession"
+    ]
 
     principals {
       type        = "AWS"

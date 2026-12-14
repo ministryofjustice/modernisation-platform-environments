@@ -1,6 +1,7 @@
 # WAF FOR OPAHUB APP
 
 resource "aws_wafv2_ip_set" "opahub_waf_ip_set" {
+  count              = local.is-development ? 1 : 0
   name               = "${local.opa_app_name}-waf-ip-set"
   scope              = "REGIONAL"
   ip_address_version = "IPV4"
@@ -8,9 +9,9 @@ resource "aws_wafv2_ip_set" "opahub_waf_ip_set" {
 
   addresses = [
     local.application_data.accounts[local.environment].aws_workspace,
-    data.aws_subnet.private_subnets_a.cidr_block,
-    data.aws_subnet.private_subnets_b.cidr_block,
-    data.aws_subnet.private_subnets_c.cidr_block,
+    data.aws_subnet.private_subnets_a[0].cidr_block,
+    data.aws_subnet.private_subnets_b[0].cidr_block,
+    data.aws_subnet.private_subnets_c[0].cidr_block,
   ]
 
   tags = merge(local.tags,
@@ -21,7 +22,7 @@ resource "aws_wafv2_ip_set" "opahub_waf_ip_set" {
 
 # Web Deteminations Open only in Production - temporary restrict til we go live 
 resource "aws_wafv2_ip_set" "opahub_waf_ip_set_web_determinations" {
-  count              = local.is-production ? 1 : 0
+  count              = local.is-development ? (local.is-production ? 1 : 0) : 0
   name               = "${local.opa_app_name}-waf-ip-set-web-determinations"
   scope              = "REGIONAL"
   ip_address_version = "IPV4"
@@ -29,9 +30,9 @@ resource "aws_wafv2_ip_set" "opahub_waf_ip_set_web_determinations" {
 
   addresses = [
     local.application_data.accounts[local.environment].aws_workspace,
-    data.aws_subnet.private_subnets_a.cidr_block,
-    data.aws_subnet.private_subnets_b.cidr_block,
-    data.aws_subnet.private_subnets_c.cidr_block
+    data.aws_subnet.private_subnets_a[0].cidr_block,
+    data.aws_subnet.private_subnets_b[0].cidr_block,
+    data.aws_subnet.private_subnets_c[0].cidr_block
 
   ]
   # "172.31.192.0/18" # Secure Browser VPC
@@ -43,6 +44,7 @@ resource "aws_wafv2_ip_set" "opahub_waf_ip_set_web_determinations" {
 
 # Default block on the WAF for now - only allow trusted IPs above
 resource "aws_wafv2_web_acl" "opahub_web_acl" {
+  count       = local.is-development ? 1 : 0
   name        = "${local.opa_app_name}-web-acl"
   scope       = "REGIONAL"
   description = "AWS WAF Web ACL for opahub Application Load Balancer"
@@ -190,7 +192,7 @@ resource "aws_wafv2_web_acl" "opahub_web_acl" {
 
     statement {
       ip_set_reference_statement {
-        arn = aws_wafv2_ip_set.opahub_waf_ip_set.arn
+        arn = aws_wafv2_ip_set.opahub_waf_ip_set[0].arn
       }
     }
 
@@ -215,6 +217,7 @@ resource "aws_wafv2_web_acl" "opahub_web_acl" {
 
 # WAF Logging to CloudWatch
 resource "aws_cloudwatch_log_group" "opahub_waf_logs" {
+  count             = local.is-development ? 1 : 0
   name              = "aws-waf-logs-${local.opa_app_name}"
   retention_in_days = 180
 
@@ -224,12 +227,14 @@ resource "aws_cloudwatch_log_group" "opahub_waf_logs" {
 }
 
 resource "aws_wafv2_web_acl_logging_configuration" "opahub_waf_logging" {
-  log_destination_configs = [aws_cloudwatch_log_group.opahub_waf_logs.arn]
-  resource_arn            = aws_wafv2_web_acl.opahub_web_acl.arn
+  count                   = local.is-development ? 1 : 0
+  log_destination_configs = [aws_cloudwatch_log_group.opahub_waf_logs[0].arn]
+  resource_arn            = aws_wafv2_web_acl.opahub_web_acl[0].arn
 }
 
 # Associate the WAF with the OPAHUB Application Load Balancer
 resource "aws_wafv2_web_acl_association" "opahub_waf_association" {
-  resource_arn = aws_lb.opahub.arn
-  web_acl_arn  = aws_wafv2_web_acl.opahub_web_acl.arn
+  count        = local.is-development ? 1 : 0
+  resource_arn = aws_lb.opahub[0].arn
+  web_acl_arn  = aws_wafv2_web_acl.opahub_web_acl[0].arn
 }

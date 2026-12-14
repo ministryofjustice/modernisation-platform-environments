@@ -117,6 +117,7 @@ module "dfi_instance" {
   tags = {
     delius-environment = var.env_name
     domain-name        = var.environment_config.ad_domain_name
+    "Patch Group"      = "${var.env_name}bods1"
     server-type        = "MISDis"
   }
 }
