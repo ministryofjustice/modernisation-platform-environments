@@ -1,31 +1,3 @@
-data "template_file" "launch-template1" {
-  count    = local.ssogen_enabled ? 1 : 0
-  template = file("${path.module}/templates/ec2_user_data_ssogen.sh")
-  vars = {
-    hostname              = lower(format("ccms-%s-as1", local.application_name_ssogen))
-    mp_fqdn               = "${var.networking[0].business-unit}-${local.environment}.modernisation-platform.service.justice.gov.uk"
-    deploy_environment    = local.environment
-    DISKSARRAY            = local.disksmount_joined
-    EFS_MOUNT_POINT_ARRAY = local.efs_mount_points_joined
-    efs_id                = aws_efs_file_system.storage[count.index].id
-    seq                   = 1
-  }
-}
-
-data "template_file" "launch-template2" {
-  count    = local.ssogen_enabled ? 1 : 0
-  template = file("${path.module}/templates/ec2_user_data_ssogen.sh")
-  vars = {
-    hostname              = lower(format("ccms-%s-as2", local.application_name_ssogen))
-    mp_fqdn               = "${var.networking[0].business-unit}-${local.environment}.modernisation-platform.service.justice.gov.uk"
-    deploy_environment    = local.environment
-    DISKSARRAY            = local.disksmount_joined
-    EFS_MOUNT_POINT_ARRAY = local.efs_mount_points_joined
-    efs_id                = aws_efs_file_system.storage[count.index].id
-    seq                   = 2
-  }
-}
-
 resource "aws_launch_template" "ssogen-ec2-launch-template-primary" {
   count                  = local.ssogen_enabled ? 1 : 0
   name_prefix            = local.application_name_ssogen
@@ -95,7 +67,15 @@ resource "aws_launch_template" "ssogen-ec2-launch-template-primary" {
       kms_key_id            = aws_kms_key.ssogen_kms_key[count.index].arn
     }
   }
-  user_data = base64encode(data.template_file.launch-template1[count.index].rendered)
+  user_data = base64encode(templatefile("${path.module}/templates/ec2_user_data_ssogen.sh", {
+    hostname              = lower(format("ccms-%s-as1", local.application_name_ssogen))
+    mp_fqdn               = "${var.networking[0].business-unit}-${local.environment}.modernisation-platform.service.justice.gov.uk"
+    deploy_environment    = local.environment
+    DISKSARRAY            = local.disksmount_joined
+    EFS_MOUNT_POINT_ARRAY = local.efs_mount_points_joined
+    efs_id                = aws_efs_file_system.storage[count.index].id
+    seq                   = 1
+  }))
 
   tag_specifications {
     resource_type = "instance"
@@ -196,7 +176,15 @@ resource "aws_launch_template" "ssogen-ec2-launch-template-secondary" {
     }
   }
 
-  user_data = base64encode(data.template_file.launch-template2[count.index].rendered)
+  user_data = base64encode(templatefile("${path.module}/templates/ec2_user_data_ssogen.sh", {
+    hostname              = lower(format("ccms-%s-as2", local.application_name_ssogen))
+    mp_fqdn               = "${var.networking[0].business-unit}-${local.environment}.modernisation-platform.service.justice.gov.uk"
+    deploy_environment    = local.environment
+    DISKSARRAY            = local.disksmount_joined
+    EFS_MOUNT_POINT_ARRAY = local.efs_mount_points_joined
+    efs_id                = aws_efs_file_system.storage[count.index].id
+    seq                   = 2
+  }))
 
   tag_specifications {
     resource_type = "instance"
