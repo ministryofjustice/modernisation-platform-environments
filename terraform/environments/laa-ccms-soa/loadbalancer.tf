@@ -176,7 +176,7 @@ resource "aws_lb_target_group" "managed_alb_http" {
     protocol            = "HTTP"
     path                = "/weblogic/ready"
     port                = 80
-    matcher             = "200"
+    matcher             = "200,301"
     interval            = 30
     timeout             = 5
     healthy_threshold   = 3
