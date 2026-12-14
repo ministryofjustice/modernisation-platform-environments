@@ -298,7 +298,7 @@ data "aws_iam_policy_document" "reporting_app_common" {
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
-      values = ["athena-spill", "athena-spill/*",]
+      values   = ["athena-spill", "athena-spill/*", ]
     }
   }
 
