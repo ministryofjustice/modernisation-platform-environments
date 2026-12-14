@@ -24,10 +24,6 @@ terraform {
       source  = "hashicorp/tls"
       version = "4.4.2"
     }
-    template = {
-      version = "2.2.0"
-      source  = "hashicorp/template"
-    }
   }
   required_version = "~> 1.10"
 }

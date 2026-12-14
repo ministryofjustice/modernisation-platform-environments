@@ -3,12 +3,14 @@
 # Assess Service Adaptor AWS Secrets
 
 resource "aws_secretsmanager_secret" "service_adaptor_secrets" {
+  count       = local.is-development ? 1 : 0
   name        = "${local.adaptor_app_name}-secrets"
   description = "Service Adaptor Application Secrets"
 }
 
 resource "aws_secretsmanager_secret_version" "service_adaptor_secrets" {
-  secret_id = aws_secretsmanager_secret.service_adaptor_secrets.id
+  count     = local.is-development ? 1 : 0
+  secret_id = aws_secretsmanager_secret.service_adaptor_secrets[0].id
   secret_string = jsonencode({
     "client_opa12assess_security_user_name"     = "",
     "client_opa12assess_security_user_password" = "",

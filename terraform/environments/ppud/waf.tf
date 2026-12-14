@@ -4,7 +4,8 @@
 
 locals {
   # associated_load_balancers_arns = local.environment != "production" ? [aws_lb.WAM-ALB.arn] : []
-  associated_load_balancers_arns = local.is-development || local.is-preproduction ? [aws_lb.WAM-ALB.arn] : []
+  # associated_load_balancers_arns = local.is-development || local.is-preproduction ? [aws_lb.WAM-ALB.arn] : []
+  associated_load_balancers_arns = local.is-development ? [aws_lb.WAM-ALB.arn, aws_lb.PPUD-ALB[0].arn] : local.is-preproduction ? [aws_lb.WAM-ALB.arn] : []
   # associated_load_balancers_arns = local.is-development || local.is-preproduction || local.is-production ? [aws_lb.WAM-ALB.arn] : []
 }
 

@@ -7,6 +7,7 @@
 # Certificate
 
 resource "aws_acm_certificate" "external" {
+  count                     = local.is-development ? 1 : 0
   validation_method         = "DNS"
   domain_name               = local.primary_domain
   subject_alternative_names = local.subject_alternative_names
@@ -23,7 +24,7 @@ resource "aws_acm_certificate" "external" {
 ## Validation Records
 
 resource "aws_route53_record" "external_validation_nonprod" {
-  count    = local.is-production ? 0 : length(local.modernisation_platform_validations)
+  count    = local.is-development ? length(local.modernisation_platform_validations) : 0
   provider = aws.core-vpc
 
   allow_overwrite = true
@@ -31,7 +32,7 @@ resource "aws_route53_record" "external_validation_nonprod" {
   records         = [local.modernisation_platform_validations[count.index].record]
   ttl             = 60
   type            = local.modernisation_platform_validations[count.index].type
-  zone_id         = data.aws_route53_zone.external.zone_id
+  zone_id         = data.aws_route53_zone.external[0].zone_id
 }
 
 # resource "aws_route53_record" "external_validation_prod" {
@@ -49,13 +50,13 @@ resource "aws_route53_record" "external_validation_nonprod" {
 ## Certificate Validation
 
 resource "aws_acm_certificate_validation" "external_nonprod" {
-  count = local.is-production ? 0 : 1
+  count = local.is-development ? 1 : 0
 
   depends_on = [
     aws_route53_record.external_validation_nonprod
   ]
 
-  certificate_arn         = aws_acm_certificate.external.arn
+  certificate_arn         = aws_acm_certificate.external[0].arn
   validation_record_fqdns = [for record in aws_route53_record.external_validation_nonprod : record.fqdn]
 
   timeouts {

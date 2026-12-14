@@ -15,6 +15,7 @@ data "aws_iam_policy_document" "connector_ecs_task_role" {
 
 # Connector ECS Task Role
 resource "aws_iam_role" "connector_ecs_task_role" {
+  count              = local.is-development ? 1 : 0
   name               = "${local.connector_app_name}-ecs-task-role"
   assume_role_policy = data.aws_iam_policy_document.connector_ecs_task_role.json
 

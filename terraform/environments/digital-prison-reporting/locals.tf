@@ -185,7 +185,7 @@ locals {
 
   # Redshift Expired External Table Remover Lambda
   lambda_redshift_table_expiry_enabled        = true
-  lambda_redshift_table_expiry_name           = "${local.project}-redshift-expired-external-table-remover"
+  lambda_redshift_table_expiry_name           = "${local.project}-redshift-expired-table-remover"
   lambda_redshift_table_expiry_runtime        = "java11"
   lambda_redshift_table_expiry_tracing        = "Active"
   lambda_redshift_table_expiry_handler        = "uk.gov.justice.digital.lambda.RedShiftTableExpiryLambda::handleRequest"

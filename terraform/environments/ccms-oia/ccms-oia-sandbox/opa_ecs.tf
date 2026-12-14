@@ -17,8 +17,9 @@
 # ECS Task Definition
 
 resource "aws_ecs_task_definition" "opahub" {
+  count                    = local.is-development ? 1 : 0
   family                   = "${local.opa_app_name}-task"
-  execution_role_arn       = aws_iam_role.ecs_task_execution_role.arn
+  execution_role_arn       = aws_iam_role.ecs_task_execution_role[0].arn
   network_mode             = "awsvpc"
   requires_compatibilities = ["EC2"]
 
@@ -43,16 +44,16 @@ resource "aws_ecs_task_definition" "opahub" {
       health_check_port   = local.application_data.accounts[local.environment].opa_health_check_port
       aws_region          = local.application_data.accounts[local.environment].aws_region
       container_version   = local.application_data.accounts[local.environment].opa_container_version
-      opahub_password     = "${aws_secretsmanager_secret.opahub_secrets.arn}:opahub_password::"
-      db_host             = aws_db_instance.opahub_db.endpoint
-      db_user             = "${aws_secretsmanager_secret.opahub_secrets.arn}:db_user::"
-      db_password         = "${aws_secretsmanager_secret.opahub_secrets.arn}:db_password::"
-      wl_user             = "${aws_secretsmanager_secret.opahub_secrets.arn}:wl_user::"
-      wl_password         = "${aws_secretsmanager_secret.opahub_secrets.arn}:wl_password::"
+      opahub_password     = "${aws_secretsmanager_secret.opahub_secrets[0].arn}:opahub_password::"
+      db_host             = aws_db_instance.opahub_db[0].endpoint
+      db_user             = "${aws_secretsmanager_secret.opahub_secrets[0].arn}:db_user::"
+      db_password         = "${aws_secretsmanager_secret.opahub_secrets[0].arn}:db_password::"
+      wl_user             = "${aws_secretsmanager_secret.opahub_secrets[0].arn}:wl_user::"
+      wl_password         = "${aws_secretsmanager_secret.opahub_secrets[0].arn}:wl_password::"
       wl_mem_args         = local.application_data.accounts[local.environment].wl_mem_args
-      secret_key          = "${aws_secretsmanager_secret.opahub_secrets.arn}:secret_key::"
-      keystore_password   = "${aws_secretsmanager_secret.opahub_secrets.arn}:keystore_password::"
-      truststore_password = "${aws_secretsmanager_secret.opahub_secrets.arn}:truststore_password::"
+      secret_key          = "${aws_secretsmanager_secret.opahub_secrets[0].arn}:secret_key::"
+      keystore_password   = "${aws_secretsmanager_secret.opahub_secrets[0].arn}:keystore_password::"
+      truststore_password = "${aws_secretsmanager_secret.opahub_secrets[0].arn}:truststore_password::"
       create_database     = local.application_data.accounts[local.environment].create_database
     }
   )
@@ -64,9 +65,10 @@ resource "aws_ecs_task_definition" "opahub" {
 
 # ECS Service
 resource "aws_ecs_service" "opahub" {
+  count           = local.is-development ? 1 : 0
   name            = local.opa_app_name
-  cluster         = aws_ecs_cluster.main.id
-  task_definition = aws_ecs_task_definition.opahub.arn
+  cluster         = aws_ecs_cluster.main[0].id
+  task_definition = aws_ecs_task_definition.opahub[0].arn
   desired_count   = local.application_data.accounts[local.environment].opa_app_count
 
 
@@ -82,7 +84,7 @@ resource "aws_ecs_service" "opahub" {
   # stalling with "insufficient resources" because there is no room to place
   # the new task revision alongside the old one.
   capacity_provider_strategy {
-    capacity_provider = aws_ecs_capacity_provider.capacity_provider_main.name
+    capacity_provider = aws_ecs_capacity_provider.capacity_provider_main[0].name
     weight            = 1
     base              = 1
   }
@@ -101,12 +103,12 @@ resource "aws_ecs_service" "opahub" {
   }
 
   network_configuration {
-    security_groups = [aws_security_group.ecs_tasks_opa.id]
-    subnets         = data.aws_subnets.shared-private.ids
+    security_groups = [aws_security_group.ecs_tasks_opa[0].id]
+    subnets         = data.aws_subnets.shared-private[0].ids
   }
 
   load_balancer {
-    target_group_arn = aws_lb_target_group.opahub_ssl_target_group.id
+    target_group_arn = aws_lb_target_group.opahub_ssl_target_group[0].id
     container_name   = "${local.opa_app_name}-container"
     container_port   = local.application_data.accounts[local.environment].opa_ssl_port
   }
