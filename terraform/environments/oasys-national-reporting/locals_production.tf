@@ -62,9 +62,6 @@ locals {
         instance = merge(local.ec2_instances.bods.instance, {
           instance_type           = "r6i.2xlarge"
           disable_api_termination = true
-          tags = merge(local.ec2_instances.bods.instance.tags, {
-            patch-manager = "weds1500"
-          })
         })
         tags = merge(local.ec2_instances.bods.tags, {
           oasys-national-reporting-environment = "pd"
@@ -90,9 +87,6 @@ locals {
         instance = merge(local.ec2_instances.bods.instance, {
           instance_type           = "r6i.2xlarge"
           disable_api_termination = true
-          tags = merge(local.ec2_instances.bods.instance.tags, {
-            patch-manager = "thurs1500"
-          })
         })
         tags = merge(local.ec2_instances.bods.tags, {
           oasys-national-reporting-environment = "pd"
@@ -405,20 +399,6 @@ locals {
           })
         })
       })
-    }
-
-    patch_manager = {
-      patch_schedules = {
-        weds1500  = "cron(00 15 ? * WED *)" # 3pm wed 
-        thurs1500 = "cron(00 15 ? * THU *)" # 3pm thu
-        manual    = "cron(00 21 31 2 ? *)"  # 9pm 31 feb e.g. impossible date to allow for manual patching of otherwise enrolled instances
-      }
-      maintenance_window_duration = 2 # 4 for prod
-      maintenance_window_cutoff   = 1 # 2 for prod
-      patch_classifications = {
-        REDHAT_ENTERPRISE_LINUX = ["Security", "Bugfix"]                                  # Linux Options=(Security,Bugfix,Enhancement,Recommended,Newpackage)
-        WINDOWS                 = ["SecurityUpdates", "CriticalUpdates", "UpdateRollups"] # Windows Options=CriticalUpdates,SecurityUpdates,DefinitionUpdates,Drivers,FeaturePacks,ServicePacks,Tools,UpdateRollups,Updates,Upgrades
-      }
     }
 
     route53_zones = {
