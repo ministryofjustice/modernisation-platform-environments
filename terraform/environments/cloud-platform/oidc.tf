@@ -538,8 +538,8 @@ data "aws_iam_policy_document" "github_actions_container_platform_identity_oidc_
 # Can read Terraform state in business unit accounts but cannot modify resources.
 # Trust relationship: assumes BU-level user-terraform-plan roles via cross-account.
 module "github_actions_cp3_user_terraform_oidc_role_plan" {
-    count = contains(keys(local.bu_all_accounts), terraform.workspace) ? 1 : 0
-  
+  count = contains(keys(local.bu_all_accounts), terraform.workspace) ? 1 : 0
+
 
   source              = "github.com/ministryofjustice/modernisation-platform-github-oidc-role?ref=b40748ec162b446f8f8d282f767a85b6501fd192" # v4.0.0
   github_repositories = ["ministryofjustice/container-platform-environments"]
@@ -558,8 +558,8 @@ module "github_actions_cp3_user_terraform_oidc_role_plan" {
 
 
 module "github_actions_cp3_user_terraform_oidc_role_apply" {
-    count = contains(keys(local.bu_all_accounts), terraform.workspace) ? 1 : 0
-  
+  count = contains(keys(local.bu_all_accounts), terraform.workspace) ? 1 : 0
+
   source              = "github.com/ministryofjustice/modernisation-platform-github-oidc-role?ref=b40748ec162b446f8f8d282f767a85b6501fd192" # v4.0.0
   github_repositories = ["ministryofjustice/container-platform-environments"]
   role_name           = "github-actions-cp3-user-terraform-apply"
@@ -571,6 +571,6 @@ module "github_actions_cp3_user_terraform_oidc_role_apply" {
     {
       "Name"          = "GitHub Actions CP3 User Terraform Apply Role"
       "business-unit" = local.current_business_unit
-        }
-      )
-  }
+    }
+  )
+}
