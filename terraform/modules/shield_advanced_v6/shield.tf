@@ -5,14 +5,14 @@ data "aws_iam_role" "srt_access" {
 data "external" "shield_protections" {
   program = [
     "bash", "-c",
-    "aws shield list-protections --output json | jq -c '.Protections | map({(.Id): (. | tostring)}) | add'"
+    "set -euo pipefail; aws shield list-protections --output json | jq -c '(.Protections // []) | map({(.Id): (. | tostring)}) | add // {}'"
   ]
 }
 
 data "external" "shield_waf" {
   program = [
     "bash", "-c",
-    "aws wafv2 list-web-acls --scope REGIONAL --output json | jq -c '[.WebACLs[] | select(.Name | startswith(\"FMManagedWebACL\"))] | sort_by(.Name) | .[0] | {arn: .ARN, name: .Name}'"
+    "set -euo pipefail; aws wafv2 list-web-acls --scope REGIONAL --output json | jq -c '[.WebACLs[] | select(.Name | startswith(\"FMManagedWebACL\"))] | sort_by(.Name) | .[0] | {arn: .ARN, name: .Name}'"
   ]
 }
 

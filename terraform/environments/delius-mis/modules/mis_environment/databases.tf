@@ -256,6 +256,17 @@ module "oracle_db_boe_shared" {
   }
 }
 
+resource "aws_vpc_security_group_ingress_rule" "data_factory_sandbox_oracle" {
+  count = var.env_name == "dev" ? 1 : 0
+
+  security_group_id = module.oracle_db_shared["mis-db"].security_group.id
+  cidr_ipv4         = var.environment_config.data_factory_sandbox_vpc_cidr
+  from_port         = 1521
+  to_port           = 1521
+  ip_protocol       = "tcp"
+  description       = "Allow Oracle access from Data Factory Sandbox VPC for DMS replication"
+}
+
 module "oracle_db_mis" {
   source         = "../../../delius-core/modules/components/oracle_db_instance"
   account_config = var.account_config
