@@ -196,3 +196,21 @@ resource "aws_vpc_security_group_egress_rule" "ebsapps_to_ebsapps_7602" {
   to_port                      = 7602
   referenced_security_group_id = aws_security_group.ebsapps.id
 }
+
+resource "aws_vpc_security_group_ingress_rule" "ebsapps_from_ebsapps_rpc" {
+  security_group_id            = aws_security_group.ebsapps.id
+  description                  = "RPC listener port between EBS app tier nodes"
+  ip_protocol                  = "tcp"
+  from_port                    = 1626
+  to_port                      = 1626
+  referenced_security_group_id = aws_security_group.ebsapps.id
+}
+
+resource "aws_vpc_security_group_egress_rule" "ebsapps_to_ebsapps_rpc" {
+  security_group_id            = aws_security_group.ebsapps.id
+  description                  = "RPC listener port between EBS app tier nodes"
+  ip_protocol                  = "tcp"
+  from_port                    = 1626
+  to_port                      = 1626
+  referenced_security_group_id = aws_security_group.ebsapps.id
+}
