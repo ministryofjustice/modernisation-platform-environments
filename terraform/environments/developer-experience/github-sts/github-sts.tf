@@ -167,12 +167,17 @@ resource "kubernetes_ingress_v1" "github_sts" {
     annotations = {
       "external-dns.alpha.kubernetes.io/aws-weight"     = "100"
       "external-dns.alpha.kubernetes.io/set-identifier" = "${local.component_name}-${local.environment_configuration.cloud_platform_namespace}-green"
+      "nginx.ingress.kubernetes.io/enable-modsecurity"  = "true"
+      "nginx.ingress.kubernetes.io/modsecurity-snippet" = <<-EOT
+        SecRuleEngine On
+        SecDefaultAction "phase:2,pass,log,tag:github_team=developer-experience"
+      EOT
       "nginx.ingress.kubernetes.io/ssl-redirect"        = "true"
     }
   }
 
   spec {
-    ingress_class_name = "default"
+    ingress_class_name = "modsec"
 
     tls {
       hosts       = [local.github_sts_host]
