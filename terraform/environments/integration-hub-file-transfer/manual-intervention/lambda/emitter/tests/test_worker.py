@@ -272,6 +272,18 @@ class EmitterWorkerTests(unittest.TestCase):
         with self.assertRaises(InvalidEvent):
             process(record, CONFIG, self.store, self._publish)
 
+    def test_noncanonical_uuids_raise_invalid_event(self):
+        for bad_uuid in (
+            "urn:uuid:3f4e3d7a-4e2f-4bc2-9c4e-5f1ef2d4c501",
+            "{3f4e3d7a-4e2f-4bc2-9c4e-5f1ef2d4c501}",
+            "3f4e3d7a4e2f4bc29c4e5f1ef2d4c501",
+        ):
+            event = file_routed_event(route="investigation", scan_status="UNSUPPORTED")
+            event["detail"]["data"]["fileId"] = bad_uuid
+            with self.assertRaises(InvalidEvent):
+                process(sqs_record(event), CONFIG, self.store, self._publish)
+        self.assertEqual(self.published, [])
+
 
 if __name__ == "__main__":
     unittest.main()

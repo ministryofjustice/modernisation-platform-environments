@@ -31,7 +31,7 @@ module "cloudwatch_metric_alarms" {
 resource "aws_cloudwatch_log_metric_filter" "manual_intervention_required" {
   name           = "${local.pattern_name}-required"
   log_group_name = module.lambda_emitter.lambda_cloudwatch_log_group_name
-  pattern        = "{ $.outcome = \"emitted\" }"
+  pattern        = "{ ($.outcome = \"emitted\") && ($.reasonCode = *) }"
   metric_transformation {
     name      = "ManualInterventionRequired"
     namespace = "IntegrationHub/ManualIntervention"

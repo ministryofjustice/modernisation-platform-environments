@@ -27,9 +27,11 @@ def _validate_uuid(value, field_name):
     if not isinstance(value, str):
         raise InvalidEvent(f"{field_name} must be a UUID string")
     try:
-        UUID(value)
+        parsed = UUID(value)
     except ValueError as error:
         raise InvalidEvent(f"{field_name} must be a valid UUID") from error
+    if str(parsed) != value.lower():
+        raise InvalidEvent(f"{field_name} must be a canonical hyphenated UUID")
     return value
 
 
