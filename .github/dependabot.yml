@@ -888,6 +888,7 @@ updates:
   - package-ecosystem: "terraform"
     directories:
       - "terraform/environments/integration-hub-api"
+      - "terraform/environments/integration-hub-api/ardoq-api"
       - "terraform/environments/integration-hub-api/benefit-checker-api"
       - "terraform/environments/integration-hub-api/file-transfer-api"
     schedule:
