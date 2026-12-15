@@ -1,9 +1,10 @@
 # OPA EC2 Instances Security Group
 
 resource "aws_security_group" "first_cluster_ec2" {
+  count       = local.is-development ? 1 : 0
   name        = "${local.first_cluster_name}-cluster-ec2-security-group"
   description = "Controls access to the cluster EC2 instances"
-  vpc_id      = data.aws_vpc.shared.id
+  vpc_id      = data.aws_vpc.shared[0].id
 
   tags = merge(local.tags,
     { Name = lower(format("%s-ec2-sg", local.first_cluster_name)) }
@@ -43,12 +44,12 @@ resource "aws_security_group" "first_cluster_ec2" {
 # EGRESS Rules
 
 resource "aws_vpc_security_group_egress_rule" "first_cluster_ec2_egress_vpce" {
-  for_each = toset([
-    data.aws_subnet.vpce_subnets_a.cidr_block,
-    data.aws_subnet.vpce_subnets_b.cidr_block,
-    data.aws_subnet.vpce_subnets_c.cidr_block,
-  ])
-  security_group_id = aws_security_group.first_cluster_ec2.id
+  for_each = local.is-development ? toset([
+    data.aws_subnet.vpce_subnets_a[0].cidr_block,
+    data.aws_subnet.vpce_subnets_b[0].cidr_block,
+    data.aws_subnet.vpce_subnets_c[0].cidr_block,
+  ]) : toset([])
+  security_group_id = aws_security_group.first_cluster_ec2[0].id
   description       = "Allow egress to VPC endpoints (logs/ecs/secrets)"
   ip_protocol       = "tcp"
   from_port         = 443
@@ -57,21 +58,22 @@ resource "aws_vpc_security_group_egress_rule" "first_cluster_ec2_egress_vpce" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "first_cluster_oia_ec2_egress_s3" {
-  security_group_id = aws_security_group.first_cluster_ec2.id
+  count             = local.is-development ? 1 : 0
+  security_group_id = aws_security_group.first_cluster_ec2[0].id
   description       = "Allow S3 access via gateway endpoint (prefix list)"
   ip_protocol       = "tcp"
   from_port         = 443
   to_port           = 443
-  prefix_list_id    = data.aws_prefix_list.s3.id
+  prefix_list_id    = data.aws_prefix_list.s3[0].id
 }
 
 resource "aws_vpc_security_group_egress_rule" "first_cluster_ec2_egress_443" {
-  for_each = toset([
-    data.aws_subnet.private_subnets_a.cidr_block,
-    data.aws_subnet.private_subnets_b.cidr_block,
-    data.aws_subnet.private_subnets_c.cidr_block,
-  ])
-  security_group_id = aws_security_group.first_cluster_ec2.id
+  for_each = local.is-development ? toset([
+    data.aws_subnet.private_subnets_a[0].cidr_block,
+    data.aws_subnet.private_subnets_b[0].cidr_block,
+    data.aws_subnet.private_subnets_c[0].cidr_block,
+  ]) : toset([])
+  security_group_id = aws_security_group.first_cluster_ec2[0].id
   description       = "HTTPS"
   ip_protocol       = "tcp"
   from_port         = 443
@@ -133,9 +135,10 @@ resource "aws_vpc_security_group_egress_rule" "first_cluster_ec2_egress_443" {
 # Connector and Service Adaptor EC2 Instances Security Group
 
 resource "aws_security_group" "second_cluster_ec2" {
+  count       = local.is-development ? 1 : 0
   name        = "${local.second_cluster_name}-cluster-ec2-security-group"
   description = "Controls access to the cluster EC2 instances"
-  vpc_id      = data.aws_vpc.shared.id
+  vpc_id      = data.aws_vpc.shared[0].id
 
   tags = merge(local.tags,
     { Name = lower(format("%s-ec2-sg", local.second_cluster_name)) }
@@ -147,12 +150,12 @@ resource "aws_security_group" "second_cluster_ec2" {
 # EGRESS Rules
 
 resource "aws_vpc_security_group_egress_rule" "second_cluster_ec2_egress_vpce" {
-  for_each = toset([
-    data.aws_subnet.vpce_subnets_a.cidr_block,
-    data.aws_subnet.vpce_subnets_b.cidr_block,
-    data.aws_subnet.vpce_subnets_c.cidr_block,
-  ])
-  security_group_id = aws_security_group.second_cluster_ec2.id
+  for_each = local.is-development ? toset([
+    data.aws_subnet.vpce_subnets_a[0].cidr_block,
+    data.aws_subnet.vpce_subnets_b[0].cidr_block,
+    data.aws_subnet.vpce_subnets_c[0].cidr_block,
+  ]) : toset([])
+  security_group_id = aws_security_group.second_cluster_ec2[0].id
   description       = "Allow egress to VPC endpoints (logs/ecs/secrets)"
   ip_protocol       = "tcp"
   from_port         = 443
@@ -161,12 +164,13 @@ resource "aws_vpc_security_group_egress_rule" "second_cluster_ec2_egress_vpce" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "second_cluster_ec2_egress_s3" {
-  security_group_id = aws_security_group.second_cluster_ec2.id
+  count             = local.is-development ? 1 : 0
+  security_group_id = aws_security_group.second_cluster_ec2[0].id
   description       = "Allow S3 access via gateway endpoint (prefix list)"
   ip_protocol       = "tcp"
   from_port         = 443
   to_port           = 443
-  prefix_list_id    = data.aws_prefix_list.s3.id
+  prefix_list_id    = data.aws_prefix_list.s3[0].id
 }
 
 # resource "aws_vpc_security_group_egress_rule" "second_cluster_ec2_egress_443" {

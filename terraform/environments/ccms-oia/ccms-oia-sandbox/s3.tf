@@ -1,4 +1,5 @@
 data "aws_s3_bucket" "ccms_oia_logging_bucket" {
+  count  = local.is-development ? 1 : 0
   bucket = local.logging_bucket_name
 }
 

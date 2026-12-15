@@ -29,3 +29,23 @@ resource "aws_iam_role_policy_attachment" "dms_vpc_role" {
     command = "sleep 30"
   }
 }
+
+data "aws_iam_policy_document" "dms_kms" {
+
+  statement {
+    effect = "Allow"
+    actions = [
+      "kms:Encrypt",
+      "kms:Decrypt",
+      "kms:GenerateDataKey",
+      "kms:DescribeKey"
+    ]
+    resources = [aws_kms_key.data_lake_kms_key.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "dms_kms" {
+  name   = "dms-kms-role-policy"
+  role   = aws_iam_role.dms_vpc_role.id
+  policy = data.aws_iam_policy_document.dms_kms.json
+}

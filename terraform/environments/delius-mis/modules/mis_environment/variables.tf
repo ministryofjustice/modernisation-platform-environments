@@ -159,3 +159,8 @@ variable "create_backup_role" {
 variable "db_backup_config" {
   type = any
 }
+
+variable "ssm_patching" {
+  description = "param for AWS SSM PatchManager patch baselines"
+  type        = any
+}

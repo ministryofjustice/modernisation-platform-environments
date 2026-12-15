@@ -48,6 +48,8 @@ module "environment_production" {
 
   pagerduty_integration_key = local.pagerduty_integration_key
 
+  ssm_patching = local.ssm_patching_production
+
   create_backup_role = true
 
   tags = local.tags

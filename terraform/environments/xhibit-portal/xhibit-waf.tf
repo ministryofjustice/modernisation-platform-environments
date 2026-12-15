@@ -1,10 +1,12 @@
 module "waf" {
-  # v2.2.0 supports per-rule overrides so we can block CVE-2026-142748 without enabling blocking for the entire Windows rule group.
-  source                   = "git::https://github.com/ministryofjustice/modernisation-platform-terraform-aws-waf?ref=c1bc86d18d582a1dbac6e573a6fb4dd81bf376e2" # v2.2.0
+  # v2.2.5 supports maintenance mode and per-rule overrides for the Windows rule group.
+  source                   = "git::https://github.com/ministryofjustice/modernisation-platform-terraform-aws-waf?ref=af3a99d679c29dec7c18bef8d416ae39c5c69655" # v2.2.5
   enable_ddos_protection   = true
   ddos_rate_limit          = 3000
   block_non_uk_traffic     = true
   associated_resource_arns = [aws_lb.waf_lb.arn]
+  enable_maintenance_mode  = var.maintenance_mode
+  maintenance_mode_message = var.maintenance_mode_message
 
   providers = {
     aws                        = aws
@@ -84,6 +86,18 @@ resource "aws_wafv2_ip_set" "prtg_waf_ip_set" {
   )
 }
 
+locals {
+  prtg_maintenance_body_key = "prtg-maintenance"
+  # Escape ampersands first so the entities introduced afterwards are not double-escaped.
+  prtg_maintenance_message = replace(replace(replace(replace(replace(
+    var.maintenance_mode_message, "&", "&amp;"),
+    "<", "&lt;"),
+    ">", "&gt;"),
+    "\"", "&quot;"),
+    "'", "&#39;"
+  )
+}
+
 # WebACL for PRTG
 resource "aws_wafv2_web_acl" "prtg_web_acl" {
   # checkov:skip=CKV_AWS_192: "Ensure WAF prevents message lookup in Log4j2. See CVE-2021-44228 aka log4jshell"
@@ -93,6 +107,53 @@ resource "aws_wafv2_web_acl" "prtg_web_acl" {
 
   default_action {
     block {}
+  }
+
+  dynamic "custom_response_body" {
+    for_each = var.maintenance_mode ? [1] : []
+    content {
+      key          = local.prtg_maintenance_body_key
+      content_type = "TEXT_HTML"
+      content      = templatefile("${path.module}/prtg-maintenance.html.tftpl", { message = local.prtg_maintenance_message })
+    }
+  }
+
+  dynamic "rule" {
+    for_each = var.maintenance_mode ? [1] : []
+    content {
+      name     = "prtg-maintenance"
+      priority = 0
+
+      action {
+        block {
+          custom_response {
+            response_code            = 503
+            custom_response_body_key = local.prtg_maintenance_body_key
+          }
+        }
+      }
+
+      # Every URI path has a non-negative length, including an empty path.
+      statement {
+        size_constraint_statement {
+          comparison_operator = "GE"
+          size                = 0
+          field_to_match {
+            uri_path {}
+          }
+          text_transformation {
+            priority = 0
+            type     = "NONE"
+          }
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "prtg-maintenance"
+        sampled_requests_enabled   = true
+      }
+    }
   }
 
   rule {
