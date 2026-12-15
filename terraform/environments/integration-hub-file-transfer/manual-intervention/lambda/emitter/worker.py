@@ -8,6 +8,9 @@ from uuid import UUID
 
 SOURCE = "uk.gov.justice.service.managed-file-transfer"
 MANUAL_INTERVENTION_DETAIL_TYPE = "FileManualInterventionRequired.v1"
+# Keep the lease above the 60s Lambda timeout but below the 360s SQS visibility timeout
+# so every SQS retry can attempt publication after a failed invocation.
+LEASE_DURATION_SECONDS = 120
 
 INVESTIGATION_REASON_CODES = {
     "UNSUPPORTED": "UNSUPPORTED_SCAN_RESULT",
@@ -180,7 +183,7 @@ class Store:
                 Item={
                     "id": key,
                     "status": "IN_PROGRESS",
-                    "leaseUntil": now + 960,
+                    "leaseUntil": now + LEASE_DURATION_SECONDS,
                     "expiresAt": now + 14 * 86400,
                 },
                 ConditionExpression="attribute_not_exists(id) OR (#s = :working AND leaseUntil < :now)",

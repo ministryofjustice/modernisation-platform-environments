@@ -22,21 +22,6 @@ data "aws_iam_policy_document" "sns_ingest" {
     }
 
     resources = [module.sns_ingest.topic_arn]
-
-    condition {
-      test     = "ArnEquals"
-      variable = "aws:SourceArn"
-      values = [
-        module.eventbridge_manual_intervention.eventbridge_rule_arns["manual-intervention-investigation"],
-        module.eventbridge_manual_intervention.eventbridge_rule_arns["manual-intervention-action-failed"],
-      ]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "aws:SourceAccount"
-      values   = [data.aws_caller_identity.current.account_id]
-    }
   }
 }
 

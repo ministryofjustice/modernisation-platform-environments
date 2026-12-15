@@ -257,12 +257,12 @@ class EmitterWorkerTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             process(record, CONFIG, self.store, failing_publish, clock=lambda: 1_000)
 
-        # Active lease blocks immediate retry
+        # Active lease blocks concurrent retry during the 120s window
         with self.assertRaises(RuntimeError):
-            process(record, CONFIG, self.store, self._publish, clock=lambda: 1_100)
+            process(record, CONFIG, self.store, self._publish, clock=lambda: 1_060)
 
-        # Expired lease allows retry
-        retried = process(record, CONFIG, self.store, self._publish, clock=lambda: 2_000)
+        # Lease has expired well before the 360s SQS visibility retry
+        retried = process(record, CONFIG, self.store, self._publish, clock=lambda: 1_360)
         self.assertEqual(retried["outcome"], "emitted")
         self.assertEqual(len(self.published), 1)
 
