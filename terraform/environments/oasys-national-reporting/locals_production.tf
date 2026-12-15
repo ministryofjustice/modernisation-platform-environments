@@ -440,7 +440,7 @@ locals {
         schedule = "cron(00 15 ? * WED *)"
       })
       "patch-manager-run-patch-baseline-group2" = merge(module.baseline_presets.ssm_maintenance_window_run_commands["patch-manager-run-patch-baseline-group1"], {
-        schedule = "cron(000 15 ? * THU *)"
+        schedule = "cron(00 15 ? * THU *)"
       })
     }
 
