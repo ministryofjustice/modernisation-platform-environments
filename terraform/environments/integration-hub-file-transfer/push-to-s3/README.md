@@ -12,7 +12,7 @@ One shared pipeline handles every selected entry:
 2. EventBridge publishes to an encrypted SNS topic, with a dedicated encrypted SQS DLQ for exhausted EventBridge deliveries.
 3. SNS sends wrapped notifications to an encrypted SQS queue.
 4. SNS and the processing queue each have a separate encrypted SQS DLQ. The queue invokes one Lambda function with partial batch responses, one record per invocation, a 900-second timeout, a 5,400-second visibility timeout and a maximum receive count of five; the mapping caps concurrency at five and has no batching window. Lambda has no reserved concurrency.
-5. Lambda assumes the delivery role mapped to the validated dispatch secret ARN. That role reads only its clean-bucket source prefix and writes only its configured customer bucket prefix. S3 performs a managed multipart-capable server-side copy of the exact source `VersionId`; the source object is retained.
+5. Lambda assumes the delivery role mapped to the validated dispatch secret ARN. That role reads only its clean-bucket source prefix and writes only to its configured customer bucket prefix when the bucket is owned by `destination_account_id` (`aws:ResourceAccount`). S3 performs a managed multipart-capable server-side copy of the exact source `VersionId` with `ExpectedBucketOwner` set to `destination_account_id`; the source object is retained.
 6. Lambda publishes `FileActionExecutionCompleted.v1` to the existing custom bus. A separate reporter consumes the three DLQs, normalises their original request envelopes and emits one non-retryable failed completion when delivery exhausts retries. Both functions claim one terminal outcome per action execution in the existing DynamoDB table.
 
 The reporter has a 60-second timeout and consumes batches of up to ten messages. Each DLQ visibility timeout is at least 360 seconds.
@@ -39,17 +39,18 @@ Configuration belongs in the shared file-dispatch configuration module. Do not a
 action = {
   name = "push-to-s3"
   push_to_s3 = {
-    bucket_id          = "customer-bucket-name"
-    bucket_region      = "eu-west-2"
-    destination_prefix = "agreed-prefix/"
-    kms_key_arn        = "customer-managed KMS key ARN"
+    bucket_id              = "customer-bucket-name"
+    bucket_region          = "eu-west-2"
+    destination_account_id = "123456789012"
+    destination_prefix     = "agreed-prefix/"
+    kms_key_arn            = "customer-managed KMS key ARN"
   }
 }
 ```
 
-`bucket_region` may be omitted and defaults to `eu-west-2`. No other region is supported. `destination_prefix` may be empty or must end with `/`; it must not start with `/`.
+`bucket_region` may be omitted and defaults to `eu-west-2`. No other region is supported. `destination_account_id` is required and must be a 12-digit AWS account ID string identifying the account that owns `bucket_id`. `destination_prefix` may be empty or must end with `/`; it must not start with `/`.
 
-Terraform creates or discovers the dispatch secret but never reads its value. Operators must populate sensitive values through the established Secrets Manager process after the parent state creates the secret. The Lambda requests the exact `secretVersionId` carried by the event and validates the complete action structure before delivery. It also compares the destination bucket, prefix, Region, and KMS key with an immutable map generated from Terraform; changing those fields only in Secrets Manager is rejected and cannot redirect a delivery.
+Terraform creates or discovers the dispatch secret but never reads its value. Operators must populate sensitive values through the established Secrets Manager process after the parent state creates the secret. The Lambda requests the exact `secretVersionId` carried by the event and validates the complete action structure before delivery. It also compares the destination bucket, destination account ID, prefix, Region, and KMS key with an immutable map generated from Terraform; changing those fields only in Secrets Manager is rejected and cannot redirect a delivery.
 
 The parent deliberately ignores secret-value changes. After changing an existing action in the shared Terraform configuration, update the corresponding secret value manually to match before sending files. A newly added entry receives its initial non-sensitive action value when the parent state first creates the secret.
 
@@ -69,7 +70,7 @@ ihft-<environment>-push-to-s3-<12-character-entry-id>
 
 The entry ID is the stable hash emitted by the shared module. The `delivery_roles` Terraform output maps each ID to its source and destination prefixes and role ARN.
 
-The Lambda execution role can read only selected dispatch secrets and assume the configured delivery roles; it cannot read clean objects or write customer objects directly. The environment contains ARN-keyed maps from each dispatch secret to its source prefix and delivery role. Each delivery role trusts account root only when `aws:PrincipalArn` matches the exact component Lambda execution role; it can read only its configured clean source prefix and write only beneath its own destination prefix using the configured KMS keys. It cannot read another entry's source or write another entry's destination.
+The Lambda execution role can read only selected dispatch secrets and assume the configured delivery roles; it cannot read clean objects or write customer objects directly. The environment contains ARN-keyed maps from each dispatch secret to its source prefix and delivery role. Each delivery role trusts account root only when `aws:PrincipalArn` matches the exact component Lambda execution role; it can read only its configured clean source prefix and write only beneath its own destination prefix in a bucket owned by `destination_account_id` (`aws:ResourceAccount`) using the configured KMS keys. The writer also supplies `ExpectedBucketOwner` on destination S3 API calls, allowing deliveries to buckets outside our AWS organisation while preventing writes if a bucket moves to another account. It cannot read another entry's source or write another entry's destination.
 
 ## Dead-letter operations
 
@@ -81,13 +82,14 @@ Each DLQ has a CloudWatch visible-message backlog alarm. The component also alar
 
 The customer owns the destination bucket, retention controls, and customer-managed KMS key. Before enabling an entry, its team must:
 
+- provide the 12-digit AWS account ID that owns the destination bucket (`destination_account_id`)
 - keep S3 Block Public Access and encryption at rest enabled
 - allow the reported delivery role `s3:PutObject`, `s3:AbortMultipartUpload`, and `s3:ListMultipartUploadParts` only beneath the agreed destination prefix
 - allow the same role `kms:Encrypt`, `kms:GenerateDataKey*`, and `kms:Decrypt` on the configured KMS key
 - ensure the bucket and KMS key are in `eu-west-2`
 - configure lifecycle cleanup for incomplete multipart uploads
 
-Bucket names, prefixes, regions, and KMS key ARNs are non-sensitive configuration. Credentials, file contents, passwords, private keys, and notification destinations must not be committed. Populate deferred sensitive secret values manually in Secrets Manager.
+Bucket names, destination account IDs, prefixes, regions, and KMS key ARNs are non-sensitive configuration. Credentials, file contents, passwords, private keys, and notification destinations must not be committed. Populate deferred sensitive secret values manually in Secrets Manager.
 
 ## Deployment order
 
