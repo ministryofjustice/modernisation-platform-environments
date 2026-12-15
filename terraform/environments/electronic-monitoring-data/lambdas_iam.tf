@@ -4754,6 +4754,15 @@ resource "aws_lakeformation_permissions" "api_int_table_level_perms" {
   }
 }
 
+resource "aws_lakeformation_permissions" "api_int_table_s3_access" {
+  principal   = aws_iam_role.register_athena[0].arn
+  permissions = ["DATA_LOCATION_ACCESS"]
+  data_location {
+    arn = aws_lakeformation_resource.raw_formatted_data_bucket.arn
+  }
+}
+
+
 # ------------------------------------------------------------
 # trigger_cadt_daily_run
 # ------------------------------------------------------------
