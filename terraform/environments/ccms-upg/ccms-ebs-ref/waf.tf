@@ -7,7 +7,7 @@ module "waf" {
   enable_managed_rules = false
   tags                 = local.tags
 
-  # Block AppsTCFServer for all callers, matching ccms-ebs (SRE-211)
+  # Block AppsTCFServer for all callers
   blocked_uri_paths = ["/oa_html/appstcfserver"]
 
   ip_allowlist = [
