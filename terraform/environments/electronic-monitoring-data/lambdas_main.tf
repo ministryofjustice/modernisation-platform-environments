@@ -1259,6 +1259,7 @@ module "trigger_cadt" {
     TASK_DEFINITION_FAMILY = "create-a-derived-table"
     SUBNET_IDS             = jsonencode(data.aws_subnets.shared-private.ids)
     SECURITY_GROUPS        = jsonencode([aws_security_group.gdpr_batch_sg[0].id])
+    ENVIRONMENT_NAME       = local.environment_shorthand
   }
 }
 

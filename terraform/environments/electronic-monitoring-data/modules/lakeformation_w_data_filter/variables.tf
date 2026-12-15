@@ -14,9 +14,9 @@ variable "extra_arns" {
   type        = list(string)
 }
 
-variable "data_bucket_lf_resource" {
+variable "data_bucket_lf_resources" {
   description = "arn of the lake formation resource for the data bucket"
-  type        = string
+  type        = list(string)
 }
 
 variable "role_arn" {
