@@ -1,0 +1,83 @@
+global:
+  joinKey: null
+  masterKey: null
+  joinKeySecretName: artifactory-keys
+  masterKeySecretName: artifactory-keys
+  database:
+    initDBCreation: false
+postgresql:
+  enabled: true
+  auth:
+    existingSecret: artifactory-database
+    username: artifactory
+    database: artifactory
+    secretKeys:
+      adminPasswordKey: postgres-password
+      userPasswordKey: artifactory-password
+  primary:
+    persistence:
+      size: 50Gi
+rabbitmq:
+  enabled: false
+xray:
+  enabled: false
+distribution:
+  enabled: false
+catalog:
+  enabled: false
+worker:
+  enabled: false
+bridge:
+  enabled: false
+wingman:
+  enabled: false
+preUpgradeHook:
+  enabled: false
+artifactory:
+  nginx:
+    enabled: false
+  frontend:
+    asPod: false
+  jfbus:
+    enabled: false
+  jfmelt:
+    enabled: false
+  serviceAccount:
+    create: true
+    name: registry-artifactory
+    annotations:
+      eks.amazonaws.com/role-arn: "${role_arn}"
+  ingress:
+    enabled: ${enable_ingress}
+    className: default
+    defaultBackend:
+      enabled: false
+    disableRouterBypass: true
+    pathType: Prefix
+    hosts:
+      - registry.engineering.justice.gov.uk
+    annotations:
+      external-dns.alpha.kubernetes.io/aws-weight: "100"
+      external-dns.alpha.kubernetes.io/set-identifier: registry-registry-dev-green
+      nginx.ingress.kubernetes.io/ssl-redirect: "true"
+      nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    tls:
+      - secretName: registry-dev-tls
+        hosts:
+          - registry.engineering.justice.gov.uk
+  database:
+    password: null
+    secrets:
+      password:
+        name: artifactory-database
+        key: artifactory-password
+  artifactory:
+    replicaCount: 1
+    persistence:
+      size: 50Gi
+      type: s3-storage-v3-direct
+      awsS3V3:
+        region: "${region}"
+        bucketName: "${bucket_name}"
+        useInstanceCredentials: true
+        awsSdkV2: true
