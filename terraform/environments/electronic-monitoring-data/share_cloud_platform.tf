@@ -1051,6 +1051,29 @@ resource "aws_iam_role_policy_attachment" "ac_specific_access" {
   role       = module.acquisitive_crime_assumable_role.iam_role_name
 }
 
+data "aws_iam_policy_document" "ac_readiness_health_invoke" {
+  statement {
+    sid    = "InvokeAcReadinessHealth"
+    effect = "Allow"
+    actions = [
+      "execute-api:Invoke",
+    ]
+    resources = [
+      "${aws_api_gateway_rest_api.ac_readiness_health.execution_arn}/*/GET/health/acquisitive_crime",
+    ]
+  }
+}
+
+resource "aws_iam_policy" "ac_readiness_health_invoke" {
+  name   = "ac_readiness_health_invoke_${local.environment_shorthand}"
+  policy = data.aws_iam_policy_document.ac_readiness_health_invoke.json
+}
+
+resource "aws_iam_role_policy_attachment" "ac_readiness_health_invoke" {
+  policy_arn = aws_iam_policy.ac_readiness_health_invoke.arn
+  role       = module.acquisitive_crime_assumable_role.iam_role_name
+}
+
 module "data_api_role" {
   #checkov:skip=CKV_TF_1:Module registry does not support commit hashes for versions
   #checkov:skip=CKV_TF_2:Module registry does not support tags for versions

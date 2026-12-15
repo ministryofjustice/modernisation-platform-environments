@@ -1400,6 +1400,42 @@ module "trigger_api_integration" {
 }
 
 # ------------------------------------------------------------------------------
+# AC readiness health
+# ------------------------------------------------------------------------------
+
+module "ac_readiness_health" {
+  source                         = "./modules/lambdas"
+  is_image                       = true
+  function_name                  = "ac_readiness_health"
+  role_name                      = aws_iam_role.ac_readiness_health.name
+  role_arn                       = aws_iam_role.ac_readiness_health.arn
+  handler                        = "ac_readiness_health.handler"
+  memory_size                    = 256
+  timeout                        = 10
+  reserved_concurrent_executions = 5
+
+  core_shared_services_id = local.environment_management.account_ids[
+    "core-shared-services-production"
+  ]
+
+  production_dev = local.is-production ? "prod" : (
+    local.is-preproduction ? "preprod" : (
+      local.is-test ? "test" : "dev"
+    )
+  )
+
+  cloudwatch_retention_days = 7
+
+  environment_variables = {
+    ENVIRONMENT_NAME            = local.environment_shorthand
+    POWERTOOLS_LOG_LEVEL         = "INFO"
+    POWERTOOLS_SERVICE_NAME      = "ac-readiness-health"
+    RECONCILIATION_STATE_BUCKET = module.s3-logging-bucket.bucket.id
+    RECONCILIATION_STATE_PREFIX = "downstream-reconciliation"
+  }
+}
+
+# ------------------------------------------------------------------------------
 # Rota personal digest
 # ------------------------------------------------------------------------------
 
