@@ -61,6 +61,11 @@ name: terraform plan apply
         required: false
         default: false
         description: "Optional: set to true when the component manages Amazon Managed Grafana objects with the Grafana provider. Mints a short-lived AMG service account token into GRAFANA_AUTH and sets TF_VAR_grafana_url. No-op when the workspace has no AMG workspace."
+      aws_max_attempts:
+        type: number
+        required: false
+        default: 0
+        description: "Optional: set AWS CLI maximum attempts for this workflow run."
     secrets:
       MODERNISATION_PLATFORM_ACCOUNT_ID:
         required: true
@@ -148,6 +153,12 @@ jobs:
           role-to-assume: "arn:aws:iam::${{ env.ACCOUNT_NUMBER }}:role/github-actions-plan"
           role-session-name: "githubactionsplanrolesession"
           aws-region: "eu-west-2"
+
+      - name: Configure AWS CLI retries
+        if: inputs.aws_max_attempts > 0
+        run: |
+          echo "AWS_RETRY_MODE=standard" >> "$GITHUB_ENV"
+          echo "AWS_MAX_ATTEMPTS=${{ inputs.aws_max_attempts }}" >> "$GITHUB_ENV"
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e  # v4.0.1
