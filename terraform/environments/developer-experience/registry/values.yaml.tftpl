@@ -58,11 +58,11 @@ artifactory:
       - registry.engineering.justice.gov.uk
     annotations:
       external-dns.alpha.kubernetes.io/aws-weight: "100"
-      external-dns.alpha.kubernetes.io/set-identifier: registry-registry-dev-green
+      external-dns.alpha.kubernetes.io/set-identifier: registry-registry-prod-green
       nginx.ingress.kubernetes.io/ssl-redirect: "true"
       nginx.ingress.kubernetes.io/proxy-body-size: "0"
     tls:
-      - secretName: registry-dev-tls
+      - secretName: registry-prod-tls
         hosts:
           - registry.engineering.justice.gov.uk
   database:
