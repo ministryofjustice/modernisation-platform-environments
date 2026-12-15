@@ -618,7 +618,7 @@ resource "aws_lambda_permission" "ac_readiness_health_api_gateway" {
   action        = "lambda:InvokeFunction"
   function_name = module.ac_readiness_health.lambda_function_name
   principal     = "apigateway.amazonaws.com"
-  source_arn = "${aws_api_gateway_rest_api.ac_readiness_health.execution_arn}/*/GET/health/acquisitive_crime"
+  source_arn = "${aws_api_gateway_rest_api.ops_api.execution_arn}/*/GET/health/acquisitive_crime"
 }
 
 # --------------------------------------------------------

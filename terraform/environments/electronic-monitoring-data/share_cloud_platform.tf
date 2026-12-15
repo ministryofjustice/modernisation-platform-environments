@@ -1059,7 +1059,7 @@ data "aws_iam_policy_document" "ac_readiness_health_invoke" {
       "execute-api:Invoke",
     ]
     resources = [
-      "${aws_api_gateway_rest_api.ac_readiness_health.execution_arn}/*/GET/health/acquisitive_crime",
+      "${aws_api_gateway_rest_api.ops_api.execution_arn}/*/GET/health/acquisitive_crime",
     ]
   }
 }
