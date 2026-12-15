@@ -919,6 +919,7 @@ updates:
   - package-ecosystem: "terraform"
     directories:
       - "terraform/environments/integration-hub-file-transfer"
+      - "terraform/environments/integration-hub-file-transfer/manual-intervention"
       - "terraform/environments/integration-hub-file-transfer/modules/file-dispatch-configuration"
       - "terraform/environments/integration-hub-file-transfer/pull-from-presigned-url"
       - "terraform/environments/integration-hub-file-transfer/push-to-s3"
