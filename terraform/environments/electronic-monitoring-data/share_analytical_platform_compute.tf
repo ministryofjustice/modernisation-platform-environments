@@ -28,6 +28,7 @@ locals {
     "check",
     "acquisitive_crime",
     "data_insights",
+    "intermediate_person_record",
   ]
   seed_dbs = [
     "acquisitive_crime_test_cases"
