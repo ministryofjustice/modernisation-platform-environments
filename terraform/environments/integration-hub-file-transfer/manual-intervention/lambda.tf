@@ -58,7 +58,7 @@ module "lambda_emitter" {
 resource "aws_lambda_event_source_mapping" "emitter" {
   event_source_arn        = module.sqs_ingest.queue_arn
   function_name           = module.lambda_emitter.lambda_function_arn
-  batch_size              = 10
+  batch_size              = 1
   function_response_types = ["ReportBatchItemFailures"]
   scaling_config { maximum_concurrency = 2 }
 }
