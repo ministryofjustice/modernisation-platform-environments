@@ -6,7 +6,12 @@ from botocore.config import Config
 from worker import MANUAL_INTERVENTION_DETAIL_TYPE, SOURCE, Store, process_batch
 
 CONFIG = json.loads(os.environ["CONFIG"])
-AWS_CONFIG = Config(connect_timeout=3, read_timeout=5, retries={"max_attempts": 2})
+# 2 total attempts x (2s connect + 3s read) + backoff fits inside AWS_CALL_DEADLINE_RESERVE_MS (15s).
+AWS_CONFIG = Config(
+    connect_timeout=2,
+    read_timeout=3,
+    retries={"mode": "standard", "total_max_attempts": 2},
+)
 EVENTS = boto3.client("events", config=AWS_CONFIG)
 STORE = Store(boto3.resource("dynamodb", config=AWS_CONFIG).Table(os.environ["IDEMPOTENCY_TABLE"]))
 

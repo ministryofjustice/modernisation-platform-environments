@@ -12,9 +12,10 @@ MANUAL_INTERVENTION_DETAIL_TYPE = "FileManualInterventionRequired.v1"
 # so every SQS retry can attempt publication after a failed invocation.
 LEASE_DURATION_SECONDS = 120
 # Reserve enough time inside the 60s Lambda timeout to return partial batch failures
-# instead of hitting a hard timeout on slow SDK calls or retries.
-RECORD_DEADLINE_RESERVE_MS = 20_000
-AWS_CALL_DEADLINE_RESERVE_MS = 10_000
+# instead of hitting a hard timeout on slow SDK calls or retries (2 total attempts
+# with 2s connect / 3s read timeouts fit comfortably inside the 15s per-call reserve).
+RECORD_DEADLINE_RESERVE_MS = 30_000
+AWS_CALL_DEADLINE_RESERVE_MS = 15_000
 
 INVESTIGATION_REASON_CODES = {
     "UNSUPPORTED": "UNSUPPORTED_SCAN_RESULT",
@@ -180,7 +181,7 @@ def process(record, config, store, publish, clock=time.time, remaining_time_ms=N
 
     key = idempotency_record_key(detail["metadata"]["idempotencyKey"])
     _ensure_time_remaining(remaining_time_ms, AWS_CALL_DEADLINE_RESERVE_MS, "dynamodb.claim")
-    if not store.claim(key, now):
+    if not store.claim(key, now, remaining_time_ms=remaining_time_ms):
         return {"outcome": "duplicate", "reasonCode": detail["data"]["reasonCode"]}
 
     # Leave the lease on failure so SQS retries can safely re-attempt publication.
@@ -228,7 +229,7 @@ class Store:
     def __init__(self, table):
         self.table = table
 
-    def claim(self, key, now):
+    def claim(self, key, now, remaining_time_ms=None):
         try:
             self.table.put_item(
                 Item={
@@ -245,6 +246,7 @@ class Store:
         except Exception as error:
             if getattr(error, "response", {}).get("Error", {}).get("Code") != "ConditionalCheckFailedException":
                 raise
+            _ensure_time_remaining(remaining_time_ms, AWS_CALL_DEADLINE_RESERVE_MS, "dynamodb.get_item")
             item = self.table.get_item(Key={"id": key}, ConsistentRead=True).get("Item", {})
             if item.get("status") == "EMITTED":
                 return False

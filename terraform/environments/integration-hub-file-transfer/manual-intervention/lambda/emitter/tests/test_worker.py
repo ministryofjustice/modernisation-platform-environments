@@ -359,6 +359,29 @@ class EmitterWorkerTests(unittest.TestCase):
         )
         self.assertEqual(logs, [{"outcome": "deferred", "remainingRecords": 2}])
 
+    def test_failed_claim_defers_before_get_item_when_deadline_low(self):
+        ev = file_routed_event(route="investigation", scan_status="UNSUPPORTED")
+        record = sqs_record(ev, message_id="msg-1")
+        # Pre-seed an active lease so put_item raises ConditionalCheckFailedException.
+        process(record, CONFIG, self.store, self._publish, clock=lambda: 1_000)
+
+        # Record check passes (> 30s), put_item check passes (> 15s), then time drops
+        # below 15s before the follow-up get_item call.
+        budget = iter([60_000, 50_000, AWS_CALL_DEADLINE_RESERVE_MS])
+        logs = []
+        response = process_batch(
+            [record],
+            CONFIG,
+            self.store,
+            self._publish,
+            clock=lambda: 1_010,
+            remaining_time_ms=lambda: next(budget),
+            log=logs.append,
+        )
+
+        self.assertEqual(response, {"batchItemFailures": [{"itemIdentifier": "msg-1"}]})
+        self.assertEqual(logs, [{"outcome": "deferred", "remainingRecords": 1}])
+
 
 class HandlerTests(unittest.TestCase):
     def _load_handler(self):
