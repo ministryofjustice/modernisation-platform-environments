@@ -1,14 +1,22 @@
+import importlib.util
+import io
 import json
+import sys
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from worker import (
+    AWS_CALL_DEADLINE_RESERVE_MS,
     MANUAL_INTERVENTION_DETAIL_TYPE,
+    RECORD_DEADLINE_RESERVE_MS,
     SOURCE,
     InvalidEvent,
     Store,
     build_manual_intervention_detail,
     process,
+    process_batch,
 )
 
 SCHEMA_PATH = Path(__file__).resolve().parents[4] / "schemas" / "FileManualInterventionRequired.v1.json"
@@ -283,6 +291,132 @@ class EmitterWorkerTests(unittest.TestCase):
             with self.assertRaises(InvalidEvent):
                 process(sqs_record(event), CONFIG, self.store, self._publish)
         self.assertEqual(self.published, [])
+
+    def test_slow_batch_defers_unstarted_records_before_deadline(self):
+        events = []
+        for idx, file_id in enumerate(
+            (
+                "11111111-1111-4111-8111-111111111111",
+                "22222222-2222-4222-8222-222222222222",
+                "33333333-3333-4333-8333-333333333333",
+            ),
+            start=1,
+        ):
+            ev = file_routed_event(route="investigation", scan_status="UNSUPPORTED")
+            ev["detail"]["data"]["fileId"] = file_id
+            events.append(sqs_record(ev, message_id=f"msg-{idx}"))
+
+        remaining_ms = 60_000
+
+        def slow_publish(bus_name, detail):
+            nonlocal remaining_ms
+            self._publish(bus_name, detail)
+            # Simulate a slow first record leaving less than RECORD_DEADLINE_RESERVE_MS
+            remaining_ms = RECORD_DEADLINE_RESERVE_MS - 1_000
+
+        logs = []
+        response = process_batch(
+            events,
+            CONFIG,
+            self.store,
+            slow_publish,
+            clock=lambda: 1_765_447_200,
+            remaining_time_ms=lambda: remaining_ms,
+            log=logs.append,
+        )
+
+        self.assertEqual(len(self.published), 1)
+        self.assertEqual(
+            response,
+            {"batchItemFailures": [{"itemIdentifier": "msg-2"}, {"itemIdentifier": "msg-3"}]},
+        )
+        self.assertEqual(logs[-1], {"outcome": "deferred", "remainingRecords": 2})
+
+    def test_mid_record_deadline_defers_before_aws_call(self):
+        ev1 = file_routed_event(route="investigation", scan_status="UNSUPPORTED")
+        ev2 = file_routed_event(route="investigation", scan_status="FAILED")
+        ev2["detail"]["data"]["fileId"] = "22222222-2222-4222-8222-222222222222"
+        records = [sqs_record(ev1, message_id="msg-1"), sqs_record(ev2, message_id="msg-2")]
+
+        # Record check passes (> RECORD_DEADLINE_RESERVE_MS), claim check passes,
+        # then time drops below AWS_CALL_DEADLINE_RESERVE_MS before publish.
+        budget = iter([60_000, 50_000, AWS_CALL_DEADLINE_RESERVE_MS])
+        logs = []
+        response = process_batch(
+            records,
+            CONFIG,
+            self.store,
+            self._publish,
+            clock=lambda: 1_765_447_200,
+            remaining_time_ms=lambda: next(budget),
+            log=logs.append,
+        )
+
+        self.assertEqual(self.published, [])
+        self.assertEqual(
+            response,
+            {"batchItemFailures": [{"itemIdentifier": "msg-1"}, {"itemIdentifier": "msg-2"}]},
+        )
+        self.assertEqual(logs, [{"outcome": "deferred", "remainingRecords": 2}])
+
+
+class HandlerTests(unittest.TestCase):
+    def _load_handler(self):
+        boto = Mock()
+        with patch.dict(sys.modules, {"boto3": boto, "botocore": Mock(), "botocore.config": Mock()}), patch.dict(
+            "os.environ", {"CONFIG": json.dumps(CONFIG), "IDEMPOTENCY_TABLE": "test-table"}
+        ):
+            spec = importlib.util.spec_from_file_location(
+                "emitter_test_handler", Path(__file__).resolve().parents[1] / "handler.py"
+            )
+            handler = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(handler)
+        return handler
+
+    def test_handler_mixed_batch_acknowledges_successes_after_failure_and_redacts_logs(self):
+        handler = self._load_handler()
+        handler.STORE = Store(FakeTable())
+        handler.EVENTS.put_events.side_effect = [
+            {"FailedEntryCount": 0, "Entries": [{"EventId": "evt-1"}]},
+            RuntimeError("SECRET_INTERNAL_TOKEN"),
+            {"FailedEntryCount": 0, "Entries": [{"EventId": "evt-3"}]},
+        ]
+
+        ev1 = file_routed_event(route="investigation", scan_status="UNSUPPORTED")
+        ev1["detail"]["data"]["fileId"] = "11111111-1111-4111-8111-111111111111"
+        ev2 = file_routed_event(route="investigation", scan_status="FAILED")
+        ev2["detail"]["data"]["fileId"] = "22222222-2222-4222-8222-222222222222"
+        ev3 = action_completed_event(status="failed", failure_code="SftpTimeout")
+        ev3["detail"]["data"]["actionExecutionId"] = "33333333-3333-4333-8333-333333333333"
+
+        context = Mock()
+        context.get_remaining_time_in_millis.return_value = 60_000
+
+        output = io.StringIO()
+        with redirect_stdout(output):
+            result = handler.lambda_handler(
+                {
+                    "Records": [
+                        sqs_record(ev1, message_id="ok-before"),
+                        sqs_record(ev2, message_id="fail-middle"),
+                        sqs_record(ev3, message_id="ok-after"),
+                    ]
+                },
+                context,
+            )
+
+        self.assertEqual(result, {"batchItemFailures": [{"itemIdentifier": "fail-middle"}]})
+        self.assertEqual(handler.EVENTS.put_events.call_count, 3)
+        self.assertNotIn("SECRET_INTERNAL_TOKEN", output.getvalue())
+        logged = [json.loads(line) for line in output.getvalue().strip().splitlines()]
+        self.assertEqual(
+            logged,
+            [
+                {"outcome": "emitted", "reasonCode": "UNSUPPORTED_SCAN_RESULT"},
+                {"outcome": "failed"},
+                {"outcome": "emitted", "reasonCode": "ACTION_FAILED"},
+            ],
+        )
 
 
 if __name__ == "__main__":

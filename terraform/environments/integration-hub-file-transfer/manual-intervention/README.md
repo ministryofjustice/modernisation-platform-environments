@@ -28,7 +28,7 @@ Emitted events conform strictly to [`../schemas/FileManualInterventionRequired.v
 
 DynamoDB records are keyed by `emit#<sha256(idempotencyKey)>`, use a 120-second `IN_PROGRESS` lease (longer than the 60-second Lambda timeout and shorter than the 360-second SQS visibility timeout), and carry a 14-day TTL (`expiresAt`). TTL removal is asynchronous; once removed, a replayed event can be emitted again. If EventBridge accepts a publication but the subsequent DynamoDB `EMITTED` update fails, a retry after lease expiry may republish the same event detail; downstream consumers must deduplicate using `detail.metadata.idempotencyKey`.
 
-The parent `clean` bucket expires objects after one day in all environments, while the `investigation` bucket expires objects after seven days in production (one day in development and test). Triage and inspect affected objects before lifecycle expiry.
+The parent `clean` bucket expires objects after one day in development, test and production, while the `investigation` bucket expires objects after seven days in production and one day in development and test. Preproduction currently configures no S3 lifecycle expiry rules in `../locals-s3.tf`. Triage and inspect affected objects before lifecycle expiry where lifecycle rules apply.
 
 ## Names and isolation
 

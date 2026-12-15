@@ -11,6 +11,10 @@ MANUAL_INTERVENTION_DETAIL_TYPE = "FileManualInterventionRequired.v1"
 # Keep the lease above the 60s Lambda timeout but below the 360s SQS visibility timeout
 # so every SQS retry can attempt publication after a failed invocation.
 LEASE_DURATION_SECONDS = 120
+# Reserve enough time inside the 60s Lambda timeout to return partial batch failures
+# instead of hitting a hard timeout on slow SDK calls or retries.
+RECORD_DEADLINE_RESERVE_MS = 20_000
+AWS_CALL_DEADLINE_RESERVE_MS = 10_000
 
 INVESTIGATION_REASON_CODES = {
     "UNSUPPORTED": "UNSUPPORTED_SCAN_RESULT",
@@ -21,6 +25,15 @@ INVESTIGATION_REASON_CODES = {
 
 class InvalidEvent(ValueError):
     pass
+
+
+class DeadlineExceeded(RuntimeError):
+    pass
+
+
+def _ensure_time_remaining(remaining_time_ms, reserve_ms, operation):
+    if remaining_time_ms is not None and remaining_time_ms() <= reserve_ms:
+        raise DeadlineExceeded(f"Insufficient remaining time before {operation}")
 
 
 def _validate_uuid(value, field_name):
@@ -155,7 +168,7 @@ def idempotency_record_key(idempotency_key):
     return f"emit#{digest}"
 
 
-def process(record, config, store, publish, clock=time.time):
+def process(record, config, store, publish, clock=time.time, remaining_time_ms=None):
     now = int(clock())
     event = parse_record(record, config)
     detail = build_manual_intervention_detail(
@@ -166,13 +179,49 @@ def process(record, config, store, publish, clock=time.time):
         return {"outcome": "ignored"}
 
     key = idempotency_record_key(detail["metadata"]["idempotencyKey"])
+    _ensure_time_remaining(remaining_time_ms, AWS_CALL_DEADLINE_RESERVE_MS, "dynamodb.claim")
     if not store.claim(key, now):
         return {"outcome": "duplicate", "reasonCode": detail["data"]["reasonCode"]}
 
     # Leave the lease on failure so SQS retries can safely re-attempt publication.
+    _ensure_time_remaining(remaining_time_ms, AWS_CALL_DEADLINE_RESERVE_MS, "events.put_events")
     publish(config["event_bus_name"], detail)
+    _ensure_time_remaining(remaining_time_ms, AWS_CALL_DEADLINE_RESERVE_MS, "dynamodb.complete")
     store.complete(key)
     return {"outcome": "emitted", "reasonCode": detail["data"]["reasonCode"]}
+
+
+def process_batch(records, config, store, publish, *, clock=time.time, remaining_time_ms=None, log=None):
+    failures = []
+    emit_log = log or (lambda _entry: None)
+
+    for index, record in enumerate(records):
+        if remaining_time_ms is not None and remaining_time_ms() <= RECORD_DEADLINE_RESERVE_MS:
+            emit_log({"outcome": "deferred", "remainingRecords": len(records) - index})
+            for remaining in records[index:]:
+                failures.append({"itemIdentifier": remaining["messageId"]})
+            break
+        try:
+            result = process(
+                record,
+                config,
+                store,
+                publish,
+                clock=clock,
+                remaining_time_ms=remaining_time_ms,
+            )
+            emit_log(result)
+        except DeadlineExceeded:
+            emit_log({"outcome": "deferred", "remainingRecords": len(records) - index})
+            for remaining in records[index:]:
+                failures.append({"itemIdentifier": remaining["messageId"]})
+            break
+        except Exception:
+            # Avoid logging file metadata, object keys, or SDK exception details.
+            emit_log({"outcome": "failed"})
+            failures.append({"itemIdentifier": record["messageId"]})
+
+    return {"batchItemFailures": failures}
 
 
 class Store:
