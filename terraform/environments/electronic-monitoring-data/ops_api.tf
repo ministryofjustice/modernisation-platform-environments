@@ -86,10 +86,12 @@ locals {
         properties = {
           full_refresh = { type = "boolean" }
           all_models   = { type = "boolean" }
+          branch_name  = { type = "string" } 
         }
         required = [
           "full_refresh",
           "all_models",
+          "branch_name",
         ]
       })
     }
