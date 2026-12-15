@@ -1602,9 +1602,9 @@ module "merge_redrive_planner" {
       "arn:aws:states:${data.aws_region.current.name}:${local.env_account_id}:stateMachine:downstream-reconciliation-audit"
     )
 
-    CADT_ECS_CLUSTER_NAME   = aws_ecs_cluster.cadt.name
-    CADT_ECS_TASK_FAMILY    = aws_ecs_task_definition.create_a_derived_table.family
-    CADT_ARTEFACT_BUCKET    = module.s3-create-a-derived-table-bucket.bucket.id
+    CADT_ECS_CLUSTER_NAME = aws_ecs_cluster.cadt.name
+    CADT_ECS_TASK_FAMILY  = aws_ecs_task_definition.create_a_derived_table.family
+    CADT_ARTEFACT_BUCKET  = module.s3-create-a-derived-table-bucket.bucket.id
     CADT_RUN_RESULTS_PREFIX = (
       "em_data_artefacts/${local.environment_shorthand}/run_artifacts/cadet-em-${local.environment_shorthand}/latest/target"
     )
