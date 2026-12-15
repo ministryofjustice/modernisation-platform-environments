@@ -3468,6 +3468,57 @@ data "aws_iam_policy_document" "trigger_cpr" {
 }
 
 # ------------------------------------------------------------------------------
+# IAM role and policy for the AC readiness health Lambda
+# ------------------------------------------------------------------------------
+
+resource "aws_iam_role" "ac_readiness_health" {
+  name               = "ac_readiness_health_lambda_role"
+  assume_role_policy = data.aws_iam_policy_document.lambda_assume_role.json
+}
+
+data "aws_iam_policy_document" "ac_readiness_health_policy_document" {
+  statement {
+    sid    = "ReadAcReadinessState"
+    effect = "Allow"
+    actions = [
+      "s3:GetObject",
+    ]
+    resources = [
+      "${module.s3-logging-bucket.bucket.arn}/downstream-reconciliation/${local.environment_shorthand}/AC/status/readiness.json",
+    ]
+  }
+
+  statement {
+    sid    = "ListAcReadinessState"
+    effect = "Allow"
+    actions = [
+      "s3:ListBucket",
+    ]
+    resources = [
+      module.s3-logging-bucket.bucket.arn,
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "s3:prefix"
+      values = [
+        "downstream-reconciliation/${local.environment_shorthand}/AC/status/readiness.json",
+      ]
+    }
+  }
+}
+
+resource "aws_iam_policy" "ac_readiness_health" {
+  name   = "ac_readiness_health_lambda_policy"
+  policy = data.aws_iam_policy_document.ac_readiness_health_policy_document.json
+}
+
+resource "aws_iam_role_policy_attachment" "ac_readiness_health_attach" {
+  role       = aws_iam_role.ac_readiness_health.name
+  policy_arn = aws_iam_policy.ac_readiness_health.arn
+}
+
+# ------------------------------------------------------------------------------
 # IAM role and policy for the rota personal digest Lambda
 # ------------------------------------------------------------------------------
 

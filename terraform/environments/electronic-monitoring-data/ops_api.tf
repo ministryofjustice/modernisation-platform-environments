@@ -216,6 +216,21 @@ data "aws_iam_policy_document" "ops_api" {
   }
 
   statement {
+    sid    = "AllowAcReadinessHealth"
+    effect = "Allow"
+
+    principals {
+      type        = "AWS"
+      identifiers = [module.acquisitive_crime_assumable_role.iam_role_arn]
+    }
+
+    actions = ["execute-api:Invoke"]
+    resources = [
+      "${aws_api_gateway_rest_api.ops_api.execution_arn}/*/GET/health/acquisitive_crime",
+    ]
+  }
+
+  statement {
     sid    = "DenyRequestsOutsideApiGatewayVpcEndpoint"
     effect = "Deny"
 
@@ -350,6 +365,29 @@ resource "aws_api_gateway_method" "ops_api_p1" {
 }
 
 # ------------------------------------------------------------------------------
+# Acquisitive Crime readiness health route
+# ------------------------------------------------------------------------------
+
+resource "aws_api_gateway_resource" "ops_api_health" {
+  rest_api_id = aws_api_gateway_rest_api.ops_api.id
+  parent_id   = aws_api_gateway_rest_api.ops_api.root_resource_id
+  path_part   = "health"
+}
+
+resource "aws_api_gateway_resource" "ops_api_ac_readiness_health" {
+  rest_api_id = aws_api_gateway_rest_api.ops_api.id
+  parent_id   = aws_api_gateway_resource.ops_api_health.id
+  path_part   = "acquisitive_crime"
+}
+
+resource "aws_api_gateway_method" "ops_api_ac_readiness_health" {
+  rest_api_id   = aws_api_gateway_rest_api.ops_api.id
+  resource_id   = aws_api_gateway_resource.ops_api_ac_readiness_health.id
+  http_method   = "GET"
+  authorization = "AWS_IAM"
+}
+
+# ------------------------------------------------------------------------------
 # Service integrations
 # ------------------------------------------------------------------------------
 
@@ -453,6 +491,16 @@ resource "aws_api_gateway_integration" "ops_api_p1" {
   credentials             = aws_iam_role.ops_api.arn
 }
 
+resource "aws_api_gateway_integration" "ops_api_ac_readiness_health" {
+  rest_api_id = aws_api_gateway_rest_api.ops_api.id
+  resource_id = aws_api_gateway_resource.ops_api_ac_readiness_health.id
+  http_method = aws_api_gateway_method.ops_api_ac_readiness_health.http_method
+
+  integration_http_method = "POST"
+  type                    = "AWS_PROXY"
+  uri                     = module.ac_readiness_health.lambda_function_invoke_arn
+}
+
 # ------------------------------------------------------------------------------
 # Responses
 # ------------------------------------------------------------------------------
@@ -550,16 +598,22 @@ resource "aws_api_gateway_deployment" "ops_api" {
         [for resource in values(aws_api_gateway_resource.ops_api_status) : resource.id],
         [for resource in values(aws_api_gateway_resource.ops_api_execution) : resource.id],
         [for resource in values(aws_api_gateway_resource.ops_api_p1) : resource.id],
+        [
+          aws_api_gateway_resource.ops_api_health.id,
+          aws_api_gateway_resource.ops_api_ac_readiness_health.id,
+        ],
       )
       methods = concat(
         [for method in values(aws_api_gateway_method.ops_api) : method.id],
         [for method in values(aws_api_gateway_method.ops_api_status) : method.id],
         [for method in values(aws_api_gateway_method.ops_api_p1) : method.id],
+        [aws_api_gateway_method.ops_api_ac_readiness_health.id],
       )
       integrations = concat(
         [for integration in values(aws_api_gateway_integration.ops_api) : integration.id],
         [for integration in values(aws_api_gateway_integration.ops_api_status) : integration.id],
         [for integration in values(aws_api_gateway_integration.ops_api_p1) : integration.id],
+        [aws_api_gateway_integration.ops_api_ac_readiness_health.id],
       )
       method_responses = concat(
         [for response in values(aws_api_gateway_method_response.ops_api) : response.id],
@@ -658,6 +712,24 @@ resource "aws_api_gateway_method_settings" "ops_api_p1" {
     metrics_enabled = true
     logging_level   = "INFO"
   }
+}
+
+resource "aws_api_gateway_method_settings" "ops_api_ac_readiness_health" {
+  rest_api_id = aws_api_gateway_rest_api.ops_api.id
+  stage_name  = aws_api_gateway_stage.ops_api.stage_name
+  method_path = "health/acquisitive_crime/GET"
+
+  settings {
+    metrics_enabled        = true
+    logging_level          = "INFO"
+    throttling_burst_limit = 20
+    throttling_rate_limit  = 200
+  }
+}
+
+output "ac_readiness_health_api_url" {
+  description = "Invoke URL for the Acquisitive Crime readiness health endpoint"
+  value = "https://${aws_api_gateway_rest_api.ops_api.id}.execute-api.${data.aws_region.current.name}.amazonaws.com/${local.ops_api_stage_name}/health/acquisitive_crime"
 }
 
 # ------------------------------------------------------------------------------
