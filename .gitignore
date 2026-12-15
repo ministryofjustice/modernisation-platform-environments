@@ -6,7 +6,6 @@ tmp/
 .linked-repos/
 .vscode/*
 !.vscode/mcp.json
-.terraform.lock.hcl
 **/node_modules
 **/package-lock.json
 **/*-draft.*

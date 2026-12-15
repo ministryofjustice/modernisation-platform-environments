@@ -96,9 +96,8 @@ module "oracle_db_standby" {
     owner         = "self"
     pinned_ami_id = try(var.db_config.pinned_ami_id, null)
   }
-  db_type         = "standby"
-  db_suffix       = "db"
-  server_type_tag = "delius_core_db"
+  db_type   = "standby"
+  db_suffix = "db"
 
   count          = var.db_config.standby_count
   db_count_index = count.index + 1

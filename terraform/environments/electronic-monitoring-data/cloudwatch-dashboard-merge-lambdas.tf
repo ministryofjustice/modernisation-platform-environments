@@ -8,6 +8,12 @@ locals {
 }
 
 locals {
+  merge_lambda_dlq_names = {
+    merge_emdi_position_lambda_ops = aws_sqs_queue.merge_emdi_position_dlq.name
+  }
+}
+
+locals {
   merge_lambda_widgets = {
     for dashboard, lambda_name in local.lambda_functions :
     dashboard => [
@@ -300,7 +306,11 @@ locals {
               "AWS/SQS",
               "ApproximateNumberOfMessagesVisible",
               "QueueName",
-              "${lambda_name}-dlq",
+              lookup(
+                local.merge_lambda_dlq_names,
+                dashboard,
+                "${lambda_name}-dlq"
+              ),
               {
                 color = "#00008B"
               }

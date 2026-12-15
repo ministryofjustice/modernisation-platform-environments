@@ -1,5 +1,5 @@
 locals {
-  # Deadlines (UTC) leave headroom over typical prod run times; Tariff dev loads at 06:30 after the source's shutdown window
+  # Deadlines (UTC): reports need data by 04:00; short loads get an earlier check. Tariff dev loads at 06:30 after the source's shutdown window
   dms_data_quality_pipelines = {
     (local.tariff.short_resource_name) = {
       task_arn       = module.cica_dms_tariff_dms_implementation.dms_full_load_task_arn
@@ -13,12 +13,12 @@ locals {
     }
     (local.tempus.SPPProcessPlatform.short_resource_name) = {
       task_arn       = module.cica_dms_tempus_dms_implementation["SPPProcessPlatform"].dms_full_load_task_arn
-      deadline       = "06:00"
+      deadline       = "04:00"
       exclude_tables = []
     }
     (local.tempus.SPPFinishedJobs.short_resource_name) = {
       task_arn       = module.cica_dms_tempus_dms_implementation["SPPFinishedJobs"].dms_full_load_task_arn
-      deadline       = "09:00"
+      deadline       = "04:00"
       exclude_tables = []
     }
   }
@@ -120,6 +120,11 @@ data "aws_iam_policy_document" "dms_data_quality_lambda" {
 
   statement {
     actions   = ["cloudwatch:GetMetricData"]
+    resources = ["*"]
+  }
+
+  statement {
+    actions   = ["ce:GetCostAndUsage"]
     resources = ["*"]
   }
 

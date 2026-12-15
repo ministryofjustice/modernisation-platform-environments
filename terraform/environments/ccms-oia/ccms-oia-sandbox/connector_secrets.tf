@@ -3,12 +3,14 @@
 # Connector AWS Secrets
 
 resource "aws_secretsmanager_secret" "connector_secrets" {
+  count       = local.is-development ? 1 : 0
   name        = "${local.connector_app_name}-secrets"
   description = "Connector Application Secrets"
 }
 
 resource "aws_secretsmanager_secret_version" "connector_secrets" {
-  secret_id = aws_secretsmanager_secret.connector_secrets.id
+  count     = local.is-development ? 1 : 0
+  secret_id = aws_secretsmanager_secret.connector_secrets[0].id
   secret_string = jsonencode({
     "ccms_soa_soapHeaderUserName"               = "",
     "ccms_soa_soapHeaderUserPassword"           = "",

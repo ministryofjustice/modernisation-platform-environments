@@ -2229,6 +2229,25 @@ data "aws_iam_policy_document" "mdss_received_files_reconciler_policy_document" 
   }
 
   statement {
+    sid    = "ListMetadataBucketForReceivedManifestMarkers"
+    effect = "Allow"
+    actions = [
+      "s3:ListBucket",
+    ]
+    resources = [
+      module.s3-metadata-bucket.bucket.arn,
+    ]
+
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values = [
+        "mdss-received-manifest/current/${local.environment_shorthand}/*",
+      ]
+    }
+  }
+
+  statement {
     sid    = "ReadWriteReceivedManifestMarkers"
     effect = "Allow"
     actions = [
@@ -2816,6 +2835,45 @@ resource "aws_lakeformation_permissions" "merge_load_event_lambda_s3_access" {
 resource "aws_iam_role_policy_attachment" "merge_load_emdi_attach" {
   role       = aws_iam_role.merge_load_emdi.name
   policy_arn = aws_iam_policy.merge_load.arn
+}
+
+data "aws_iam_policy_document" "merge_load_emdi_queue_policy_document" {
+  statement {
+    sid    = "ConsumeEmdiMergeQueue"
+    effect = "Allow"
+
+    actions = [
+      "sqs:DeleteMessage",
+      "sqs:GetQueueAttributes",
+      "sqs:ReceiveMessage",
+    ]
+
+    resources = [
+      aws_sqs_queue.merge_emdi_position.arn,
+    ]
+  }
+
+  statement {
+    sid    = "CompleteEmdiMergeCallback"
+    effect = "Allow"
+
+    actions = [
+      "states:SendTaskFailure",
+      "states:SendTaskSuccess",
+    ]
+
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_policy" "merge_load_emdi_queue" {
+  name   = "merge_load_emdi_queue_policy"
+  policy = data.aws_iam_policy_document.merge_load_emdi_queue_policy_document.json
+}
+
+resource "aws_iam_role_policy_attachment" "merge_load_emdi_queue_attach" {
+  role       = aws_iam_role.merge_load_emdi.name
+  policy_arn = aws_iam_policy.merge_load_emdi_queue.arn
 }
 
 data "aws_iam_policy_document" "merge_load_emdi_test_tag_allowlist" {
@@ -4202,6 +4260,41 @@ data "aws_iam_policy_document" "merge_redrive_planner_policy_document" {
   }
 
   statement {
+    sid    = "ListCadtRunResults"
+    effect = "Allow"
+
+    actions = [
+      "s3:ListBucket",
+    ]
+
+    resources = [
+      module.s3-create-a-derived-table-bucket.bucket.arn,
+    ]
+
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+
+      values = [
+        "em_data_artefacts/${local.environment_shorthand}/run_artifacts/cadet-em-${local.environment_shorthand}/latest/target/run_results*",
+      ]
+    }
+  }
+
+  statement {
+    sid    = "ReadCadtRunResults"
+    effect = "Allow"
+
+    actions = [
+      "s3:GetObject",
+    ]
+
+    resources = [
+      "${module.s3-create-a-derived-table-bucket.bucket.arn}/em_data_artefacts/${local.environment_shorthand}/run_artifacts/cadet-em-${local.environment_shorthand}/latest/target/run_results*.json",
+    ]
+  }
+
+  statement {
     sid    = "ReadCadtActivity"
     effect = "Allow"
 
@@ -4810,4 +4903,3 @@ resource "aws_iam_policy" "trigger_cadt_daily_run_iam_policy" {
   name   = "trigger_cadt_daily_run_iam_policy"
   policy = data.aws_iam_policy_document.cadt_policy_document.json
 }
-

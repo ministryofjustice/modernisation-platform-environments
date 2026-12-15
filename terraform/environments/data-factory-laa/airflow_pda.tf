@@ -1,6 +1,6 @@
 locals {
-  # role exists in laa-test only; the test workspace trusts the development airflow cluster
-  airflow_pda_enabled = local.environment == "test"
+  # Both workspaces trust the test Airflow cluster through their own OIDC provider.
+  airflow_pda_enabled = contains(["test", "preproduction"], local.environment)
 
   # condition-key prefix derived from the provider arn, e.g. oidc.eks.eu-west-2.amazonaws.com/id/<id>
   airflow_pda_oidc_issuer = element(split("oidc-provider/", module.airflow_oidc.oidc_arn), 1)
@@ -45,7 +45,7 @@ data "aws_iam_policy_document" "airflow_pda_trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.airflow_pda_oidc_issuer}:sub"
-      values   = ["system:serviceaccount:mwaa:laa-df-pda"]
+      values   = ["system:serviceaccount:mwaa:laa-df-pda${local.environment == "preproduction" ? "-pprod" : ""}"]
     }
   }
 }
@@ -227,9 +227,9 @@ resource "aws_lakeformation_permissions" "airflow_pda_source_database" {
   }
 }
 
-# lake formation: athena resolves unqualified names against "default"
 resource "aws_lakeformation_permissions" "airflow_pda_default_database" {
-  count = local.airflow_pda_enabled ? 1 : 0
+  # Only test has a default Glue database.
+  count = local.is-test ? 1 : 0
 
   principal   = aws_iam_role.airflow_pda[0].arn
   permissions = ["DESCRIBE"]

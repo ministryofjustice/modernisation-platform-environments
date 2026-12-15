@@ -29,7 +29,14 @@ SETTLE_ATTEMPTS = 10
 SETTLE_WAIT_SECONDS = 30
 RUNNING_STATUSES = {"starting", "running", "stopping"}
 DURATION_KEY = "__duration__"
-TOTAL_ROWS_KEY = "__total_rows__"
+COST_SERVICES = {
+    "CloudWatch": "AmazonCloudWatch",
+    "CloudTrail": "AWS CloudTrail",
+    "S3": "Amazon Simple Storage Service",
+    "Backup": "AWS Backup",
+    "GuardDuty": "Amazon GuardDuty",
+    "DMS": "AWS Database Migration Service",
+}
 
 PIPELINES = json.loads(os.getenv("PIPELINES", "{}"))
 ALERTS_TOPIC_ARN = os.getenv("ALERTS_TOPIC_ARN", "")
@@ -41,6 +48,7 @@ DURATION_OVERRUN_MIN_MINUTES = float(os.getenv("DURATION_OVERRUN_MIN_MINUTES", "
 dms = boto3.client("dms")
 cloudwatch = boto3.client("cloudwatch")
 sns = boto3.client("sns")
+ce = boto3.client("ce", region_name="us-east-1")
 
 
 def handler(event, context):  # pylint: disable=unused-argument
@@ -122,7 +130,7 @@ def format_minutes(minutes: float) -> str:
 
 
 def format_percent_change(value: float, usual: float) -> str:
-    return f"{(value - usual) / usual * 100:+.0f}%"
+    return f"{(value - usual) / usual * 100:+.2f}%"
 
 
 def describe_task(task_arn: str) -> dict:
@@ -330,17 +338,60 @@ def pipeline_summary(pipeline: str, config: dict, task: dict, tables: list[dict]
 
     duration = load_minutes(task)
     duration_history = history.get(f"{pipeline}|{DURATION_KEY}", [])
-    if duration_overrun_baseline(duration, duration_history) is not None:
+    usual_duration = duration_overrun_baseline(duration, duration_history)
+    if usual_duration is not None:
         problems += 1
+    slow = f" (usual {format_minutes(usual_duration)})" if usual_duration is not None else ""
     total_rows = sum(t.get("FullLoadRows", 0) for t in tables)
     finished_at = task.get("ReplicationTaskStats", {}).get("FullLoadFinishDate")
     finished = f"{finished_at.astimezone(timezone.utc):%H:%M} UTC" if finished_at else "today"
     return [
         f"{'⚠️' if problems else '✅'} {header}",
-        f"Finished {finished} in {format_minutes(duration)}{usual_suffix(duration, duration_history, format_minutes)}, "
-        f"{total_rows:,.0f} rows{usual_suffix(total_rows, history.get(f'{pipeline}|{TOTAL_ROWS_KEY}', []), format_count)}, "
+        f"Finished {finished} in {format_minutes(duration)}{slow}, "
+        f"{total_rows:,.0f} rows, "
         f"{len(tables)} table{'' if len(tables) == 1 else 's'}",
     ] + table_lines
+
+
+def cost_lines(today: datetime) -> list[str]:
+    """Account-wide spend for COST_SERVICES; Cost Explorer lags, so recent figures can still rise slightly."""
+    yesterday = today - timedelta(days=1)
+    month_start = yesterday.replace(day=1)
+    # Also fetch the day before yesterday, which falls in the previous month on the 1st
+    start = min(month_start, yesterday - timedelta(days=1))
+    try:
+        response = ce.get_cost_and_usage(
+            TimePeriod={"Start": f"{start:%Y-%m-%d}", "End": f"{today:%Y-%m-%d}"},
+            Granularity="DAILY",
+            Metrics=["UnblendedCost"],
+            Filter={"Dimensions": {"Key": "SERVICE", "Values": list(COST_SERVICES.values())}},
+            GroupBy=[{"Type": "DIMENSION", "Key": "SERVICE"}],
+        )
+    except Exception:  # pylint: disable=broad-exception-caught
+        logger.exception("Could not fetch costs")
+        return []
+
+    days = {
+        day["TimePeriod"]["Start"]: {
+            group["Keys"][0]: float(group["Metrics"]["UnblendedCost"]["Amount"]) for group in day.get("Groups", [])
+        }
+        for day in response["ResultsByTime"]
+    }
+    latest = days.get(f"{yesterday:%Y-%m-%d}")
+    if latest is None:
+        return []
+    previous = days.get(f"{yesterday - timedelta(days=1):%Y-%m-%d}", {})
+    month_days = [costs for date, costs in days.items() if date >= f"{month_start:%Y-%m-%d}"]
+
+    lines = [f"💷 Cost yesterday (vs day before) · {yesterday:%B} to date"]
+    for label, service in COST_SERVICES.items():
+        cost = latest.get(service, 0.0)
+        change = cost - previous.get(service, 0.0)
+        month = sum(costs.get(service, 0.0) for costs in month_days)
+        lines.append(
+            f"    • {label}: ${cost:,.2f} ({'+' if change >= 0 else '-'}${abs(change):,.2f}) · ${month:,.2f}"
+        )
+    return lines
 
 
 def send_digest():
@@ -356,14 +407,13 @@ def send_digest():
     history_queries = {}
     for pipeline, _ in pipelines:
         history_queries[f"{pipeline}|{DURATION_KEY}"] = ("LoadDurationMinutes", {"Pipeline": pipeline})
-        history_queries[f"{pipeline}|{TOTAL_ROWS_KEY}"] = ("TotalRowsLoaded", {"Pipeline": pipeline})
         for table in tables.get(pipeline, []):
             history_queries[f"{pipeline}|{table_name(table)}"] = (
                 "RowsLoaded", {"Pipeline": pipeline, "Table": table_name(table)}
             )
     history = metric_values(history_queries, today - timedelta(days=HISTORY_DAYS), today)
 
-    lines = [f"📋 DMS daily summary {today:%Y-%m-%d}"]
+    lines = [f"📋 DMS daily summary {today:%Y-%m-%d}"] + cost_lines(today)
     for pipeline, config in pipelines:
         lines.append("")
         lines += pipeline_summary(pipeline, config, tasks[pipeline], tables.get(pipeline, []), history, today)

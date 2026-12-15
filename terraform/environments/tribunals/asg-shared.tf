@@ -168,7 +168,7 @@ resource "aws_launch_template" "tribunals-all-lt" {
   update_default_version = true
 
   lifecycle {
-    ignore_changes = [default_version, image_id]
+    ignore_changes = [default_version]
   }
 
   iam_instance_profile {
@@ -179,7 +179,7 @@ resource "aws_launch_template" "tribunals-all-lt" {
     device_name = "/dev/sda1"
 
     ebs {
-      volume_size = 120
+      volume_size = 250
       volume_type = "gp2"
       encrypted   = true
     }
@@ -224,7 +224,7 @@ resource "aws_launch_template" "tribunals-backup-lt" {
     device_name = "/dev/sda1"
 
     ebs {
-      volume_size = 120
+      volume_size = 250
       volume_type = "gp2"
       encrypted   = true
     }
@@ -262,6 +262,13 @@ resource "aws_autoscaling_group" "tribunals-all-asg" {
   max_size            = 1
   min_size            = 1
   name                = local.app_name
+
+  # RST-cve-2026-105519: explicitly empty (not omitted) - removing this
+  # attribute from config entirely does not make Terraform call
+  # ResumeProcesses on processes suspended out-of-band/by an earlier
+  # apply; it just stops managing the attribute, leaving them suspended
+  # live. An explicit empty list forces Terraform to actively resume them.
+  suspended_processes = []
 
   launch_template {
     id      = aws_launch_template.tribunals-all-lt.id

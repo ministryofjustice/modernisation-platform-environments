@@ -33,11 +33,8 @@
           "description": "MOJ Network"
         }
       ],
-      "workspace_users": {
-        "arron-ruecroft": "arron.ruecroft",
-        "svc-appstream": "svc_appstream",
-        "dragen-letic": "dragen.letic"
-      }
+      "workspace_users_secret_name": "eucs-appstream-workspace-users",
+      "workspace_users_from_secret": true
     },
     "test": {
       "deploy_workspaces": false
@@ -93,29 +90,8 @@
           "description": "MOJ Network"
         }
       ],
-      "workspace_users": {
-        "asha-sonani": "asha.sonani",
-        "leanne-ingleson": "LeanneInglesonNPS",
-        "megan-thomas": "Megan.Thomas",
-        "aniza-khan": "Aniza.Khan",
-        "judith-adams": "JudithAdamsNPS",
-        "oluwaseun-ajiboye": "Oluwaseun.Ajiboye",
-        "rajesh-gupta": "Rajesh.Gupta",
-        "workspaces-imagebuild": "workspaces.imagebuil",
-        "workspace-user": "workspace.user",
-        "michelle-reed": "michelle.reed",
-        "sarah-lumsdon": "sarah.lumsdon",
-        "ryan-templeman": "ryan.templeman",
-        "gbenga-familugba": "gbenga.familugba",
-        "ben-davidson": "ben.davidson",
-        "dragan-letic": "dragan.letic",
-        "pamela-miller": "pamela.miller",
-        "john-birks": "John.Birks",
-        "debadrita-modak": "debadrita.modak",
-        "christopher-hughes": "Christopher.hughes",
-        "Ayomide-Olafare": "ayomide.olafare",
-        "rose-o-flanagan": "Rose.O'Flanagan"
-      }
+      "workspace_users_secret_name": "eucs-appstream-workspace-users",
+      "workspace_users_from_secret": true
     }
   }
 }
