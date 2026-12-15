@@ -30,6 +30,7 @@ locals {
     "data_insights",
     "intermediate_person_record",
     "staged_cemo",
+    "staged_person_record",
   ]
   seed_dbs = [
     "acquisitive_crime_test_cases"
