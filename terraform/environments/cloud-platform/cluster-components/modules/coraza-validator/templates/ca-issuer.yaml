@@ -1,0 +1,9 @@
+# Use the generated CA Secret to issue webhook certificates.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: ${name}
+  namespace: ${namespace}
+spec:
+  ca:
+    secretName: ${ca_secret_name}

@@ -1,0 +1,59 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: ${name}
+
+  annotations:
+    # cert-manager injects the CA associated with the
+    # serving certificate into clientConfig.caBundle.
+    cert-manager.io/inject-ca-from: "${namespace}/${name}"
+
+webhooks:
+  - name: ${webhook_name}
+
+    admissionReviewVersions:
+      - v1
+
+    # Validation must not modify external state.
+    # This also permits Kubernetes server-side dry runs.
+    sideEffects: None
+
+    # Fail closed when the admission validator is unavailable.
+    failurePolicy: ${failure_policy}
+
+    # Maximum time the API server waits for a response.
+    timeoutSeconds: ${timeout_seconds}
+
+    # Match the API version supported by the current validator.
+    matchPolicy: Exact
+
+    # Initially restrict admission to selected namespaces.
+    # An empty matchLabels map matches every namespace.
+    namespaceSelector:
+      matchLabels: ${jsonencode(namespace_selector)}
+
+    rules:
+      - operations:
+          - CREATE
+          - UPDATE
+
+        apiGroups:
+          - gateway.envoyproxy.io
+
+        apiVersions:
+          - v1alpha1
+
+        resources:
+          - envoyextensionpolicies
+
+        scope: Namespaced
+
+    clientConfig:
+      service:
+        name: ${name}
+        namespace: ${namespace}
+        path: /validate
+        port: ${service_port}
+
+      # caBundle is deliberately omitted.
+      # cert-manager's CA injector manages this field.

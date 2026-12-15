@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ${name}
+  namespace: ${namespace}
+  labels:
+    app: ${name}
+
+spec:
+  # The admission webhook only requires internal connectivity.
+  # No external load balancer or HTTPRoute is required.
+  type: ClusterIP
+
+  selector:
+    app: ${name}
+
+  ports:
+    - name: https
+      port: ${service_port}
+      targetPort: https
+      protocol: TCP

@@ -1,0 +1,116 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${name}
+  namespace: ${namespace}
+  labels:
+    app: ${name}
+
+spec:
+  # Multiple replicas provide redundancy for admission requests.
+  replicas: ${replicas}
+
+  selector:
+    matchLabels:
+      app: ${name}
+
+  # Maintain availability when deploying a new validator image.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+
+  template:
+    metadata:
+      labels:
+        app: ${name}
+
+    spec:
+      # The API server sends the complete proposed policy.
+      # The validator does not require Kubernetes API credentials.
+      automountServiceAccountToken: false
+
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+
+      # Encourage replicas to run on different worker nodes.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: ${name}
+
+      containers:
+        - name: validator
+          image: ${jsonencode(image)}
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: https
+              containerPort: ${container_port}
+              protocol: TCP
+
+          # Run the webhook with minimal container privileges.
+          securityContext:
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+
+          # Initial resource sizing based on the POC.
+          # Benchmark before expanding to all tenants.
+          resources: ${jsonencode(resources)}
+
+          # Basic HTTPS health checks used by the current POC.
+          # Readiness will later use a dedicated /readyz endpoint.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: https
+              scheme: HTTPS
+            timeoutSeconds: 2
+            periodSeconds: 10
+
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: https
+              scheme: HTTPS
+            timeoutSeconds: 2
+            periodSeconds: 10
+
+          volumeMounts:
+            # TLS certificate and private key from cert-manager.
+            - name: tls
+              mountPath: /certs
+              readOnly: true
+
+            # Mount the same CP configuration used by Envoy.
+            - name: coraza-cp-config
+              mountPath: ${coraza_cp_mount_path}
+              readOnly: true
+
+            # Provide bounded writable temporary storage.
+            - name: tmp
+              mountPath: /tmp
+
+      volumes:
+        - name: tls
+          secret:
+            secretName: ${tls_secret_name}
+
+        - name: coraza-cp-config
+          configMap:
+            name: ${coraza_cp_configmap_name}
+
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
