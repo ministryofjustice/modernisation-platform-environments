@@ -70,6 +70,43 @@ locals {
   grafana_cloud_git_sync_installation_id = local.grafana_cloud_git_sync_enabled ? trimspace(data.aws_secretsmanager_secret_version.grafana_cloud_git_sync_github_app_installation_id[0].secret_string) : null
 }
 
+# Set the approved GitHub signer's public name and verified email per environment, development first.
+locals {
+  grafana_cloud_git_sync_signers = {
+    development = null
+    production  = null
+  }
+  grafana_cloud_git_sync_signer              = lookup(local.grafana_cloud_git_sync_signers, local.environment, null)
+  grafana_cloud_git_sync_signing_secret_name = "grafana-cloud/git-sync/commit-signing-key"
+}
+
+data "aws_secretsmanager_secrets" "grafana_cloud_git_sync_signing" {
+  filter {
+    name   = "name"
+    values = [local.grafana_cloud_git_sync_signing_secret_name]
+  }
+}
+
+data "aws_secretsmanager_secret_versions" "grafana_cloud_git_sync_signing" {
+  count = contains(data.aws_secretsmanager_secrets.grafana_cloud_git_sync_signing.names, local.grafana_cloud_git_sync_signing_secret_name) ? 1 : 0
+
+  secret_id = local.grafana_cloud_git_sync_signing_secret_name
+}
+
+locals {
+  grafana_cloud_git_sync_signing_current = length(data.aws_secretsmanager_secret_versions.grafana_cloud_git_sync_signing) == 0 ? null : one([
+    for version in coalesce(data.aws_secretsmanager_secret_versions.grafana_cloud_git_sync_signing[0].versions, []) :
+    version if contains(version.version_stages, "AWSCURRENT")
+  ])
+  grafana_cloud_git_sync_signing_ready = local.grafana_cloud_git_sync_enabled && local.grafana_cloud_git_sync_signer != null && local.grafana_cloud_git_sync_signing_current != null
+}
+
+ephemeral "aws_secretsmanager_secret_version" "grafana_cloud_git_sync_signing" {
+  count = local.grafana_cloud_git_sync_signing_ready ? 1 : 0
+
+  secret_id = aws_secretsmanager_secret.grafana_cloud_git_sync_commit_signing_key.id
+}
+
 resource "grafana_apps_provisioning_connection_v0alpha1" "git_sync" {
   provider = grafana.git-sync
   count    = local.grafana_cloud_git_sync_enabled ? 1 : 0
@@ -139,9 +176,38 @@ resource "grafana_apps_provisioning_repository_v0alpha1" "git_sync" {
     connection {
       name = grafana_apps_provisioning_connection_v0alpha1.git_sync[0].metadata.uid
     }
+
+    dynamic "commit" {
+      for_each = local.grafana_cloud_git_sync_signer == null ? [] : [local.grafana_cloud_git_sync_signer]
+      content {
+        signing_method = "ssh"
+        signer_name    = commit.value.name
+        signer_email   = commit.value.email
+      }
+    }
   }
+
+  dynamic "secure" {
+    for_each = local.grafana_cloud_git_sync_signing_ready ? [1] : []
+    content {
+      commit_signing_key = {
+        create = ephemeral.aws_secretsmanager_secret_version.grafana_cloud_git_sync_signing[0].secret_string
+      }
+    }
+  }
+
+  # Include the version ID so two versions created in the same second still trigger an update.
+  secure_version = local.grafana_cloud_git_sync_signing_ready ? parseint(substr(sha256(local.grafana_cloud_git_sync_signing_current.version_id), 0, 12), 16) : null
 
   lifecycle {
     prevent_destroy = true
+
+    precondition {
+      condition = local.grafana_cloud_git_sync_signer == null ? true : (
+        try(length(trimspace(local.grafana_cloud_git_sync_signer.name)) > 0 && length(trimspace(local.grafana_cloud_git_sync_signer.email)) > 0, false) &&
+        local.grafana_cloud_git_sync_signing_current != null
+      )
+      error_message = "Git Sync signing requires a non-empty signer name and verified email and an AWSCURRENT commit-signing-key secret."
+    }
   }
 }

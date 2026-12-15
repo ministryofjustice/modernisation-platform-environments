@@ -16,10 +16,13 @@ There is no long-lived development branch.
 
 ## What is created
 
-- Three Secrets Manager containers (metadata only, no values or versions) in
-  each account, in `secrets-manager.tf`. The PEM container was added by #21089.
+- Four Secrets Manager containers (metadata only, no values or versions) in
+  each account, in `secrets-manager.tf`. The signing key is separate from the
+  existing GitHub App credentials.
 - Once all three secrets have a current value: a GitHub App connection and a
-  repository configuration in that environment's stack.
+  repository configuration in that environment's stack. SSH commit signing is
+  configured in place once that environment has an approved signer configured
+  and its signing secret has an `AWSCURRENT` value.
 
 The repository has automatic sync **enabled** (every 300 seconds) with
 `target = "folder"`, so provisioned dashboards are confined to a new Git
@@ -49,14 +52,10 @@ requires a separate reviewed change.
 
 ## Rollout order
 
-1. **Deploy the containers.** The PEM container already exists in both
-   accounts (#21089). Merging this change creates the two empty ID containers
-   and deletes the unused `grafana-cloud/git-sync/stack-api-token` container
-   from #21089 (scheduled deletion with the default 30-day recovery window).
-   If a token was stored there, revoke it in Grafana. Until all three secrets
-   have values, Terraform reads no secret values and creates no Git Sync
-   resources, so both environments plan and apply normally. If either ID
-   secret name already exists in an account, import it into the matching
+1. **Deploy the container.** The existing GitHub App secrets and Git Sync
+   resources remain unchanged. This change creates an empty
+   `grafana-cloud/git-sync/commit-signing-key` container in each account.
+   If a container already exists, import it into the matching
    `aws_secretsmanager_secret` resource instead of creating a duplicate.
 2. **Dashboards repository paths.** `development/.gitkeep` and
    `production/.gitkeep` are on protected `main` (dashboards repository PR #2).
@@ -65,8 +64,9 @@ requires a separate reviewed change.
    Pull requests read/write and Webhooks read/write. Contents and Pull
    requests write are needed to push branches and open PRs. This is not
    assumed to be the GitHub data source's App.
-4. **Populate the secrets** in the AWS console (Secrets Manager, `eu-west-2`,
-   Plaintext tab), development first. Do not share values in chat, Git, CLI
+4. **Check the existing App secrets** in the AWS console (Secrets Manager,
+   `eu-west-2`, Plaintext tab). If bootstrapping Git Sync from scratch, populate
+   these separately, development first. Do not share values in chat, Git, CLI
    literals or Terraform variables.
 
    | Secret | Value |
@@ -75,11 +75,19 @@ requires a separate reviewed change.
    | `grafana-cloud/git-sync/github-app-installation-id` | Numeric installation ID |
    | `grafana-cloud/git-sync/github-app-private-key` | Raw multiline private PEM, not JSON or base64 |
 
-5. **Deploy.** The next plan for that environment adds only the connection and
-   repository. Populating production's secrets later rolls it out separately.
-   Afterwards, check connection and repository health, the folder target,
-   `main` and the environment's path in Grafana.
-6. **Development smoke test** (before populating production):
+5. **Prepare development signing.** Choose an approved team GitHub identity
+   with a verified email; its name and email are not yet known. Generate a
+   dedicated passphrase-free SSH signing key for development, register its
+   public key as a **signing key** on that identity, and store the raw multiline
+   private key (not JSON, base64, or the App PEM) as the `AWSCURRENT` value of
+   the development signing secret in the AWS console. Configure the public
+   `name` and verified `email` in the `development` entry of
+   `grafana_cloud_git_sync_signers` in `grafana-cloud-git-sync.tf`, and deploy
+   the reviewed configuration. Leave `production = null` until development
+   succeeds. An unset signer leaves existing Git Sync unchanged; a configured
+   signer without a current signing secret fails the plan rather than silently
+   removing signing. The App's three-secret gate remains independent.
+6. **Development smoke test** before production:
    - In the development Git Sync folder, create one new dashboard, or edit one
      dashboard you explicitly chose to manage there, and save it. Grafana
      should offer only "save to a new branch / open PR", not a direct commit to
@@ -87,11 +95,20 @@ requires a separate reviewed change.
    - Confirm a branch and PR appear in the dashboards repository under
      `development/`, raised by the GitHub App, and that nothing was pushed
      directly to `main`.
-   - Confirm the PR meets `main`'s protection (required signed commits, linear
-     history and reviews) without any bypass. If Grafana's commits are not
-     accepted as signed, stop and resolve this before production.
+   - Confirm the **new** commit is verified by GitHub and the PR meets `main`'s
+     protection (required signed commits, linear history and reviews) without
+     any bypass. The existing unsigned commit in
+     [dashboards #3](https://github.com/ministryofjustice/observability-platform-dashboards/pull/3)
+     cannot be fixed retroactively by this change. If the new commit is not
+     accepted as signed, stop and resolve this before production; do not use
+     the open [exception](https://github.com/ministryofjustice/developer-experience-github-management/pull/161).
    - Merge through the normal review process and confirm the change syncs back
      into Grafana within about 300 seconds.
+7. **Production rollout.** After the development smoke test succeeds, repeat
+   the key preparation with a different dedicated production key, register
+   its public key with the approved identity, populate the production secret,
+   configure the production signer and deploy. Verify a fresh production PR
+   without bypassing protection.
 
 ## Authentication and credential handling
 
@@ -115,13 +132,32 @@ Terraform **1.11 or later**. Saved-plan apply reopens the ephemeral lookup, so
 the PEM must remain available during plan and apply. Do not enable
 Terraform/provider debug logging with real credentials.
 
-The Terraform execution role needs `secretsmanager:ListSecrets`,
-`ListSecretVersionIds` and `GetSecretValue` on these secrets; verify existing
-role permissions before rollout.
+The signing key is read ephemerally and passed **raw**, without base64 encoding,
+only to the write-only repository `secure.commit_signing_key.create` argument.
+It is not persisted in Terraform state or saved plans. The repository's
+`secure_version` derives from the current AWS version ID so a new current
+version is resent. Keep the key available during both plan and apply. A
+configured signer with no `AWSCURRENT` key fails the plan.
+
+CI apply assumes `MemberInfrastructureAccess`. Its
+[member bootstrap policy](https://github.com/ministryofjustice/modernisation-platform/blob/main/terraform/environments/bootstrap/member-bootstrap/iam.tf)
+allows `secretsmanager:*` on `*`, covering the required `ListSecrets`,
+`ListSecretVersionIds` and `GetSecretValue` calls. CI plan uses
+`github-actions-plan`, whose AWS `ReadOnlyAccess` policy includes
+`secretsmanager:List*`; its account-restricted bootstrap policy also grants
+`GetSecretValue`. No new grant is needed by these definitions. Actual effective
+permissions, including boundaries and explicit denies, have not been checked in
+either account and must be confirmed during rollout.
 
 **PEM rotation:** store a new value in the AWS console. `secure_version` is
 derived from the creation time of the current PEM version, so the next deploy
 resends the new key automatically.
+
+**SSH signing key rotation:** register the new public signing key on the
+approved identity first, then store its raw private key as a new `AWSCURRENT`
+version in that environment's signing secret. The next deploy updates the
+existing repository. Verify a fresh signed PR before retiring the old public
+key. Rotate development and production separately.
 
 ## Credential-free local checks
 
@@ -136,8 +172,9 @@ containers in a disposable root against a local Secrets Manager stub with
 synthetic values. It checks container-only bootstrap with no value reads,
 no-op behaviour while secrets are empty or partially populated, both
 environments' paths and settings, automatic PEM rotation, ID validation and
-absence of the PEM from saved plans and mock state. It does not prove live
-Grafana, GitHub or IAM compatibility.
+SSH signing readiness, rotation, and absence of either key from saved plans and
+mock state. Provider schema and local checks do not prove that Grafana Cloud
+signing, GitHub verification or effective IAM permissions work on these stacks.
 
 ## References
 
