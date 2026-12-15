@@ -1,0 +1,8 @@
+# Bootstrap a dedicated certificate authority for the webhook.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: ${name}
+  namespace: ${namespace}
+spec:
+  selfSigned: {}
