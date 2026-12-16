@@ -347,7 +347,7 @@ resource "aws_mailmanager_traffic_policy" "pwm" {
 resource "random_password" "pwm_smtp" {
   length           = 20
   special          = true
-  override_special = "!#$%&*()-_=+[]{}<>:?"
+  override_special = "!#$%&*()-_=+"
 }
 
 resource "aws_secretsmanager_secret" "pwm_mail_manager_auth" {
@@ -381,9 +381,6 @@ resource "aws_secretsmanager_secret_policy" "pwm_mail_manager_auth" {
         Condition = {
           StringEquals = {
             "aws:SourceAccount" = data.aws_caller_identity.current.account_id
-          }
-          ArnLike = {
-            "aws:SourceArn" = "arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:mailmanager-ingress-point/*"
           }
         }
       }
