@@ -9,10 +9,11 @@ The [development cutover](#completed-development-cutover) is complete: Sprinkler
 and Cooker are enrolled; Example is no longer on Grafana Cloud. For future
 opt-ins, follow [First issuance for a new opt-in](#first-issuance-for-a-new-opt-in).
 
-**Hold the 30-day change in each environment** until every existing bootstrapped
-opt-in there is enrolled, idle and on a verified 30-day native schedule. Follow
-[Move existing schedules to 30 days](#move-existing-schedules-to-30-days)
-before applying the shorter token lifetime.
+The 30-day change is complete in every environment: all existing bootstrapped
+opt-ins were moved to a verified 30-day native schedule before the shorter token
+lifetime was applied, and PDC token rotation is fully automated. New opt-ins
+start on the 30-day schedule, so no migration is needed. The procedure is kept
+as a [record of the migration](#move-existing-schedules-to-30-days).
 
 Production is configured with the alpha.6 image (the development digest),
 `bootstrap_enabled = true`, `pdc_failure_alerts` for Slack channel `C06RA6C52TW`
@@ -142,7 +143,8 @@ markers and resumed from the journals without issuing another token.
 The `grafana-pdc-agent` services were restored one at a time, each with three
 tasks and three connected agents. For each secret, invoking the enrolment rule's
 payload returned `rotation_requested`, then `enrolled` on a second invocation
-after rotation completed. Both secrets had native 90-day rotation enabled with
+after rotation completed. At the time, both secrets had native 90-day rotation
+(since moved to 30 days) enabled with
 `grafana-pdc-token-rotator`, the rotated version at `AWSCURRENT` and the bootstrap
 version at `AWSPREVIOUS`. Both rotation and enrolment journals were `completed`
 for each secret, with no PDC alarms firing at sign-off.
@@ -369,7 +371,12 @@ derives the tenant role ARN from the account ID.
 
 ### Move existing schedules to 30 days
 
-Roll out development and production separately. Terraform updates the tags, not
+**Completed.** All existing schedules in development and production have been
+moved to 30 days and the tags are applied. This section records how the migration
+was done, and applies again only if a secret is found on a different schedule.
+Do not use it for new opt-ins, which are enrolled on the 30-day schedule.
+
+The migration rolled out development and production separately. Terraform updates the tags, not
 an existing Secrets Manager schedule. The [alpha.6 enrolment handler](https://github.com/ministryofjustice/observability-platform-grafana-pdc-token-rotator/blob/v0.1.0-alpha.6/src/pdc_rotator/enrolment.py#L160-L215)
 returns immediately for a `completed` enrolment; pending enrolment still needs
 the original bootstrap configuration. The [rotation handler's configuration check](https://github.com/ministryofjustice/observability-platform-grafana-pdc-token-rotator/blob/v0.1.0-alpha.6/src/pdc_rotator/config.py#L85-L86)
