@@ -14,9 +14,6 @@ locals {
   has_mis_environment = lookup(var.environment_config, "has_mis_environment", false)
 
   oracle_statistics_map = {
-    "poc" = {
-      targets = []
-    },
     "dev" = {
       targets = [
         {
@@ -127,10 +124,6 @@ locals {
   }
 
   oracle_duplicate_map = {
-    "poc" = {
-      targets = []
-      sources = []
-    },
     "dev" = {
       targets = []
       sources = []
