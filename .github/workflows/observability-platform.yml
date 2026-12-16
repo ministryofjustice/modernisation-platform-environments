@@ -32,6 +32,42 @@ permissions:
   contents: read  # This is required for actions/checkout
 
 jobs:
+  tests:
+    if: inputs.action != 'destroy'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: terraform/environments/observability-platform
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "~1"
+          terraform_wrapper: false
+
+      - name: Run module tests
+        run: |
+          for module in modules/grafana-cloud/account-ownership modules/grafana-cloud/aws-account-data-sources modules/grafana-cloud/tenant-configuration; do
+            echo "::group::${module}"
+            terraform -chdir="${module}" init -backend=false -input=false
+            terraform -chdir="${module}" test
+            echo "::endgroup::"
+          done
+
+      - name: Run AMG Prometheus data source tests
+        run: python3 -u tests/run_amg_prometheus_tests.py
+
+      - name: Run Git Sync tests
+        run: python3 -u tests/run_git_sync_tests.py
+
+      - name: Run PDC rotation tests
+        run: python3 -u tests/run_pdc_rotation_tests.py
+
   strategy:
     uses: ./.github/workflows/reusable_terraform_components_strategy.yml
     if: inputs.action != 'destroy'

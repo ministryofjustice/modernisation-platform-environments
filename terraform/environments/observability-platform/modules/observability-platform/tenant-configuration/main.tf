@@ -63,17 +63,6 @@ module "athena_source" {
   athena_database  = each.value.database
 }
 
-module "prometheus_push" {
-  for_each = {
-    for name, account in var.aws_accounts : name => account if account.prometheus_push_enabled
-  }
-
-  source = "../../prometheus/iam-role"
-
-  name       = each.key
-  account_id = var.all_account_ids[each.key]
-}
-
 module "team" {
   source = "../../amazon-managed-grafana/team"
 
