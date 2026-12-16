@@ -1,6 +1,5 @@
 {
   "keys": {
-    "poc": {},
     "dev": {
       "teelingd": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB2wsGG4ARua0lelKw4Z5H1ossWVvrxFK8KhpgJBIguZ david.teeling@MJ006958",
       "bathinas": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDe/ndYSutdPo+LbJdAq0vi+NWHxLevjg9V2ej24yV3S siva.bathina@MJ004028",
