@@ -312,7 +312,8 @@ resource "aws_mailmanager_ingress_point" "pwm" {
 
   depends_on = [
     aws_secretsmanager_secret_version.pwm_mail_manager_auth,
-    aws_secretsmanager_secret_policy.pwm_mail_manager_auth
+    aws_secretsmanager_secret_policy.pwm_mail_manager_auth,
+    aws_kms_key.pwm_mail_manager
   ]
 }
 
@@ -357,7 +358,8 @@ resource "random_password" "pwm_smtp" {
 }
 
 resource "aws_secretsmanager_secret" "pwm_mail_manager_auth" {
-  name = "/${var.env_name}/pwm/mail-manager-auth"
+  name       = "/${var.env_name}/pwm/mail-manager-auth"
+  kms_key_id = aws_kms_key.pwm_mail_manager.arn
 }
 
 resource "aws_secretsmanager_secret_version" "pwm_mail_manager_auth" {
@@ -387,6 +389,48 @@ resource "aws_secretsmanager_secret_policy" "pwm_mail_manager_auth" {
         Condition = {
           StringEquals = {
             "aws:SourceAccount" = data.aws_caller_identity.current.account_id
+          }
+        }
+        ArnLike = {
+            "aws:SourceArn" = "arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:mailmanager-ingress-point/*"
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_kms_key" "pwm_mail_manager" {
+  description             = "KMS key for PWM Mail Manager authentication"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "EnableAccountAdministration"
+        Effect = "Allow"
+        Principal = {
+          AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"
+        }
+        Action   = "kms:*"
+        Resource = "*"
+      },
+      {
+        Sid    = "AllowSESToDecrypt"
+        Effect = "Allow"
+        Principal = {
+          Service = "ses.amazonaws.com"
+        }
+        Action   = "kms:Decrypt"
+        Resource = "*"
+        Condition = {
+          StringEquals = {
+            "kms:ViaService"    = "secretsmanager.${data.aws_region.current.region}.amazonaws.com"
+            "aws:SourceAccount" = data.aws_caller_identity.current.account_id
+          }
+          ArnLike = {
+            "aws:SourceArn" = "arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:mailmanager-ingress-point/*"
           }
         }
       }
