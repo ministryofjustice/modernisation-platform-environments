@@ -344,10 +344,16 @@ resource "aws_mailmanager_traffic_policy" "pwm" {
 #   }
 # }
 
+
 resource "random_password" "pwm_smtp" {
-  length           = 20
+  length           = 32
   special          = true
-  override_special = "!#$%&*()-_=+"
+  override_special = "?]_[!-}"
+
+  min_lower   = 1
+  min_upper   = 1
+  min_numeric = 1
+  min_special = 1
 }
 
 resource "aws_secretsmanager_secret" "pwm_mail_manager_auth" {
