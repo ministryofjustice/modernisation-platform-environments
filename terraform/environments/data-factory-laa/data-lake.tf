@@ -188,7 +188,8 @@ module "data_lake_buckets" {
   log_buckets              = local.access_log_destination
   log_prefix               = "${each.key}/"
 
-  bucket_prefix       = each.key == "aws-athena-query-results" ? "aws-athena-query-results" : replace(each.key, "_", "-")
+  bucket_prefix       = each.key == "aws-athena-query-results" ? each.key : (contains(["raw", "processedraw"], each.key) ? "${local.name}-${each.key}" : replace(each.key, "_", "-"))
+
   bucket_namespace    = "account-regional"
   versioning_enabled  = false
   ownership_controls  = "BucketOwnerEnforced"
