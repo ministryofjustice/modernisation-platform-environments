@@ -1,3 +1,7 @@
+data "aws_caller_identity" "test_harness_destination" {
+  count = var.environment == "test" ? 1 : 0
+}
+
 data "aws_kms_alias" "test_harness_destination" {
   count = var.environment == "test" ? 1 : 0
 
@@ -5,6 +9,10 @@ data "aws_kms_alias" "test_harness_destination" {
 }
 
 locals {
+  test_harness_destination_account_id = one(
+    data.aws_caller_identity.test_harness_destination[*].account_id
+  )
+
   test_harness_destination_kms_key_arn = one(
     data.aws_kms_alias.test_harness_destination[*].target_key_arn
   )
@@ -15,10 +23,11 @@ locals {
         action = {
           name = "push-to-s3"
           push_to_s3 = {
-            bucket_id          = "integration-hub-file-transfer-test-test-harness"
-            bucket_region      = "eu-west-2"
-            destination_prefix = "push-to-s3/"
-            kms_key_arn        = local.test_harness_destination_kms_key_arn
+            bucket_id              = "integration-hub-file-transfer-test-test-harness"
+            bucket_region          = "eu-west-2"
+            destination_account_id = local.test_harness_destination_account_id
+            destination_prefix     = "push-to-s3/"
+            kms_key_arn            = local.test_harness_destination_kms_key_arn
           }
         }
         notifications = {

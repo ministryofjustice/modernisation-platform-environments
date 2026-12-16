@@ -59,6 +59,8 @@ def action_fingerprint(action: Mapping[str, Any], route: Mapping[str, Any], conf
         "kmsKeyArn": route["kms_key_arn"],
         "roleArn": route["role_arn"],
     }
+    if route.get("destination_account_id") is not None:
+        identity["destinationAccountId"] = route["destination_account_id"]
     encoded = json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
@@ -68,7 +70,7 @@ def action_snapshot(
 ) -> dict[str, Any]:
     source = action["source_object"]
     data = action["data"]
-    return {
+    snapshot = {
         "id": data["actionExecutionId"],
         "fingerprint": fingerprint,
         "actionName": config.action_name,
@@ -88,6 +90,9 @@ def action_snapshot(
         "roleArn": route["role_arn"],
         "region": config.region,
     }
+    if route.get("destination_account_id") is not None:
+        snapshot["destinationAccountId"] = route["destination_account_id"]
+    return snapshot
 
 
 def _lease_seconds(context: Any) -> int:
@@ -164,13 +169,15 @@ def process_writer_record(
         region=config.region,
     )
     route = validate_route(action, config)
-    _update_log_fields(
-        log_fields,
-        destinationBucket=route["destination_bucket"],
-        destinationKey=route["destination_key"],
-        roleArn=route["role_arn"],
-        operation="read-dispatch-secret",
-    )
+    destination_log_fields: dict[str, Any] = {
+        "destinationBucket": route["destination_bucket"],
+        "destinationKey": route["destination_key"],
+        "roleArn": route["role_arn"],
+        "operation": "read-dispatch-secret",
+    }
+    if route.get("destination_account_id") is not None:
+        destination_log_fields["destinationAccountId"] = route["destination_account_id"]
+    _update_log_fields(log_fields, **destination_log_fields)
     secret_value = _read_dispatch_secret(services, action)
     validate_secret_configuration(secret_value, config.action_name, route)
     fingerprint = action_fingerprint(action, route, config)
@@ -255,20 +262,22 @@ def process_reporter_record(
         raise InvalidMessage("SQS source is not an authorised dead-letter queue")
     action = extract_requested_action(record.get("body", ""), config.action_name)
     route = validate_route(action, config)
-    _update_log_fields(
-        log_fields,
-        actionExecutionId=action["data"]["actionExecutionId"],
-        correlationId=action["metadata"]["correlationId"],
-        fileId=action["data"]["fileId"],
-        sourceBucket=action["source_object"]["bucket"],
-        sourceKey=action["source_object"]["key"],
-        sourceVersionId=action["source_object"]["versionId"],
-        destinationBucket=route["destination_bucket"],
-        destinationKey=route["destination_key"],
-        roleArn=route["role_arn"],
-        region=config.region,
-        operation="report-dead-letter-outcome",
-    )
+    reporter_log_fields: dict[str, Any] = {
+        "actionExecutionId": action["data"]["actionExecutionId"],
+        "correlationId": action["metadata"]["correlationId"],
+        "fileId": action["data"]["fileId"],
+        "sourceBucket": action["source_object"]["bucket"],
+        "sourceKey": action["source_object"]["key"],
+        "sourceVersionId": action["source_object"]["versionId"],
+        "destinationBucket": route["destination_bucket"],
+        "destinationKey": route["destination_key"],
+        "roleArn": route["role_arn"],
+        "region": config.region,
+        "operation": "report-dead-letter-outcome",
+    }
+    if route.get("destination_account_id") is not None:
+        reporter_log_fields["destinationAccountId"] = route["destination_account_id"]
+    _update_log_fields(log_fields, **reporter_log_fields)
     fingerprint = action_fingerprint(action, route, config)
     item = action_snapshot(action, route, config, fingerprint)
     store = ActionStore(services.table)
