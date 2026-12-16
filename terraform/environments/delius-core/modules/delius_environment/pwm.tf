@@ -306,7 +306,7 @@ resource "aws_mailmanager_ingress_point" "pwm" {
   rule_set_id       = aws_mailmanager_rule_set.pwm.id
 
   ingress_point_configuration {
-    secret_arn = aws_secretsmanager_secret.pwm_smtp.arn
+    secret_arn = aws_secretsmanager_secret.pwm_mail_manager_auth.arn
   }
 
   tls_policy = "REQUIRED"
