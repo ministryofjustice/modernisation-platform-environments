@@ -299,17 +299,21 @@ resource "aws_ssm_parameter" "pwm_ses_smtp_user" {
 # Mail Manager
 #####################
 resource "aws_mailmanager_ingress_point" "pwm" {
-  name               = "${var.env_name}-pwm"
-  type               = "AUTH"
+  name = "${var.env_name}-pwm"
+  type = "AUTH"
 
   traffic_policy_id = aws_mailmanager_traffic_policy.pwm.id
   rule_set_id       = aws_mailmanager_rule_set.pwm.id
+  tls_policy        = "REQUIRED"
 
   ingress_point_configuration {
     secret_arn = aws_secretsmanager_secret.pwm_mail_manager_auth.arn
   }
 
-  depends_on = [ aws_secretsmanager_secret_version.pwm_mail_manager_auth ]
+  depends_on = [
+    aws_secretsmanager_secret_version.pwm_mail_manager_auth,
+    aws_secretsmanager_secret_policy.pwm_mail_manager_auth
+  ]
 }
 
 resource "aws_mailmanager_traffic_policy" "pwm" {
@@ -358,6 +362,33 @@ resource "aws_secretsmanager_secret_version" "pwm_mail_manager_auth" {
   })
 
   secret_string_wo_version = 1
+}
+
+resource "aws_secretsmanager_secret_policy" "pwm_mail_manager_auth" {
+  secret_arn = aws_secretsmanager_secret.pwm_mail_manager_auth.arn
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Principal = {
+          Service = "ses.amazonaws.com"
+        }
+        Action   = "secretsmanager:GetSecretValue"
+        Resource = aws_secretsmanager_secret.pwm_mail_manager_auth.arn
+
+        Condition = {
+          StringEquals = {
+            "aws:SourceAccount" = data.aws_caller_identity.current.account_id
+          }
+          ArnLike = {
+            "aws:SourceArn" = "arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:mailmanager-ingress-point/*"
+          }
+        }
+      }
+    ]
+  })
 }
 
 # -----------------------------------
