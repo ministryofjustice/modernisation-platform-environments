@@ -309,7 +309,7 @@ resource "aws_mailmanager_ingress_point" "pwm" {
     secret_arn = aws_secretsmanager_secret.pwm_mail_manager_auth.arn
   }
 
-  tls_policy = "REQUIRED"
+  depends_on = [ aws_secretsmanager_secret_version.pwm_mail_manager_auth ]
 }
 
 resource "aws_mailmanager_traffic_policy" "pwm" {
