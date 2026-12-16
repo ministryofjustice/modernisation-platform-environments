@@ -164,8 +164,6 @@ module "data_claims_dms" {
 
   depends_on = [
     aws_s3_object.data_claims_mapping_file,
-    aws_iam_role_policy_attachment.dms_vpc_role,
-    module.databases,
-    module.data_lake_buckets
+    aws_iam_role_policy_attachment.dms_vpc_role
   ]
 }
