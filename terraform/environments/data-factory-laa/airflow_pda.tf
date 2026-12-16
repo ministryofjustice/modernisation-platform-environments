@@ -19,7 +19,7 @@ locals {
 
   airflow_pda_source_database = "data-claims"
   airflow_pda_source_table    = "submission"
-  airflow_pda_target_database = "pda_raw"
+  airflow_pda_target_database = "pda-raw"
 
   airflow_pda_dms_source_prefix = "data_claims/claims/submission"
 }
