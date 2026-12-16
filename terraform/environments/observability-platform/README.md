@@ -14,7 +14,7 @@ production alerts to `#observability-platform-production-alerts`.
 ## Environments
 
 | | Development | Production |
-|---|---|---|
+| --- | --- | --- |
 | AMG Grafana version | 12.4 | 10.4 |
 | AMG API key rotator | 1.2.3 (service account tokens) | 1.0.10 (legacy API keys) |
 | Grafana Cloud stack | `mojobservabilitydevelopment` | `mojobservabilityproduction` |
@@ -22,7 +22,7 @@ production alerts to `#observability-platform-production-alerts`.
 ## Amazon Managed Grafana
 
 | File | Contents |
-|---|---|
+| --- | --- |
 | `amg-tenant-environment-configurations.tf` | Tenants, their AWS accounts and data source flags. The header comment lists the flag defaults. |
 | `amg-tenants.tf` | Tenant lookups and the tenant-configuration module call. |
 | `amg-workspace.tf` | The workspace, its SSO roles, the default Prometheus and GitHub data sources, the remote CloudWatch IAM policy and the Amazon Managed Service for Prometheus workspace. |
@@ -35,7 +35,7 @@ If rotation fails, follow
 ## Grafana Cloud
 
 | File | Contents |
-|---|---|
+| --- | --- |
 | `grafana-cloud-tenant-environment-configurations.tf` | Grafana Cloud tenants and their AWS accounts. |
 | `grafana-cloud-stack.tf` | The stack, and the Terraform service account and token used by its providers. |
 | `grafana-cloud-sso.tf` | GitHub SSO, tenant teams and folders, and platform team query access. |
