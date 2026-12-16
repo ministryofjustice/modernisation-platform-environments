@@ -1,5 +1,15 @@
 data "aws_caller_identity" "current" {}
 
+locals {
+  resources = {
+    for pair in setproduct(toset(var.extra_arns), var.data_bucket_lf_resources) :
+    "${pair[0]}-${pair[1]}" => {
+        arn       = pair[0]
+        resources = pair[1]
+    }
+  }
+}
+
 resource "aws_lakeformation_permissions" "data_engineering_permissions" {
   for_each = toset(var.extra_arns)
 
@@ -40,23 +50,24 @@ resource "aws_lakeformation_permissions" "data_engineering_table_permissions" {
 }
 
 resource "aws_lakeformation_permissions" "de_s3_bucket_permissions" {
-  for_each = toset(var.extra_arns)
+  for_each = local.resources
 
   permissions = ["DATA_LOCATION_ACCESS"]
-  principal   = each.value
+  principal   = each.value.arn
   data_location {
-    arn = var.data_bucket_lf_resource
+    arn =   each.value.resource
   }
 }
 
 resource "aws_lakeformation_permissions" "s3_bucket_permissions" {
+  for_each = var.data_bucket_lf_resources
   principal = var.role_arn
 
   permissions                   = ["DATA_LOCATION_ACCESS"]
   permissions_with_grant_option = ["DATA_LOCATION_ACCESS"]
 
   data_location {
-    arn = var.data_bucket_lf_resource
+    arn =   each.value
   }
 }
 

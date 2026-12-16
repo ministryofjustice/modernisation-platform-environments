@@ -5,11 +5,12 @@ locals {
 data "aws_caller_identity" "current" {}
 
 resource "aws_lakeformation_permissions" "s3_bucket_permissions" {
+  for_each = var.data_bucket_lf_resources
   principal = var.role_arn
 
   permissions = ["DATA_LOCATION_ACCESS"]
   data_location {
-    arn = var.data_bucket_lf_resource
+    arn =   each.key
   }
 }
 
@@ -60,13 +61,13 @@ resource "aws_lakeformation_permissions" "grant_cadt_tables_new" {
 }
 
 resource "aws_lakeformation_permissions" "s3_bucket_permissions_de" {
-  count     = var.de_role_arn != null ? 1 : 0
+  for_each     = var.de_role_arn != null ? var.data_bucket_lf_resources : toset([])
   principal = var.de_role_arn
 
   permissions = ["DATA_LOCATION_ACCESS"]
 
   data_location {
-    arn = var.data_bucket_lf_resource
+    arn =   each.key
   }
 }
 
