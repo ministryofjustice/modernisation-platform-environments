@@ -8,6 +8,16 @@ output "benefit_orchestrator_function_name" {
   value       = try(module.lambda_benefit_orchestrator[0].lambda_function_name, null)
 }
 
+output "http_api_id" {
+  description = "HTTP API ID shared with route-owning sibling components"
+  value       = try(aws_apigatewayv2_api.benefit_checker[0].id, null)
+}
+
+output "http_api_execution_arn" {
+  description = "HTTP API execution ARN shared with route-owning sibling components"
+  value       = try(aws_apigatewayv2_api.benefit_checker[0].execution_arn, null)
+}
+
 output "request_authorizer_function_name" {
   description = "Request authorizer Lambda deployed by the application repository"
   value       = try(module.lambda_api_authorizer[0].lambda_function_name, null)

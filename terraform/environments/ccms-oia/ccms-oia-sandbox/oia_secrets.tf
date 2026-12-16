@@ -3,12 +3,14 @@
 # OIA AWS Secrets
 
 resource "aws_secretsmanager_secret" "oia_secrets" {
+  count       = local.is-development ? 1 : 0
   name        = "${local.application_name}-sandbox-secrets"
   description = "OIA Secrets"
 }
 
 resource "aws_secretsmanager_secret_version" "oia_secrets" {
-  secret_id = aws_secretsmanager_secret.oia_secrets.id
+  count     = local.is-development ? 1 : 0
+  secret_id = aws_secretsmanager_secret.oia_secrets[0].id
   secret_string = jsonencode({
     "guardduty_slack_channel_id"      = "",
     "cloudwatch_slack_channel_id"     = "",
@@ -24,7 +26,8 @@ resource "aws_secretsmanager_secret_version" "oia_secrets" {
 }
 
 data "aws_secretsmanager_secret_version" "oia_secrets" {
-  secret_id = aws_secretsmanager_secret.oia_secrets.id
+  count     = local.is-development ? 1 : 0
+  secret_id = aws_secretsmanager_secret.oia_secrets[0].id
 }
 
 # # IP Secrets

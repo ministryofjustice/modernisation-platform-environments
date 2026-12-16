@@ -27,7 +27,7 @@ module "equip_workspaces" {
   security_group_description  = try(local.application_data.accounts[local.environment].security_group_description, "")
   security_group_vpc_id       = try(local.application_data.accounts[local.environment].security_group_vpc_id, "")
   security_group_egress_rules = try(local.application_data.accounts[local.environment].security_group_egress_rules, [])
-  workspace_users             = local.application_data.accounts[local.environment].workspace_users
+  workspace_users             = local.workspace_users
 
   create_service_role = false
 

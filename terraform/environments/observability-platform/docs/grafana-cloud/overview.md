@@ -51,6 +51,10 @@ Alternatively, create and populate the secret manually first, then
 
 ## Deployment and existing resources
 
+Folder-scoped dashboard Git Sync, with Grafana edits saved as GitHub PRs, is created automatically once its
+GitHub App secrets are populated. See [Git Sync setup and prerequisites](git-sync.md)
+for the rollout order, repository layout and credential handling.
+
 The existing `.github/workflows/observability-platform.yml` workflow covers
 these files and selects the corresponding account and Terraform workspace.
 No new workflow or backend is needed. Review plans for both environments
