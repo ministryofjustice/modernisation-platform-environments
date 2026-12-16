@@ -10,10 +10,11 @@ run "defaults_and_sharing" {
         aws_accounts = {
           "account-a" = {}
           "account-b" = {
-            shared_with_tenants = ["team-b"]
-            cloudwatch          = { custom_namespaces = ["ECS/ContainerInsights", "CWAgent"] }
-            xray                = { enabled = true }
-            amazon_prometheus   = { workspace_id = "ws-bfdd5d7a-5571-4686-bfd4-43ab07cf8d54ba" }
+            shared_with_tenants    = ["team-b"]
+            cloudwatch             = { custom_namespaces = ["ECS/ContainerInsights", "CWAgent"] }
+            xray                   = { enabled = true }
+            amazon_prometheus      = { workspace_id = "ws-bfdd5d7a-5571-4686-bfd4-43ab07cf8d54ba" }
+            metric_streams_enabled = true
           }
         }
       }
@@ -29,6 +30,11 @@ run "defaults_and_sharing" {
       output.accounts["account-a"].amazon_prometheus == null
     )
     error_message = "An empty account entry should give PDC and CloudWatch only."
+  }
+
+  assert {
+    condition     = !output.accounts["account-a"].metric_streams_enabled && output.accounts["account-b"].metric_streams_enabled
+    error_message = "Metric streams should be opt in."
   }
 
   assert {

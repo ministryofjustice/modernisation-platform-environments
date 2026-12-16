@@ -8,6 +8,7 @@
 #
 #   "<account name>" = {
 #     pdc_enabled         = false # opt in; must match the tenant module's grafana_cloud.pdc_agent.enabled
+#     metric_streams_enabled = false # opt in; must match the tenant module's grafana_cloud.metric_streams.enabled
 #     shared_with_tenants = []
 #     cloudwatch          = { enabled = true, custom_namespaces = [] }
 #     xray                = { enabled = false }
@@ -46,6 +47,8 @@ locals {
             }
             "cooker-development" = {
               pdc_enabled = true
+              # Trial of the tenant module's CloudWatch metric streams (grafana-cloud-metric-streams.tf)
+              metric_streams_enabled = true
             }
           }
         }
