@@ -106,12 +106,10 @@ def main():
             )
             assert "grafana_cloud_stack_service_account_token.terraform.key" in source
             assert "create = ephemeral.aws_secretsmanager_secret_version.grafana_cloud_git_sync_signing[0].secret_string" in source
-            (directory / "git-sync.tf").write_text(
-                source.replace("grafana_cloud_stack_service_account_token.terraform.key", "local.stack.token")
-                .replace("grafana_cloud_stack.observability_platform", "local.stack")
-                .replace("development = null", "development = var.development_signer")
-                .replace("production  = null", "production  = var.production_signer")
+            source = source.replace("grafana_cloud_stack_service_account_token.terraform.key", "local.stack.token").replace(
+                "grafana_cloud_stack.observability_platform", "local.stack"
             )
+            (directory / "git-sync.tf").write_text(source)
             (directory / "fixture.tf").write_text(f"""
 terraform {{
   required_providers {{
@@ -120,13 +118,9 @@ terraform {{
   }}
 }}
 variable "environment" {{ type = string }}
-variable "development_signer" {{
-  type = object({{ name = string, email = string }})
-  default = null
-}}
-variable "production_signer" {{
-  type = object({{ name = string, email = string }})
-  default = null
+variable "unsigned_baseline" {{
+  type = bool
+  default = false
 }}
 locals {{
   environment = var.environment
@@ -155,11 +149,12 @@ provider "aws" {{
                     raise RuntimeError(result.stdout + result.stderr)
                 return result
 
-            def plan(target, signer=None, production_signer=None):
+            def set_target(target):
                 SecretsManager.calls.clear()
-                (directory / "inputs.auto.tfvars.json").write_text(json.dumps({
-                    "environment": target, "development_signer": signer, "production_signer": production_signer,
-                }))
+                (directory / "inputs.auto.tfvars.json").write_text(json.dumps({"environment": target}))
+
+            def plan(target):
+                set_target(target)
                 terraform("plan", "-input=false", "-no-color", "-out=plan")
                 plan_json = terraform("show", "-json", "plan").stdout
                 with zipfile.ZipFile(directory / "plan") as archive:
@@ -209,6 +204,14 @@ provider "aws" {{
             }
             SecretsManager.created = {name: 1765000000 for name in CONTAINERS.values()}
             for target in ("development", "production"):
+                set_target(target)
+                result = terraform("plan", "-input=false", "-no-color", check=False)
+                assert result.returncode and "Git Sync signing requires" in result.stderr, result.stderr
+                assert SecretsManager.arns[SIGNING_SECRET] not in value_reads()
+            print("missing signing AWSCURRENT rejected in development and production")
+
+            SecretsManager.values[SIGNING_SECRET] = SIGNING_KEY
+            for target in ("development", "production"):
                 parsed, changes = plan(target)
                 assert sorted(change["type"] for change in changes) == [
                     "grafana_apps_provisioning_connection_v0alpha1", "grafana_apps_provisioning_repository_v0alpha1"]
@@ -218,7 +221,8 @@ provider "aws" {{
                 assert connection["spec"]["github"] == {"app_id": "12345", "installation_id": "67890"}
                 assert connection["spec"]["url"] == "https://github.com/settings/installations/67890"
                 assert connection["secure_version"] == 20251206054640
-                repository = after["grafana_apps_provisioning_repository_v0alpha1"]["spec"]
+                signed_repository = after["grafana_apps_provisioning_repository_v0alpha1"]
+                repository = signed_repository["spec"]
                 assert repository["github"] == {
                     "url": "https://github.com/ministryofjustice/observability-platform-dashboards",
                     "branch": "main", "path": target + "/",
@@ -226,56 +230,32 @@ provider "aws" {{
                      if key not in {"url", "branch", "path"}}
                 assert repository["workflows"] == ["branch"]
                 assert repository["sync"] == {"enabled": True, "target": "folder", "interval_seconds": 300}
-                assert value_reads() == {SecretsManager.arns[name] for name in CONTAINERS.values() if name != SIGNING_SECRET}
+                assert {key: repository["commit"][key] for key in ("signing_method", "signer_name", "signer_email")} == {
+                    "signing_method": "ssh",
+                    "signer_name": "MOJ Observability Platform Bot",
+                    "signer_email": "157405319+moj-observability-platform-bot@users.noreply.github.com",
+                }, repository["commit"]
+                assert signed_repository["secure_version"] == int(hashlib.sha256(b"version-1765000000").hexdigest()[:12], 16)
+                assert value_reads() == set(SecretsManager.arns.values())
                 provider = parsed["configuration"]["provider_config"]["grafana.git-sync"]["expressions"]
                 assert provider["auth"]["references"] == ["local.stack.token", "local.stack"]
                 assert provider["stack_id"]["references"] == ["local.stack.id", "local.stack"]
-                print(f"{target}: connection and enabled branch-PR folder sync of {target}/ on main planned")
-
-            signer = {"name": "Synthetic Signer", "email": "signer@example.invalid"}
-            SecretsManager.values[SIGNING_SECRET] = SIGNING_KEY
-            parsed, changes = plan("development", signer)
-            repository = next(change["change"]["after"] for change in changes
-                              if change["type"].endswith("repository_v0alpha1"))
-            assert {key: repository["spec"]["commit"][key] for key in ("signing_method", "signer_name", "signer_email")} == {
-                "signing_method": "ssh", "signer_name": signer["name"], "signer_email": signer["email"],
-            }, repository["spec"]["commit"]
-            assert repository["secure_version"] == int(hashlib.sha256(b"version-1765000000").hexdigest()[:12], 16)
-            assert SecretsManager.arns[SIGNING_SECRET] in value_reads()
-            signing_config = parsed["configuration"]["root_module"]["resources"]
-            repository_config = next(resource for resource in signing_config
-                                     if resource["type"].endswith("repository_v0alpha1"))
-            assert "base64encode" not in json.dumps(repository_config)
-            _, changes = plan("production", signer)
-            repository = next(change["change"]["after"] for change in changes
-                              if change["type"].endswith("repository_v0alpha1"))
-            assert not repository["spec"].get("commit") and SecretsManager.arns[SIGNING_SECRET] not in value_reads()
-            _, changes = plan("production", production_signer=signer)
-            repository = next(change["change"]["after"] for change in changes
-                              if change["type"].endswith("repository_v0alpha1"))
-            assert repository["spec"]["commit"]["signer_email"] == signer["email"]
-            assert SecretsManager.arns[SIGNING_SECRET] in value_reads()
+                repository_config = next(resource for resource in parsed["configuration"]["root_module"]["resources"]
+                                         if resource["type"].endswith("repository_v0alpha1"))
+                assert "base64encode" not in json.dumps(repository_config)
+                print(f"{target}: signed branch-PR folder sync of {target}/ on main planned")
 
             SecretsManager.created[SIGNING_SECRET] = 1765500000
-            _, changes = plan("development", signer)
+            _, changes = plan("development")
             assert next(change["change"]["after"]["secure_version"] for change in changes
                         if change["type"].endswith("repository_v0alpha1")) == int(
                             hashlib.sha256(b"version-1765500000").hexdigest()[:12], 16)
             SecretsManager.version_ids[SIGNING_SECRET] = "different-version-same-second"
-            _, changes = plan("development", signer)
+            _, changes = plan("development")
             assert next(change["change"]["after"]["secure_version"] for change in changes
                         if change["type"].endswith("repository_v0alpha1")) == int(
                             hashlib.sha256(b"different-version-same-second").hexdigest()[:12], 16)
-            print("SSH signing: development only, write-only raw key and AWSCURRENT rotation planned")
-
-            del SecretsManager.values[SIGNING_SECRET]
-            (directory / "inputs.auto.tfvars.json").write_text(json.dumps({
-                "environment": "development", "development_signer": signer,
-            }))
-            result = terraform("plan", "-input=false", "-no-color", check=False)
-            assert result.returncode and "Git Sync signing requires" in result.stderr, result.stderr
-            SecretsManager.values[SIGNING_SECRET] = SIGNING_KEY
-            print("missing signing AWSCURRENT rejected for configured signer")
+            print("SSH signing: write-only raw key and AWSCURRENT rotation planned")
 
             SecretsManager.created["grafana-cloud/git-sync/github-app-private-key"] = 1765500000
             _, changes = plan("development")
@@ -290,12 +270,21 @@ provider "aws" {{
             SecretsManager.values["grafana-cloud/git-sync/github-app-id"] = "12345"
             print("non-numeric App ID rejected")
 
+            # Recreate the previous unsigned configuration only for the in-place upgrade test.
+            signer_lookup = "lookup(local.grafana_cloud_git_sync_signers, local.environment, null)"
+            assert source.count(signer_lookup) == 1
+            (directory / "git-sync.tf").write_text(
+                source.replace(signer_lookup, f"var.unsigned_baseline ? null : {signer_lookup}")
+            )
             (directory / "git-sync.tftest.hcl").write_text("""
 mock_provider "grafana" {
   alias = "git-sync"
 }
 run "mock_state" {
   command = apply
+  variables {
+    unsigned_baseline = true
+  }
   assert {
     condition = grafana_apps_provisioning_connection_v0alpha1.git_sync[0].secure.private_key == null
     error_message = "The write-only private key must not be present in state."
@@ -303,12 +292,12 @@ run "mock_state" {
 }
 run "unsigned_noop" {
   command = plan
+  variables {
+    unsigned_baseline = true
+  }
 }
 run "enable_signing" {
   command = plan
-  variables {
-    development_signer = { name = "Synthetic Signer", email = "signer@example.invalid" }
-  }
   assert {
     condition = grafana_apps_provisioning_repository_v0alpha1.git_sync[0].spec.commit.signing_method == "ssh"
     error_message = "Signing must be enabled on the existing repository."
@@ -316,9 +305,6 @@ run "enable_signing" {
 }
 run "signed_state" {
   command = apply
-  variables {
-    development_signer = { name = "Synthetic Signer", email = "signer@example.invalid" }
-  }
   assert {
     condition = grafana_apps_provisioning_repository_v0alpha1.git_sync[0].secure.commit_signing_key == null
     error_message = "The write-only signing key must not be present in state."
@@ -326,9 +312,6 @@ run "signed_state" {
 }
 run "missing_current_after_signing" {
   command = plan
-  variables {
-    development_signer = { name = "Synthetic Signer", email = "signer@example.invalid" }
-  }
   override_data {
     target = data.aws_secretsmanager_secret_versions.grafana_cloud_git_sync_signing[0]
     values = { versions = [] }

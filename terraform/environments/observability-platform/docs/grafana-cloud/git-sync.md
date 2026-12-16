@@ -53,8 +53,8 @@ requires a separate reviewed change.
 ## Rollout order
 
 1. **Deploy the container.** The existing GitHub App secrets and Git Sync
-   resources remain unchanged. This change creates an empty
-   `grafana-cloud/git-sync/commit-signing-key` container in each account.
+   resources remain unchanged. For a new environment, Terraform creates an
+   empty `grafana-cloud/git-sync/commit-signing-key` container.
    If a container already exists, import it into the matching
    `aws_secretsmanager_secret` resource instead of creating a duplicate.
 2. **Dashboards repository paths.** `development/.gitkeep` and
@@ -75,14 +75,15 @@ requires a separate reviewed change.
    | `grafana-cloud/git-sync/github-app-installation-id` | Numeric installation ID |
    | `grafana-cloud/git-sync/github-app-private-key` | Raw multiline private PEM, not JSON or base64 |
 
-5. **Prepare development signing.** Choose an approved team GitHub identity
-   with a verified email; its name and email are not yet known. Generate a
-   dedicated passphrase-free SSH signing key for development, register its
-   public key as a **signing key** on that identity, and store the raw multiline
-   private key (not JSON, base64, or the App PEM) as the `AWSCURRENT` value of
-   the development signing secret. With the AWS CLI authenticated to the
-   development account, upload directly from a local file rather than pasting
-   into the console, so the line breaks are preserved:
+5. **Check signing prerequisites in both accounts.** The signing configuration
+   uses `MOJ Observability Platform Bot` and
+   `157405319+moj-observability-platform-bot@users.noreply.github.com` for both
+   stacks. Each account needs its own dedicated passphrase-free SSH signing
+   key. Register each public key as an **SSH Signing Key** (not an authentication
+   key) on `moj-observability-platform-bot`. Store each raw multiline private
+   key (not JSON, base64, or the App PEM) as `AWSCURRENT` in that account's
+   signing secret. When uploading or rotating a key, use a local file to
+   preserve line breaks:
 
    ```sh
    aws secretsmanager put-secret-value \
@@ -91,13 +92,16 @@ requires a separate reviewed change.
      --secret-string file:///path/to/signing-key
    ```
 
-   Configure the public `name` and verified `email` in the `development` entry of
-   `grafana_cloud_git_sync_signers` in `grafana-cloud-git-sync.tf`, and deploy
-   the reviewed configuration. Leave `production = null` until development
-   succeeds. An unset signer leaves existing Git Sync unchanged; a configured
-   signer without a current signing secret fails the plan rather than silently
-   removing signing. The App's three-secret gate remains independent.
-6. **Development smoke test** before production:
+   A configured signer without a current signing secret fails the plan rather
+   than silently removing signing. The App's three-secret gate remains
+   independent.
+6. **Deploy the Terraform PR to development before merging it.** The
+   `observability-platform` PR workflow plans both environments. Approve the
+   `observability-platform-development` deployment when ready to apply to
+   development; the PR does not apply to production. If the production plan
+   fails or cannot find the current signing key, report the blocker and keep
+   the PR unmerged; do not bypass the check.
+7. **Development smoke test** before production:
    - In the development Git Sync folder, create one new dashboard, or edit one
      dashboard you explicitly chose to manage there, and save it. Grafana
      should offer only "save to a new branch / open PR", not a direct commit to
@@ -112,13 +116,13 @@ requires a separate reviewed change.
      cannot be fixed retroactively by this change. If the new commit is not
      accepted as signed, stop and resolve this before production; do not use
      the open [exception](https://github.com/ministryofjustice/developer-experience-github-management/pull/161).
-   - Merge through the normal review process and confirm the change syncs back
-     into Grafana within about 300 seconds.
-7. **Production rollout.** After the development smoke test succeeds, repeat
-   the key preparation with a different dedicated production key, register
-   its public key with the approved identity, populate the production secret,
-   configure the production signer and deploy. Verify a fresh production PR
-   without bypassing protection.
+   - Merge the dashboard PR through the normal review process and confirm the
+     change syncs back into Grafana within about 300 seconds.
+8. **Production rollout.** Only after GitHub shows the fresh development
+   Grafana commit as **Verified**, the development smoke test succeeds, and
+   the production plan passes, merge the Terraform PR. The `main` workflow
+   deploys to production. Verify a fresh production PR without bypassing
+   protection.
 
 ## Authentication and credential handling
 
@@ -182,7 +186,8 @@ containers in a disposable root against a local Secrets Manager stub with
 synthetic values. It checks container-only bootstrap with no value reads,
 no-op behaviour while secrets are empty or partially populated, both
 environments' paths and settings, automatic PEM rotation, ID validation and
-SSH signing readiness, rotation, and absence of either key from saved plans and
+SSH signing in both environments, including fail-closed plans without a
+current signing key, rotation, and absence of either key from saved plans and
 mock state. Provider schema and local checks do not prove that Grafana Cloud
 signing, GitHub verification or effective IAM permissions work on these stacks.
 
