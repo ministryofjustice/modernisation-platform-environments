@@ -1044,19 +1044,6 @@ updates:
       default-days: 7
   - package-ecosystem: "terraform"
     directories:
-      - "terraform/environments/laa-stabilisation-cdc-poc"
-      - "terraform/environments/laa-stabilisation-cdc-poc/cwa-poc2"
-    schedule:
-      interval: "daily"
-    groups:
-      laa-stabilisation-cdc-poc:
-        patterns:
-          - "*"
-    open-pull-requests-limit: 50
-    cooldown:
-      default-days: 7
-  - package-ecosystem: "terraform"
-    directories:
       - "terraform/environments/laa-workspaces"
       - "terraform/environments/laa-workspaces/workspace-components"
     schedule:
