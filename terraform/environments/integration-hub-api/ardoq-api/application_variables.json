@@ -1,0 +1,29 @@
+{
+  "accounts": {
+    "development": {
+      "entra": {
+        "tenant_id": "0bb413d7-160d-4839-868a-f3d46537f6af",
+        "api_audience": "fd945a2a-27e6-4a85-9260-df71b67a7acb",
+        "allowed_client_ids": ["9284ec07-518e-4641-a73e-681b639255b3"],
+        "required_role": "IH.Ardoq.Access"
+      },
+      "api_configuration": {
+        "ardoq_api_url": "https://mojsandbox.ardoq.com/api/v2/reports",
+        "downstream_timeout_seconds": 5,
+        "maximum_response_bytes": 5242880
+      }
+    },
+    "test": {
+      "entra": {},
+      "api_configuration": {}
+    },
+    "preproduction": {
+      "entra": {},
+      "api_configuration": {}
+    },
+    "production": {
+      "entra": {},
+      "api_configuration": {}
+    }
+  }
+}
