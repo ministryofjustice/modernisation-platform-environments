@@ -2,6 +2,7 @@
   {
     "name": "${adaptor_app_name}-container",
     "image": "${adaptor_ecr_repo}:${container_version}",
+    "memory": ${adaptor_container_memory},
     "logConfiguration": {
         "logDriver": "awslogs",
         "options": {
@@ -17,6 +18,10 @@
     ],
     "essential": true,
     "environment": [
+      {
+        "name": "JAVA_TOOL_OPTIONS",
+        "value": "${adaptor_java_tool_options}"
+      },
       {
         "name": "SPRING_PROFILES_ACTIVE",
         "value": "${adaptor_spring_profile}"

@@ -2,6 +2,7 @@
   {
     "name": "${connector_app_name}-container",
     "image": "${connector_ecr_repo}:${container_version}",
+    "memory": ${connector_container_memory},
     "logConfiguration": {
         "logDriver": "awslogs",
         "options": {
@@ -17,6 +18,10 @@
     ],
     "essential": true,
     "environment": [
+      {
+        "name": "JAVA_TOOL_OPTIONS",
+        "value": "${connector_java_tool_options}"
+      },
       {
         "name": "ccms_pui_connector_environmentId",
         "value": "${environment_connector}"
