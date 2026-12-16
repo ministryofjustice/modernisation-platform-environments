@@ -1,3 +1,15 @@
+data "terraform_remote_state" "benefit_checker_api" {
+  backend   = "s3"
+  workspace = terraform.workspace
+
+  config = {
+    bucket               = "modernisation-platform-terraform-state"
+    key                  = "terraform.tfstate"
+    region               = "eu-west-2"
+    workspace_key_prefix = "environments/members/integration-hub-api/benefit-checker-api"
+  }
+}
+
 resource "aws_apigatewayv2_integration" "ardoq_report" {
   count = local.create_service ? 1 : 0
 
@@ -18,7 +30,7 @@ resource "aws_apigatewayv2_authorizer" "entra" {
   identity_sources = ["$request.header.Authorization"]
   jwt_configuration {
     audience = [local.entra_api_audience]
-    issuer   = "https://login.microsoftonline.com/${local.entra_tenant_id}/v2.0"
+    issuer   = local.entra_issuer
   }
   lifecycle {
     precondition {
