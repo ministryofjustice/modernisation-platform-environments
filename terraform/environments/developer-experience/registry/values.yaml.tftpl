@@ -6,17 +6,7 @@ global:
   database:
     initDBCreation: false
 postgresql:
-  enabled: true
-  auth:
-    existingSecret: artifactory-database
-    username: artifactory
-    database: artifactory
-    secretKeys:
-      adminPasswordKey: postgres-password
-      userPasswordKey: artifactory-password
-  primary:
-    persistence:
-      size: 50Gi
+  enabled: false
 rabbitmq:
   enabled: false
 xray:
@@ -66,11 +56,21 @@ artifactory:
         hosts:
           - registry.engineering.justice.gov.uk
   database:
+    type: postgresql
+    driver: org.postgresql.Driver
+    user: null
     password: null
+    url: null
     secrets:
+      user:
+        name: artifactory-database
+        key: user
       password:
         name: artifactory-database
-        key: artifactory-password
+        key: password
+      url:
+        name: artifactory-database
+        key: url
   artifactory:
     replicaCount: 1
     persistence:

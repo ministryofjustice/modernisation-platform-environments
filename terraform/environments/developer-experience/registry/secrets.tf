@@ -17,25 +17,6 @@ module "artifactory_keys_secret" {
   )
 }
 
-module "artifactory_database_secret" {
-  count = local.registry_bootstrap_enabled ? 1 : 0
-
-  source = "git::https://github.com/terraform-aws-modules/terraform-aws-secrets-manager.git?ref=f3d3da1c801816563080065c5f37f212c8dee444" # v2.2.0
-
-  name       = "${local.component_name}/artifactory-database"
-  kms_key_id = module.kms_key[0].key_arn
-  secret_string = jsonencode({
-    "postgres-password"    = "CHANGEME"
-    "artifactory-password" = "CHANGEME"
-  })
-  ignore_secret_changes = true
-
-  tags = merge(
-    local.tags,
-    { "credential-expiration" = "none" }
-  )
-}
-
 module "cloud_platform_eso_iam_role" {
   count = local.registry_bootstrap_enabled ? 1 : 0
 
@@ -59,12 +40,9 @@ module "cloud_platform_eso_iam_role" {
       resources = [module.kms_key[0].key_arn]
     }
     SecretsManagerAccess = {
-      effect  = "Allow"
-      actions = ["secretsmanager:GetSecretValue"]
-      resources = [
-        module.artifactory_keys_secret[0].secret_arn,
-        module.artifactory_database_secret[0].secret_arn,
-      ]
+      effect    = "Allow"
+      actions   = ["secretsmanager:GetSecretValue"]
+      resources = [module.artifactory_keys_secret[0].secret_arn]
     }
   }
 }
