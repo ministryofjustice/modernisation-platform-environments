@@ -79,7 +79,7 @@ module "pwm" {
     "CONFIG_PASSWORD" : nonsensitive(aws_ssm_parameter.delius_core_pwm_config_password.arn),
     "LDAP_PASSWORD" : nonsensitive(aws_ssm_parameter.ldap_admin_password.arn),
     "SECURITY_KEY" : nonsensitive(aws_ssm_parameter.security_key.arn),
-    "SES_JSON" : nonsensitive(aws_ssm_parameter.pwm_ses_smtp_user.arn)
+    "SES_JSON" : aws_secretsmanager_secret.pwm_smtp.arn
   }
 
   container_secrets_env_specific = try(var.delius_microservice_configs.pwm.container_secrets_env_specific, {})
@@ -91,7 +91,7 @@ module "pwm" {
         ldap_user          = nonsensitive(aws_ssm_parameter.ldap_principal.arn)
         pwm_url            = "https://pwm.${var.env_name}.${var.account_config.dns_suffix}"
         email_from_address = "no-reply@${aws_ses_domain_identity.pwm.domain}"
-        email_smtp_address = "email-smtp.eu-west-2.amazonaws.com"
+        email_smtp_address = aws_mailmanager_ingress_point.pwm.a_record
       }))
       "JAVA_OPTS"         = "-Xmx${floor(var.delius_microservice_configs.pwm.container_memory * 0.75)}m -Xms${floor(var.delius_microservice_configs.pwm.container_memory * 0.25)}m"
       "JAVA_TOOL_OPTIONS" = "-XX:-UseBASE64Intrinsics"
@@ -293,4 +293,140 @@ resource "aws_ssm_parameter" "pwm_ses_smtp_user" {
     ses_smtp_user     = aws_iam_access_key.pwm_ses_smtp_user.id
     ses_smtp_password = aws_iam_access_key.pwm_ses_smtp_user.ses_smtp_password_v4
   })
+}
+
+#####################
+# Mail Manager
+#####################
+resource "aws_mailmanager_ingress_point" "pwm" {
+  name               = "${var.env_name}-pwm"
+  type               = "AUTH"
+
+  traffic_policy_id = aws_mailmanager_traffic_policy.pwm.id
+  rule_set_id       = aws_mailmanager_rule_set.pwm.id
+
+  ingress_point_configuration {
+    secret_arn = aws_secretsmanager_secret.pwm_smtp.arn
+  }
+
+  tls_policy = "REQUIRED"
+}
+
+resource "aws_mailmanager_traffic_policy" "pwm" {
+  name                   = "${var.env_name}-pwm"
+  default_action         = "ALLOW"
+  max_message_size_bytes = 10485760
+}
+
+# resource "aws_mailmanager_traffic_policy" "pwm" {
+#   name                   = "${var.env_name}-pwm"
+#   default_action         = "DENY"
+#   max_message_size_bytes = 10485760
+
+#   policy_statement {
+#     action = "ALLOW"
+
+#     condition {
+#       string_expression {
+#         evaluate {
+#           attribute = "RECIPIENT"
+#         }
+
+#         operator = "ENDS_WITH"
+
+#         values = []
+#       }
+#     }
+#   }
+# }
+
+resource "random_password" "pwm_smtp" {
+  length           = 20
+  special          = true
+  override_special = "!#$%&*()-_=+[]{}<>:?"
+}
+
+resource "aws_secretsmanager_secret" "pwm_mail_manager_auth" {
+  name = "/${var.env_name}/pwm/mail-manager-auth"
+}
+
+resource "aws_secretsmanager_secret_version" "pwm_mail_manager_auth" {
+  secret_id = aws_secretsmanager_secret.pwm_mail_manager_auth.id
+
+  secret_string_wo = jsonencode({
+    password = random_password.pwm_smtp.result
+  })
+
+  secret_string_wo_version = 1
+}
+
+# -----------------------------------
+# Secret 2: PWM application credentials
+# -----------------------------------
+
+resource "aws_secretsmanager_secret" "pwm_smtp" {
+  name = "/${var.env_name}/pwm/ses-smtp"
+}
+
+resource "aws_secretsmanager_secret_version" "pwm_smtp" {
+  secret_id = aws_secretsmanager_secret.pwm_smtp.id
+
+  secret_string_wo = jsonencode({
+    ses_smtp_user     = aws_mailmanager_ingress_point.pwm.id
+    ses_smtp_password = random_password.pwm_smtp.result
+  })
+
+  secret_string_wo_version = 1
+}
+
+resource "aws_iam_role" "pwm_mail_manager" {
+  name = "${var.env_name}-pwm-mail-manager"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Principal = {
+          Service = "ses.amazonaws.com"
+        }
+        Action = "sts:AssumeRole"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "pwm_mail_manager" {
+  name = "${var.env_name}-pwm-mail-manager-send"
+  role = aws_iam_role.pwm_mail_manager.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "ses:SendRawEmail"
+        Resource = aws_ses_domain_identity.pwm.arn
+      }
+    ]
+  })
+}
+
+resource "aws_mailmanager_rule_set" "pwm" {
+  name = "${var.env_name}-pwm"
+
+  rule {
+    name = "send-to-internet"
+
+    action {
+      send {
+        role_arn              = aws_iam_role.pwm_mail_manager.arn
+        action_failure_policy = "DROP"
+      }
+    }
+  }
+
+  # depends_on = [
+  #   aws_iam_role_policy.pwm_mail_manager
+  # ]
 }
