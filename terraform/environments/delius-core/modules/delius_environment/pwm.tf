@@ -34,14 +34,9 @@ module "pwm" {
 
     },
     {
-      ip_protocol = "tcp"
-      port        = 587
-      cidr_ipv4   = "0.0.0.0/0"
-    },
-    {
-      ip_protocol = "tcp"
-      port        = 465
-      cidr_ipv4   = "0.0.0.0/0"
+      ip_protocol                  = "tcp"
+      port                         = 587
+      referenced_security_group_id = aws_security_group.pwm_mail_manager_vpce.id
     }
   ]
 
@@ -91,7 +86,7 @@ module "pwm" {
         ldap_user          = nonsensitive(aws_ssm_parameter.ldap_principal.arn)
         pwm_url            = "https://pwm.${var.env_name}.${var.account_config.dns_suffix}"
         email_from_address = "no-reply@${aws_ses_domain_identity.pwm.domain}"
-        email_smtp_address = aws_mailmanager_ingress_point.pwm.a_record
+        email_smtp_address = local.pwm_mail_manager_smtp_endpoint
       }))
       "JAVA_OPTS"         = "-Xmx${floor(var.delius_microservice_configs.pwm.container_memory * 0.75)}m -Xms${floor(var.delius_microservice_configs.pwm.container_memory * 0.25)}m"
       "JAVA_TOOL_OPTIONS" = "-XX:-UseBASE64Intrinsics"
@@ -306,6 +301,12 @@ resource "aws_mailmanager_ingress_point" "pwm" {
   rule_set_id       = aws_mailmanager_rule_set.pwm.id
   tls_policy        = "REQUIRED"
 
+  network_configuration {
+    private_network_configuration {
+      vpc_endpoint_id = aws_vpc_endpoint.pwm_mail_manager.id
+    }
+  }
+
   ingress_point_configuration {
     secret_arn = aws_secretsmanager_secret.pwm_mail_manager_auth.arn
   }
@@ -319,32 +320,9 @@ resource "aws_mailmanager_ingress_point" "pwm" {
 
 resource "aws_mailmanager_traffic_policy" "pwm" {
   name                   = "${var.env_name}-pwm"
-  default_action         = "ALLOW"
+  default_action         = "DENY"
   max_message_size_bytes = 10485760
 }
-
-# resource "aws_mailmanager_traffic_policy" "pwm" {
-#   name                   = "${var.env_name}-pwm"
-#   default_action         = "DENY"
-#   max_message_size_bytes = 10485760
-
-#   policy_statement {
-#     action = "ALLOW"
-
-#     condition {
-#       string_expression {
-#         evaluate {
-#           attribute = "RECIPIENT"
-#         }
-
-#         operator = "ENDS_WITH"
-
-#         values = []
-#       }
-#     }
-#   }
-# }
-
 
 resource "random_password" "pwm_smtp" {
   length           = 32
@@ -438,10 +416,6 @@ resource "aws_kms_key" "pwm_mail_manager" {
   })
 }
 
-# -----------------------------------
-# Secret 2: PWM application credentials
-# -----------------------------------
-
 resource "aws_secretsmanager_secret" "pwm_smtp" {
   name = "/${var.env_name}/pwm/ses-smtp"
 }
@@ -503,4 +477,41 @@ resource "aws_mailmanager_rule_set" "pwm" {
       }
     }
   }
+}
+
+resource "aws_security_group" "pwm_mail_manager_vpce" {
+  name        = "${var.env_name}-pwm-mail-manager-vpce"
+  description = "Allow SMTP access to Mail Manager from PWM only"
+  vpc_id      = var.account_config.shared_vpc_id
+
+  ingress {
+    description     = "SMTP from PWM ECS tasks"
+    protocol        = "tcp"
+    from_port       = 587
+    to_port         = 587
+    security_groups = [module.pwm.service_security_group_id]
+  }
+}
+
+resource "aws_vpc_endpoint" "pwm_mail_manager" {
+  vpc_id              = var.account_config.shared_vpc_id
+  vpc_endpoint_type   = "Interface"
+  service_name        = "com.amazonaws.${data.aws_region.current.region}.mail-manager-smtp.auth"
+  subnet_ids          = var.account_config.ordered_private_subnet_ids
+  security_group_ids  = [aws_security_group.pwm_mail_manager_vpce.id]
+  private_dns_enabled = false
+}
+
+locals {
+  # Ensures that only the regional DNS name is returned i.e. not the AZ specific ones
+  pwm_mail_manager_smtp_endpoint = one([for entry in aws_vpc_endpoint.pwm_mail_manager.dns_entry : entry.dns_name if !can(regex("vpce-[0-9a-f]+-[a-z0-9]+\\.", entry.dns_name))])
+}
+
+resource "aws_route53_record" "pwm_mail_manager" {
+  provider = aws.core-vpc
+  zone_id  = var.account_config.route53_inner_zone.zone_id
+  name     = "smtp-relay.internal"
+  type     = "CNAME"
+  ttl      = 60
+  records  = [local.pwm_mail_manager_smtp_endpoint]
 }
