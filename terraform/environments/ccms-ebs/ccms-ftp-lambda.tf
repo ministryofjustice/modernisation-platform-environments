@@ -486,7 +486,7 @@ module "LAA-ftp-xerox-ccms-outbound-peterborough" {
   subnet_ids                   = [data.aws_subnet.private_subnets_a.id, data.aws_subnet.private_subnets_b.id, data.aws_subnet.private_subnets_c.id]
   ftp_transfer_type            = "SFTP_UPLOAD"
   ftp_local_path               = "CCMS_PRD_DST/Outbound/Peterborough/"
-  ftp_remote_path              = lower(local.environment) == "production" ? "/Production/outbound/PETER/" : "/~/laa-ccms-outbound-${local.environment}-mp/outbound-lambda-runs/"
+  ftp_remote_path              = lower(local.environment) == "production" ? "/Production/outbound/PETER/" : lower(local.environment) == "preproduction" ? "/Test/Outbound/PETER/" : "/~/laa-ccms-outbound-${local.environment}-mp/outbound-lambda-runs/"
   ftp_bucket                   = aws_s3_bucket.buckets["laa-ccms-outbound-${local.environment}-mp"].bucket
   env                          = local.environment
   secret_name                  = "LAA-ftp-xerox-outbound-${local.environment}"
