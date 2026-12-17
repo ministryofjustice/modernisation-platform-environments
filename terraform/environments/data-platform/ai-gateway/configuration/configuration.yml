@@ -689,3 +689,12 @@ models:
       generally_available: false
       environments_available: ["development", "production"]
       health_check_mode: "responses"
+    gpt-6-3-astra:
+      model_id: "gpt-6.3-astra"
+      model_family: "OpenAI GPT"
+      model_name: "OpenAI GPT 6.3 Astra"
+      model_location: "Global"
+      model_provider: "OpenAI"
+      generally_available: false
+      environments_available: ["development", "production"]
+      health_check_mode: "responses"
