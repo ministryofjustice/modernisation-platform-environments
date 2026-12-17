@@ -156,8 +156,11 @@ resource "aws_iam_instance_profile" "ec2_instance_profile" {
 
 data "aws_ssm_parameter" "ecs_optimized_ami" {
   // This will find the latest AMI, but if it stops working, you need to find the latest AMI.
-  // Search in the console for "windows ecs optmized" and choose a "Windows_Server-2019-English-Core-ECS_Optimized" from the list
-  name = "/aws/service/ami-windows-latest/Windows_Server-2019-English-Core-ECS_Optimized"
+  // Search in the console for "windows ecs optmized" and choose a "Windows_Server-2025-English-Core-ECS_Optimized" from the list
+  // RST-8968: upgraded from 2019 to 2025 - Microsoft never republished a patched ltsc2019
+  // container base image for CVE-2026-105519, so staying on 2019 leaves the containers
+  // permanently vulnerable regardless of anything done in our own Dockerfiles.
+  name = "/aws/service/ami-windows-latest/Windows_Server-2025-English-Core-ECS_Optimized"
 }
 
 resource "aws_launch_template" "tribunals-all-lt" {
@@ -258,10 +261,15 @@ resource "aws_launch_template" "tribunals-backup-lt" {
 # # Finally, create the Auto scaling group for the launch template
 resource "aws_autoscaling_group" "tribunals-all-asg" {
   vpc_zone_identifier = [data.aws_subnet.public_subnets_a.id]
-  desired_capacity    = 1
-  max_size            = 1
-  min_size            = 1
-  name                = local.app_name
+  # RST-8968: desired_capacity and max_size temporarily raised 1->2 so the
+  # ASG launches a new Windows Server 2025 instance (via the updated launch
+  # template) alongside the existing, untouched 2019 one, for a verified
+  # side-by-side cutover rather than an in-place replace. Revert both to 1
+  # once the old instance is confirmed retired.
+  desired_capacity = 2
+  max_size         = 2
+  min_size         = 1
+  name             = local.app_name
 
   # RST-cve-2026-105519: explicitly empty (not omitted) - removing this
   # attribute from config entirely does not make Terraform call
