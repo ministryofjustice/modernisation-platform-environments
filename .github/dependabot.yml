@@ -215,6 +215,7 @@ updates:
   - package-ecosystem: "terraform"
     directories:
       - "terraform/environments/ccms-pui"
+      - "terraform/environments/ccms-pui/load-testing"
     schedule:
       interval: "daily"
     groups:
@@ -1044,19 +1045,6 @@ updates:
       default-days: 7
   - package-ecosystem: "terraform"
     directories:
-      - "terraform/environments/laa-stabilisation-cdc-poc"
-      - "terraform/environments/laa-stabilisation-cdc-poc/cwa-poc2"
-    schedule:
-      interval: "daily"
-    groups:
-      laa-stabilisation-cdc-poc:
-        patterns:
-          - "*"
-    open-pull-requests-limit: 50
-    cooldown:
-      default-days: 7
-  - package-ecosystem: "terraform"
-    directories:
       - "terraform/environments/laa-workspaces"
       - "terraform/environments/laa-workspaces/workspace-components"
     schedule:
@@ -1244,7 +1232,6 @@ updates:
       - "terraform/environments/observability-platform/modules/grafana-cloud/team"
       - "terraform/environments/observability-platform/modules/grafana-cloud/tenant-configuration"
       - "terraform/environments/observability-platform/modules/observability-platform/tenant-configuration"
-      - "terraform/environments/observability-platform/modules/prometheus/iam-role"
       - "terraform/environments/observability-platform/tests/pdc-rotation"
       - "terraform/environments/observability-platform/tests/pdc-rotation/configuration"
     schedule:

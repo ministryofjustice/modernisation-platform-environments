@@ -85,15 +85,26 @@ resource "aws_apigatewayv2_route" "transfer_ticket_abort" {
 }
 
 resource "aws_apigatewayv2_route" "api_docs" {
-  #checkov:skip=CKV_AWS_309:The docs Lambda enforces Secrets Manager-backed Basic auth on both docs routes
+  #checkov:skip=CKV_AWS_309:The docs Lambda authenticates documentation requests
   authorization_type = "NONE"
   api_id             = module.api_gateway.api_id
   route_key          = "GET /docs"
   target             = "integrations/${aws_apigatewayv2_integration.api_docs.id}"
 }
 
+# API Gateway rejects a literal /docs/ route. Exact GET routes take precedence.
+resource "aws_apigatewayv2_route" "api_docs_get_fallback" {
+  #checkov:skip=CKV_AWS_309:The docs Lambda authenticates docs requests and rejects unknown paths
+  count = local.docs_entra_enabled ? 1 : 0
+
+  authorization_type = "NONE"
+  api_id             = module.api_gateway.api_id
+  route_key          = "GET /{proxy+}"
+  target             = "integrations/${aws_apigatewayv2_integration.api_docs.id}"
+}
+
 resource "aws_apigatewayv2_route" "api_openapi_contract" {
-  #checkov:skip=CKV_AWS_309:The docs Lambda enforces Secrets Manager-backed Basic auth on both docs routes
+  #checkov:skip=CKV_AWS_309:The docs Lambda authenticates documentation requests
   authorization_type = "NONE"
   api_id             = module.api_gateway.api_id
   route_key          = "GET /openapi.yaml"

@@ -27,7 +27,7 @@ access to an existing stack. The organisation associated with this token
 determines where the new stacks are created; the AWS account does not.
 
 Terraform creates the empty secret `grafana-cloud/terraform-access-policy-token`
-(`secrets.tf`) in each account and reads it in `data.tf`. Populate its value
+(`secrets-manager.tf`) in each account and reads it in `data.tf`. Populate its value
 manually, as with the other Grafana secrets: the raw token as the secret
 string, not a JSON object. Use separate tokens for development and production,
 set an expiry, and rotate before expiry. The
@@ -42,7 +42,7 @@ saved plans: restrict access to both and to the state backend.
 
 The data lookup fails if the secret has no value, so deploy in stages:
 
-1. Apply the `secrets.tf` resource only, creating the empty secret in both accounts.
+1. Apply the `secrets-manager.tf` resource only, creating the empty secret in both accounts.
 2. Populate the token value in each account.
 3. Apply the `data.tf` lookup, provider alias, and `grafana-cloud-stack.tf` stack.
 
@@ -147,19 +147,16 @@ Every PDC opt-in follows the same sequence: the central apply invokes the rotato
 to issue the first `AWSCURRENT` token; the tenant starts its agents; an hourly
 readiness check enrols the secret in native 30-day rotation only when stable ECS
 agents are connected to that account's Grafana network. No team member supplies
-a token, and Terraform does not own the rotation schedule. For existing secrets,
-[migrate the native schedules before applying the shorter token lifetime](pdc-token-rotation.md#move-existing-schedules-to-30-days).
-For new accounts, see
-[First issuance for a new opt-in](pdc-token-rotation.md#first-issuance-for-a-new-opt-in).
+a token, and Terraform does not own the rotation schedule. See the
+[PDC token rotation runbook](pdc-token-rotation.md) for
+[onboarding a new account](pdc-token-rotation.md#first-issuance-for-a-new-opt-in),
+[moving older 90-day schedules to 30 days](pdc-token-rotation.md#move-existing-schedules-to-30-days)
+and the [retired development accounts](pdc-token-rotation.md#retired-accounts).
 
-The [7 December 2026 development cutover](pdc-token-rotation.md#completed-development-cutover)
-enrolled Sprinkler and Cooker in 90-day rotation and removed Example from
-Grafana Cloud without retiring its AWS account. Cloud Platform development
-kept its existing secret, bootstrap marker and enrolment. Cloud Platform
-preproduction, nonlive and live, and all eight Container Platform accounts,
-belong on the production Grafana Cloud stack, not development. See the
-[development offboarding and cleanup instructions](pdc-token-rotation.md#retire-the-three-cp3-accounts-from-development).
-Production runs the same rotator runtime for the Cloud Platform and Container Platform accounts, added in a second apply once its credentials exist: see the [production rollout](pdc-token-rotation.md#production-rollout-for-cloud-platform-and-container-platform).
+Development's PDC accounts are Sprinkler, Cooker and Cloud Platform development.
+Cloud Platform preproduction, nonlive and live, and all eight Container Platform
+accounts, use the production stack; see the
+[rollout order](pdc-token-rotation.md#new-environment-rollout).
 
 Grafana Cloud management API calls, browser access and alert notifications
 go over public HTTPS.
@@ -199,12 +196,12 @@ These are AWS APIs, not services in the VPC, so the data sources don't use PDC.
 
 ### Observability Platform accounts
 
-`observability-platform.tf` still calls the tenant module at version 1.2.0. The
-version that creates the `grafana-cloud` role needs AWS provider 6, and this
-environment uses 5. So the Observability Platform accounts have no
-`grafana-cloud` role, and the development configuration sets
+`observability-platform.tf` calls the tenant module without setting
+`grafana_cloud.stack`, so in both environments the Observability Platform
+account's `grafana-cloud` role trusts the module's default, the production
+stack. The development configuration therefore sets
 `cloudwatch = { enabled = false }` for `observability-platform-development`.
-Turn its data sources on when that module call is upgraded.
+Set the stack in that module call before turning its data sources on.
 
 ## Teams, permissions and sharing
 
@@ -256,8 +253,8 @@ grants in both stacks; Admins retain access.
 with `CloudWatchReadOnlyAccess`. Grafana Cloud's AWS account (`008923505280`)
 can assume it only with this environment's stack ID as the external ID. This
 pilot role is in the Observability Platform account only. The AWS data sources
-above don't use it. Retire it once this account has the tenant module's
-`grafana-cloud` role.
+above don't use it. Retire it once this account's tenant module `grafana-cloud`
+role trusts the right stack (see [Observability Platform accounts](#observability-platform-accounts)).
 
 CloudWatch is an AWS API, not a service in the VPC, so CloudWatch data sources
 don't use PDC. In the data source, set **Authentication Provider** to
