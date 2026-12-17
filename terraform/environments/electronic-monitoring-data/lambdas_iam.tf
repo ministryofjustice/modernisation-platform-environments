@@ -923,6 +923,17 @@ data "aws_iam_policy_document" "load_gems_lambda_role_policy_document" {
 
     ]
   }
+    statement {
+    sid    = "S3ManifestMarkers"
+    effect = "Allow"
+    actions = [
+      "s3:PutObject",
+      "s3:GetObject",
+    ]
+    resources = [
+      "${module.s3-metadata-bucket.bucket.arn}/gems-manifest/*",
+    ]
+  }
   statement {
     sid    = "S3GetPermissions"
     effect = "Allow"
