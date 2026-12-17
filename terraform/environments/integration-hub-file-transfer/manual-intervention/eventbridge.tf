@@ -46,7 +46,7 @@ module "eventbridge_manual_intervention" {
   targets = {
     "manual-intervention-investigation" = [{
       name            = "manual-intervention-investigation"
-      arn             = module.sns_ingest.topic_arn
+      arn             = module.sqs_ingest.queue_arn
       dead_letter_arn = module.sqs_ingest_eventbridge_dlq.queue_arn
       retry_policy = {
         maximum_event_age_in_seconds = 21600
@@ -55,7 +55,7 @@ module "eventbridge_manual_intervention" {
     }]
     "manual-intervention-action-failed" = [{
       name            = "manual-intervention-action-failed"
-      arn             = module.sns_ingest.topic_arn
+      arn             = module.sqs_ingest.queue_arn
       dead_letter_arn = module.sqs_ingest_eventbridge_dlq.queue_arn
       retry_policy = {
         maximum_event_age_in_seconds = 21600

@@ -23,7 +23,6 @@ SCHEMA_PATH = Path(__file__).resolve().parents[4] / "schemas" / "FileManualInter
 
 CONFIG = {
     "queue_arn": "arn:aws:sqs:eu-west-2:123456789012:integration-hub-file-transfer-manual-intervention-ingest",
-    "topic_arn": "arn:aws:sns:eu-west-2:123456789012:integration-hub-file-transfer-manual-intervention-ingest",
     "account": "123456789012",
     "region": "eu-west-2",
     "event_bus_name": "integration-hub-file-transfer",
@@ -60,13 +59,7 @@ def sqs_record(event, message_id="msg-1"):
         "messageId": message_id,
         "eventSource": "aws:sqs",
         "eventSourceARN": CONFIG["queue_arn"],
-        "body": json.dumps(
-            {
-                "Type": "Notification",
-                "TopicArn": CONFIG["topic_arn"],
-                "Message": json.dumps(event),
-            }
-        ),
+        "body": json.dumps(event),
     }
 
 
@@ -279,6 +272,21 @@ class EmitterWorkerTests(unittest.TestCase):
         record["eventSourceARN"] = "arn:aws:sqs:eu-west-2:123456789012:wrong-queue"
         with self.assertRaises(InvalidEvent):
             process(record, CONFIG, self.store, self._publish)
+
+    def test_non_object_or_wrapped_body_raises_invalid_event(self):
+        for body in (
+            json.dumps(["not", "an", "object"]),
+            json.dumps({"Type": "Notification", "Message": json.dumps(file_routed_event())}),
+        ):
+            record = {
+                "messageId": "msg-bad",
+                "eventSource": "aws:sqs",
+                "eventSourceARN": CONFIG["queue_arn"],
+                "body": body,
+            }
+            with self.assertRaises(InvalidEvent):
+                process(record, CONFIG, self.store, self._publish)
+        self.assertEqual(self.published, [])
 
     def test_noncanonical_uuids_raise_invalid_event(self):
         for bad_uuid in (

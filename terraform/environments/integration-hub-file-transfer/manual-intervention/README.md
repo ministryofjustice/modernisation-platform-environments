@@ -7,10 +7,9 @@ This component implements the Integration Hub `manual-intervention` exception pi
 One shared pipeline handles investigation routes and terminal delivery failures from the existing `integration-hub-file-transfer` custom EventBridge bus without modifying existing movers or delivery executors:
 
 1. Two EventBridge rules on the existing `integration-hub-file-transfer` custom bus select `FileRouted.v1` events where `detail.data.route` is `investigation`, and `FileActionExecutionCompleted.v1` events where `detail.data.status` is `failed`.
-2. EventBridge publishes matched events to an encrypted SNS topic, with a dedicated encrypted SQS DLQ for exhausted EventBridge deliveries.
-3. SNS sends wrapped notifications to an encrypted SQS queue, with a separate encrypted SQS DLQ for failed SNS deliveries.
-4. The processing queue has its own encrypted SQS DLQ and invokes one Python 3.14 (`arm64`) emitter Lambda function with partial batch responses (`ReportBatchItemFailures`), one record per invocation, a 60-second timeout, a 360-second visibility timeout and a maximum receive count of five; the mapping caps concurrency at two and has no batching window. Lambda has no reserved concurrency.
-5. Lambda validates the upstream envelope and schema fields, claims a conditional lease in DynamoDB, maps the event to `FileManualInterventionRequired.v1`, publishes it directly to the `integration-hub-file-transfer` custom bus, and marks the DynamoDB record `EMITTED`.
+2. EventBridge delivers matched events directly to an encrypted SQS queue (whose queue policy restricts `sqs:SendMessage` to those two rule ARNs and the current AWS account), with a dedicated encrypted SQS DLQ for exhausted EventBridge deliveries.
+3. The processing queue has its own encrypted SQS DLQ and invokes one Python 3.14 (`arm64`) emitter Lambda function with partial batch responses (`ReportBatchItemFailures`), one record per invocation, a 60-second timeout, a 360-second visibility timeout and a maximum receive count of five; the mapping caps concurrency at two and has no batching window. Lambda has no reserved concurrency.
+4. Lambda validates the upstream EventBridge envelope and schema fields, claims a conditional lease in DynamoDB, maps the event to `FileManualInterventionRequired.v1`, publishes it directly to the `integration-hub-file-transfer` custom bus, and marks the DynamoDB record `EMITTED`.
 
 The emitter logs structured JSON outcomes (`emitted`, `duplicate`, `ignored`, `failed`) without file contents, credentials or raw SDK exception messages.
 CloudWatch log metric filters turn `emitted` outcomes into `ManualInterventionRequired` (dimensioned by `ReasonCode`) and `failed` outcomes into `EmitterRecordFailures`, even when Lambda returns HTTP 200 for partial batch responses.
@@ -47,7 +46,7 @@ The Lambda execution role can only read from its own ingest SQS queue, use the c
 
 ## Dead-letter operations
 
-The component provisions three encrypted SQS DLQs (`ingest-eventbridge-dlq`, `ingest-sns-dlq` and `ingest-dlq`) with 14-day retention and a visible-message backlog alarm on each.
+The component provisions two encrypted SQS DLQs (`ingest-eventbridge-dlq` and `ingest-dlq`) with 14-day retention and a visible-message backlog alarm on each.
 It also alarms on emitter `Errors`, `Throttles`, near-timeout `Duration`, `EmitterRecordFailures`, ingest queue `ApproximateAgeOfOldestMessage` (> 15 minutes), and `ManualInterventionRequired` for the two investigation reason codes (`investigation-unsupported-scan` and `investigation-processing-error`).
 
 In production, DLQ backlogs and investigation manual-intervention alarms are high priority (`pagerduty-high-priority`, `#integration-hub-high-priority-alerts`); emitter errors, throttles, duration, record failures and queue age are low priority (`pagerduty-low-priority`, `#integration-hub-low-priority-alerts`).

@@ -32,23 +32,6 @@ module "sqs_ingest_eventbridge_dlq" {
   tags = local.tags
 }
 
-module "sqs_ingest_sns_dlq" {
-  #checkov:skip=CKV_TF_1:Module registry does not support commit hashes for versions
-  source  = "terraform-aws-modules/sqs/aws"
-  version = "5.2.2"
-
-  name                       = "${local.pattern_name}-ingest-sns-dlq"
-  use_name_prefix            = false
-  create_dlq                 = false
-  create_queue_policy        = false
-  kms_master_key_id          = module.kms_manual_intervention.key_arn
-  message_retention_seconds  = 1209600
-  visibility_timeout_seconds = 360
-  receive_wait_time_seconds  = 20
-
-  tags = local.tags
-}
-
 module "sqs_ingest" {
   #checkov:skip=CKV_TF_1:Module registry does not support commit hashes for versions
   source  = "terraform-aws-modules/sqs/aws"
@@ -72,13 +55,13 @@ module "sqs_ingest" {
 
 data "aws_iam_policy_document" "sqs_ingest" {
   statement {
-    sid     = "AllowSNSPublish"
+    sid     = "AllowEventBridgeSendMessage"
     effect  = "Allow"
     actions = ["sqs:SendMessage"]
 
     principals {
       type        = "Service"
-      identifiers = ["sns.amazonaws.com"]
+      identifiers = ["events.amazonaws.com"]
     }
 
     resources = [module.sqs_ingest.queue_arn]
@@ -86,7 +69,10 @@ data "aws_iam_policy_document" "sqs_ingest" {
     condition {
       test     = "ArnEquals"
       variable = "aws:SourceArn"
-      values   = [module.sns_ingest.topic_arn]
+      values = [
+        module.eventbridge_manual_intervention.eventbridge_rule_arns["manual-intervention-investigation"],
+        module.eventbridge_manual_intervention.eventbridge_rule_arns["manual-intervention-action-failed"],
+      ]
     }
 
     condition {
@@ -135,37 +121,6 @@ data "aws_iam_policy_document" "sqs_ingest_eventbridge_dlq" {
 resource "aws_sqs_queue_policy" "ingest_eventbridge_dlq" {
   queue_url = module.sqs_ingest_eventbridge_dlq.queue_url
   policy    = data.aws_iam_policy_document.sqs_ingest_eventbridge_dlq.json
-}
-
-data "aws_iam_policy_document" "sqs_ingest_sns_dlq" {
-  statement {
-    sid       = "AllowSNSFailedDeliveries"
-    effect    = "Allow"
-    actions   = ["sqs:SendMessage"]
-    resources = [module.sqs_ingest_sns_dlq.queue_arn]
-
-    principals {
-      type        = "Service"
-      identifiers = ["sns.amazonaws.com"]
-    }
-
-    condition {
-      test     = "ArnEquals"
-      variable = "aws:SourceArn"
-      values   = [module.sns_ingest.topic_arn]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "aws:SourceAccount"
-      values   = [data.aws_caller_identity.current.account_id]
-    }
-  }
-}
-
-resource "aws_sqs_queue_policy" "ingest_sns_dlq" {
-  queue_url = module.sqs_ingest_sns_dlq.queue_url
-  policy    = data.aws_iam_policy_document.sqs_ingest_sns_dlq.json
 }
 
 resource "aws_sqs_queue_redrive_allow_policy" "ingest" {

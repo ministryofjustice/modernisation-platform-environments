@@ -25,7 +25,6 @@ module "lambda_emitter" {
     IDEMPOTENCY_TABLE = module.dynamodb_manual_intervention.dynamodb_table_id
     CONFIG = jsonencode({
       queue_arn      = module.sqs_ingest.queue_arn
-      topic_arn      = module.sns_ingest.topic_arn
       account        = data.aws_caller_identity.current.account_id
       region         = "eu-west-2"
       event_bus_name = data.aws_cloudwatch_event_bus.file_transfer.name

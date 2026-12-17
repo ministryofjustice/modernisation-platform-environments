@@ -4,7 +4,7 @@ module "kms_manual_intervention" {
   version = "4.2.2"
 
   aliases                 = [local.pattern_name]
-  description             = "KMS CMK for the manual-intervention SNS, SQS and DynamoDB pipeline"
+  description             = "KMS CMK for the manual-intervention SQS and DynamoDB pipeline"
   enable_default_policy   = true
   enable_key_rotation     = true
   deletion_window_in_days = 30
@@ -24,18 +24,6 @@ module "kms_manual_intervention" {
       principals = [{
         type        = "Service"
         identifiers = ["events.amazonaws.com"]
-      }]
-    },
-    {
-      sid = "AllowSNSPublishers"
-      actions = [
-        "kms:Decrypt",
-        "kms:GenerateDataKey*",
-      ]
-      resources = ["*"]
-      principals = [{
-        type        = "Service"
-        identifiers = ["sns.amazonaws.com"]
       }]
       condition = [{
         test     = "StringEquals"

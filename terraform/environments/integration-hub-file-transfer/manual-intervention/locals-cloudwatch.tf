@@ -1,7 +1,6 @@
 locals {
   monitored_dlqs = {
     ingest-eventbridge = module.sqs_ingest_eventbridge_dlq.queue_name
-    ingest-sns         = module.sqs_ingest_sns_dlq.queue_name
     ingest-processing  = module.sqs_ingest_dlq.queue_name
   }
 

@@ -82,12 +82,10 @@ def _sanitise_code(value):
 def parse_record(record, config):
     if record.get("eventSource") != "aws:sqs" or record.get("eventSourceARN") != config["queue_arn"]:
         raise InvalidEvent("Unexpected queue")
-    envelope = json.loads(record["body"])
-    if envelope.get("Type") != "Notification" or envelope.get("TopicArn") != config["topic_arn"]:
-        raise InvalidEvent("Unexpected topic")
-    event = json.loads(envelope["Message"])
+    event = json.loads(record["body"])
     if (
-        event.get("source") != SOURCE
+        not isinstance(event, dict)
+        or event.get("source") != SOURCE
         or event.get("account") != config["account"]
         or event.get("region") != config.get("region", "eu-west-2")
     ):
