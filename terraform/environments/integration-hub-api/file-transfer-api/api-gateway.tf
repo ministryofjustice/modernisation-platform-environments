@@ -92,16 +92,6 @@ resource "aws_apigatewayv2_route" "api_docs" {
   target             = "integrations/${aws_apigatewayv2_integration.api_docs.id}"
 }
 
-resource "aws_apigatewayv2_route" "api_docs_trailing_slash" {
-  #checkov:skip=CKV_AWS_309:The docs Lambda authenticates documentation requests
-  count = local.docs_entra_enabled ? 1 : 0
-
-  authorization_type = "NONE"
-  api_id             = module.api_gateway.api_id
-  route_key          = "GET /docs/"
-  target             = "integrations/${aws_apigatewayv2_integration.api_docs.id}"
-}
-
 resource "aws_apigatewayv2_route" "api_openapi_contract" {
   #checkov:skip=CKV_AWS_309:The docs Lambda authenticates documentation requests
   authorization_type = "NONE"

@@ -87,7 +87,7 @@ or the PoC consumer ID. Its registered callback is
 `https://api.development.file-transfer.service.justice.gov.uk/docs` (no trailing slash).
 
 1. Review the `integration-hub-api-development` component plan before applying.
-   Expect a new docs secret container and `GET /docs/` route, and in-place updates
+   The change adds a docs secret container and makes in-place updates
    to the docs Lambda configuration and its read policy. Stop on code/filename
    changes, replacements, deletions or changes outside docs. Applying removes
    `DOCS_BASIC_AUTH_SECRET_ID` in DEVL: the Basic-auth handler cannot serve the
@@ -101,7 +101,7 @@ or the PoC consumer ID. Its registered callback is
    history, logs, tickets and PRs. Terraform manages no secret version. The secret
    uses the AWS-managed Secrets Manager key; no explicit KMS grant is needed.
 3. Merging the application change deploys the Entra-only handler. Verify an assigned
-   staff member can reach `/docs`, `/docs/` and `/openapi.yaml`; an unassigned user
+   staff member can reach `/docs` and `/openapi.yaml`; an unassigned user
    cannot read them, and a docs session alone cannot authorise an upload. The
    Basic-auth secret and its read permission are retained. To roll back, restore
    `DOCS_BASIC_AUTH_SECRET_ID` before redeploying the previous handler.
