@@ -25,10 +25,11 @@ locals {
   authorised_destinations_by_secret = {
     for entry_id, secret_arn_prefix in local.push_to_s3_secret_arn_prefixes :
     secret_arn_prefix => {
-      bucket             = local.push_to_s3_entries[entry_id].action.push_to_s3.bucket_id
-      region             = try(local.push_to_s3_entries[entry_id].action.push_to_s3.bucket_region, "eu-west-2")
-      destination_prefix = local.push_to_s3_entries[entry_id].action.push_to_s3.destination_prefix
-      kms_key_arn        = local.push_to_s3_entries[entry_id].action.push_to_s3.kms_key_arn
+      bucket                 = local.push_to_s3_entries[entry_id].action.push_to_s3.bucket_id
+      destination_account_id = local.push_to_s3_entries[entry_id].action.push_to_s3.destination_account_id
+      region                 = try(local.push_to_s3_entries[entry_id].action.push_to_s3.bucket_region, "eu-west-2")
+      destination_prefix     = local.push_to_s3_entries[entry_id].action.push_to_s3.destination_prefix
+      kms_key_arn            = local.push_to_s3_entries[entry_id].action.push_to_s3.kms_key_arn
     }
   }
 

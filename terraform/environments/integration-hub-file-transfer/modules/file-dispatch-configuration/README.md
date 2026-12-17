@@ -26,13 +26,16 @@ Each transfer identity contains one or more source prefixes. Prefixes must start
 action = {
   name = "push-to-s3"
   push_to_s3 = {
-    bucket_id          = "customer-bucket"
-    bucket_region      = "eu-west-2"
-    destination_prefix = "bag-end/"
-    kms_key_arn        = "arn:aws:kms:eu-west-2:123456789012:key/example"
+    bucket_id              = "customer-bucket"
+    bucket_region          = "eu-west-2"
+    destination_account_id = "123456789012"
+    destination_prefix     = "bag-end/"
+    kms_key_arn            = "arn:aws:kms:eu-west-2:123456789012:key/example"
   }
 }
 ```
+
+`destination_account_id` must be the 12-digit AWS account ID that owns `bucket_id`. The `push-to-s3` component enforces it in IAM (`aws:ResourceAccount`) and on destination S3 API calls (`ExpectedBucketOwner`), which supports buckets outside our AWS organisation while preventing delivery if a bucket moves to another account.
 
 `push-to-s3-with-hosted-pickup` delivers a clean object to an Integration Hub managed bucket. The customer pickup role is intentionally not part of the initial implementation until its trusted principal contract is agreed.
 
