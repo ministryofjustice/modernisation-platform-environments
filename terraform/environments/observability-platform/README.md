@@ -41,6 +41,7 @@ If rotation fails, follow
 | `grafana-cloud-sso.tf` | GitHub SSO, tenant teams and folders, and platform team query access. |
 | `grafana-cloud-data-sources.tf` | GitHub and per-account AWS data sources. |
 | `grafana-cloud-cloudwatch.tf` | Pilot CloudWatch role for the Observability Platform account. |
+| `grafana-cloud-cp3-ingest.tf` | Production write policy and encrypted secret for the [OCTO non-live Alloy pilot](../cloud-platform/README.md#octo-non-live-grafana-alloy-pilot). Issue and rotate the token outside Terraform. |
 | `grafana-cloud-git-sync.tf` | Git Sync of dashboards. |
 | `grafana-cloud-pdc-*.tf` | Private Data Source Connect networks, token rotation and the rotator Lambda. |
 

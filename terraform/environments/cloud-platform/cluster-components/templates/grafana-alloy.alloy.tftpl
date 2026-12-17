@@ -1,0 +1,151 @@
+discovery.kubernetes "pilot" {
+  role = "pod"
+
+  namespaces {
+    names = ${jsonencode(namespaces)}
+  }
+  selectors {
+    role  = "pod"
+    label = "app=jake-hello-world"
+  }
+  attach_metadata {
+    namespace = true
+  }
+}
+
+discovery.relabel "workload" {
+  targets = discovery.kubernetes.pilot.targets
+
+  rule {
+    source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_label_app", "__meta_kubernetes_pod_container_port_number"]
+    regex         = "(${join("|", namespaces)});jake-hello-world;8080"
+    action        = "keep"
+  }
+  rule {
+    target_label = "cluster"
+    replacement  = "${cluster}"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    target_label  = "namespace"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app"]
+    target_label  = "service_name"
+  }
+%{ for label, key in { business_unit = "bu", product = "product", environment = "environment", is_production = "is_production", owner = "owner" } ~}
+  rule {
+    source_labels = ["__meta_kubernetes_namespace_label_container_platform_${key}"]
+    target_label  = "${label}"
+  }
+%{ endfor ~}
+  // Do not forward either signal until all namespace labels are present.
+  rule {
+    source_labels = ["business_unit", "product", "environment", "is_production", "owner"]
+    regex         = "[^;]+;[^;]+;[^;]+;[^;]+;[^;]+"
+    action        = "keep"
+  }
+}
+%{ if logs ~}
+
+loki.source.kubernetes "pilot" {
+  targets    = discovery.relabel.workload.output
+  forward_to = [loki.process.probe.receiver]
+}
+
+loki.process "probe" {
+  // Match only the synthetic nginx request and discard the entire original line.
+  stage.match {
+    selector = `{service_name="jake-hello-world"} !~ "^[^ ]+ - - [^\"]+\"GET /[?]cp3-alloy-probe HTTP/1[.]1\" 200 [0-9]+ \"-\" \"cp3-alloy-probe\"( \"-\")?$"`
+    action   = "drop"
+  }
+  stage.replace {
+    expression = "(?s)^(.*)$"
+    replace    = "cp3-alloy-probe"
+  }
+  stage.label_keep {
+    values = ["cluster", "namespace", "business_unit", "product", "environment", "is_production", "owner", "service_name"]
+  }
+  forward_to = [loki.write.production.receiver]
+}
+
+local.file "logs_user" {
+  filename = "/run/grafana/logs"
+}
+
+loki.write "production" {
+  endpoint {
+    url = "https://loki-prod-035-cortex-gw.eu-west-2.vpce.grafana.net/loki/api/v1/push"
+    basic_auth {
+      username      = local.file.logs_user.content
+      password_file = "/run/grafana/token"
+    }
+  }
+}
+%{ endif ~}
+%{ if metrics ~}
+
+// No target namespace: keep the workload namespace from KSM, not "monitoring".
+prometheus.scrape "kube_state_metrics" {
+  targets         = [{"__address__" = "kube-state-metrics.monitoring.svc:8080"}]
+  scrape_interval = "60s"
+  forward_to      = [prometheus.relabel.pod_phase.receiver]
+}
+
+prometheus.relabel "pod_phase" {
+  rule {
+    source_labels = ["__name__", "namespace"]
+    regex         = "kube_pod_status_phase;(${join("|", namespaces)})"
+    action        = "keep"
+  }
+  // Discard any supplied access labels before joining to the discovered pod.
+  rule {
+    action = "labelkeep"
+    regex  = "__name__|namespace|pod|uid|phase"
+  }
+  forward_to = [prometheus.enrich.workload.receiver]
+}
+
+prometheus.enrich "workload" {
+  targets = discovery.relabel.workload.output
+  target_to_metric_match = {
+    "__meta_kubernetes_namespace" = "namespace",
+    "__meta_kubernetes_pod_name"  = "pod",
+    "__meta_kubernetes_pod_uid"   = "uid",
+  }
+  labels_to_copy = ["cluster", "namespace", "business_unit", "product", "environment", "is_production", "owner", "service_name"]
+  forward_to     = [prometheus.relabel.matched.receiver]
+}
+
+prometheus.relabel "matched" {
+  // prometheus.enrich passes unmatched samples through unchanged.
+  rule {
+    source_labels = ["cluster", "service_name"]
+    regex         = "${cluster};jake-hello-world"
+    action        = "keep"
+  }
+  rule {
+    action = "labeldrop"
+    regex  = "uid"
+  }
+  forward_to = [prometheus.remote_write.production.receiver]
+}
+
+local.file "metrics_user" {
+  filename = "/run/grafana/metrics"
+}
+
+prometheus.remote_write "production" {
+  endpoint {
+    url            = "https://mimir-prod-55-cortex-gw.eu-west-2.vpce.grafana.net/api/prom/push"
+    send_exemplars = false
+    metadata_config {
+      send = false
+    }
+    basic_auth {
+      username      = local.file.metrics_user.content
+      password_file = "/run/grafana/token"
+    }
+  }
+}
+%{ endif ~}

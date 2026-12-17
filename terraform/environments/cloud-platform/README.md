@@ -67,6 +67,58 @@ Modernisation Platform
 
 <!-- List which other services (with links to their runbooks) this service relies on. -->
 
+### OCTO non-live Grafana Alloy pilot
+
+The standalone Alloy Deployment is independent of ADOT, AMP and Fluent Bit.
+Only `container-platform-octo-nonlive` can opt in. Both switches in
+[`business_units.octo.alloy_pilot.nonlive`](business-units.json) start off.
+Do not widen the scope beyond `jake-hello-world-dev` and
+`jake-hello-world-staging` or enable pod metrics before
+[DPIA approval](https://github.com/ministryofjustice/observability-platform/issues/354).
+
+1. Apply [OP production ingest](../observability-platform/grafana-cloud-cp3-ingest.tf)
+   first. In Grafana Cloud, OP issues a short-lived token on
+   `mojobservabilityproduction-container-platform-octo-nonlive-ingest` (stack
+   `1907875`, `metrics:write` and `logs:write` only). Store the raw token as
+   the plaintext value of `grafana-cloud/ingest/container-platform-octo-nonlive`
+   in OP production Secrets Manager, `eu-west-2`. Never pass it through
+   Terraform, Helm, Git or a command line. The secret tags supply the two
+   stack usernames. The init container reads these and the token using EKS
+   Pod Identity into a memory-backed volume on each pod start.
+2. From an OCTO non-live **pod on Alloy's network path**, resolve both hosts
+   below into `10.20.240.0/20` and check `curl -fsS https://<host>/` with TLS
+   verification. The Route 53 Profile is associated with the VPC, but the
+   explicit transit gateway routes are on node private route tables, not
+   necessarily the pod subnets. Do not fall back to public endpoints.
+   - `mimir-prod-55-cortex-gw.eu-west-2.vpce.grafana.net`
+   - `loki-prod-035-cortex-gw.eu-west-2.vpce.grafana.net`
+3. Check both namespaces have the `container-platform/` labels `bu`, `product`,
+   `environment`, `is-production` and `owner`. Missing values exclude the pod.
+   Change `synthetic_logs` to `true` in a reviewed change and apply
+   `cluster-components`. Only the `app=jake-hello-world` container on port
+   8080 is targeted. Alloy reads its logs via the Kubernetes API, drops all
+   but the synthetic request and replaces the entire line with `cp3-alloy-probe`.
+   For each namespace, port-forward the test pod with
+   `kubectl -n <namespace> port-forward pod/<pod> 18080:8080`, then run
+   `curl --http1.1 -A cp3-alloy-probe 'http://127.0.0.1:18080/?cp3-alloy-probe'`.
+   Check for the constant in Loki, never raw access logs.
+4. After approval, change `pod_metrics` to `true` independently. The existing
+   `monitoring/kube-state-metrics` Service supplies `kube_pod_status_phase`.
+   Alloy's public-preview `prometheus.enrich` matches namespace, pod and UID
+   against discovery. Unmatched samples, other metrics and supplied access
+   labels are dropped. Check both signals in the production stack for the
+   namespace labels above, `cluster`, `namespace` and `service_name`.
+
+OP should renew before expiry: issue a second token on the same policy, update
+the secret, then restart `deployment/grafana-alloy` in `grafana-alloy`. Check
+ingestion before revoking the old token. Contact OP for 401/403 responses.
+To stop, set both flags to `false` and apply CP3 before revoking the token
+and retiring the dedicated OP resources. For suspected exposure revoke immediately.
+
+Run `python3 cluster-components/tests/run_alloy_tests.py` from this directory
+with Terraform and Alloy 1.23.0 on `PATH`. It uses synthetic inputs and local
+echo receivers, not Kubernetes, AWS or Grafana Cloud.
+
 ### Grafana Cloud Private Data Source Connect
 
 The `network` component owns the Observability Platform (OP) tenant module for
