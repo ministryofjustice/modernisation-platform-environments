@@ -41,7 +41,7 @@ If rotation fails, follow
 | `grafana-cloud-sso.tf` | GitHub SSO, tenant teams and folders, and platform team query access. |
 | `grafana-cloud-data-sources.tf` | GitHub and per-account AWS data sources. |
 | `grafana-cloud-cloudwatch.tf` | Pilot CloudWatch role for the Observability Platform account. |
-| `grafana-cloud-cp3-ingest.tf` | Production write policy and encrypted secret for the [OCTO non-live Alloy pilot](../cloud-platform/README.md#octo-non-live-grafana-alloy-pilot). Issue and rotate the token outside Terraform. |
+| `grafana-cloud-cp3-ingest.tf` | Production write policy, encrypted secret and [automatic first issuance](docs/grafana-cloud/overview.md#octo-alloy-first-issuance) for the [OCTO non-live Alloy pilot](../cloud-platform/README.md#octo-non-live-grafana-alloy-pilot). |
 | `grafana-cloud-git-sync.tf` | Git Sync of dashboards. |
 | `grafana-cloud-pdc-*.tf` | Private Data Source Connect networks, token rotation and the rotator Lambda. |
 
@@ -66,6 +66,7 @@ Documentation:
   - `delete-contact-point.sh`: removes an AMG contact point from the
     notification policy tree, then deletes it.
   - `bootstrap-pdc-secret.py`: the PDC first-token bootstrap.
+  - `bootstrap-cp3-ingest.py`: first issuance only for OCTO non-live Alloy.
   - `check-pdc-readiness.sh`: read-only PDC readiness checks.
 
 Identity Centre groups are resolved by display name using `ListGroups`, as the
@@ -82,6 +83,7 @@ cd terraform/environments/observability-platform
 python3 -u tests/run_amg_prometheus_tests.py
 python3 -u tests/run_git_sync_tests.py
 python3 -u tests/run_pdc_rotation_tests.py
+python3 -u tests/run_cp3_ingest_tests.py
 
 for module in modules/grafana-cloud/{account-ownership,aws-account-data-sources,tenant-configuration}; do
   terraform -chdir="${module}" init -backend=false && terraform -chdir="${module}" test

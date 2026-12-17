@@ -68,6 +68,9 @@ jobs:
       - name: Run PDC rotation tests
         run: python3 -u tests/run_pdc_rotation_tests.py
 
+      - name: Run CP3 ingest bootstrap tests
+        run: python3 -u tests/run_cp3_ingest_tests.py
+
   strategy:
     uses: ./.github/workflows/reusable_terraform_components_strategy.yml
     if: inputs.action != 'destroy'

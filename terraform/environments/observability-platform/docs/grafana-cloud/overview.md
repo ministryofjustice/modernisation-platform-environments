@@ -72,6 +72,50 @@ Stack destruction and replacement are blocked by `prevent_destroy`, including
 the existing workflow's development destroy action. Any intentional stack
 deletion requires an explicitly reviewed change to this protection.
 
+## OCTO Alloy first issuance
+
+The OP production apply creates the `metrics:write`/`logs:write` policy
+`mojobservabilityproduction-container-platform-octo-nonlive-ingest` for stack
+`1907875`, a KMS key and a shared secret. On creation only,
+`terraform_data.cp3_ingest_bootstrap` runs `contrib/bootstrap-cp3-ingest.py`
+after the policy and secret permissions are ready. It does not run in
+development. Keep both [CP3 pilot switches](../../../cloud-platform/README.md#octo-non-live-grafana-alloy-pilot)
+off until bootstrap and the namespace and network checks are complete.
+
+The apply runner starts as `github-actions-apply`. The helper explicitly
+assumes `MemberInfrastructureAccess` with a restricted 15-minute session
+policy. It uses the existing `grafana-cloud/terraform-access-policy-token`
+management credential and the policy's Grafana API ID, not a PDC token or
+Lambda. The first 30-day token goes directly from the Grafana Cloud HTTPS
+response to Secrets Manager via the AWS CLI's standard input as a raw
+`SecretString`. Terraform receives no token value. The existing Grafana
+provider credential handling is unchanged.
+
+**Verification and recovery:** inspect only version metadata for
+`grafana-cloud/ingest/container-platform-octo-nonlive` in `eu-west-2`.
+Expect `AWSCURRENT` and no `ALLOY_BOOTSTRAP` staging label. A populated
+secret is not overwritten. The helper reserves a request UUID in the
+create-only SSM parameter `/grafana-cloud/ingest/container-platform-octo-nonlive/bootstrap`
+before contacting Grafana. This non-secret marker is created by the helper,
+not managed in Terraform state. Retain it across applies and rotations.
+
+If the apply fails, leave ingestion off. Check the parameter, the secret
+version IDs and stages, and the `container-platform-octo-nonlive-alloy-bootstrap`
+token metadata in Grafana. Never blindly clear the marker. If a current
+version exists and no staging label remains, a fresh apply can finish
+without issuing again. For a staged version, conflicting writer or lost
+response, OP must reconcile the request UUID and version ID, resolve any
+unfinished staging and revoke any orphaned token. Only when OP has confirmed
+there are no versions, outstanding requests or usable bootstrap tokens
+may it remove the reservation and retry the failed apply with a fresh plan.
+
+**Rotation:** Lambda rotation for ingestion is follow-up work. It is not
+enabled here and the PDC rotator does not manage this secret.
+OP must renew before the 30-day expiry, even if
+activation is delayed. Use a differently named token on the same policy,
+update the raw secret value securely, restart Alloy if enabled and verify
+ingestion before revoking the previous token. Do not rerun bootstrap to renew.
+
 ## Tenant configuration
 
 `grafana-cloud-tenant-environment-configurations.tf` lists each environment's

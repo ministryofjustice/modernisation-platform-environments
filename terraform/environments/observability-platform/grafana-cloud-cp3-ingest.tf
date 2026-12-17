@@ -61,7 +61,7 @@ resource "aws_kms_key" "cp3_ingest" {
   })
 }
 
-# Issue the token outside Terraform: grafana_cloud_access_policy_token persists its value in state.
+# Terraform owns only the metadata: grafana_cloud_access_policy_token would persist the value in state.
 resource "aws_secretsmanager_secret" "cp3_ingest" {
   count = local.gc_ingest_enabled ? 1 : 0
 
@@ -88,4 +88,22 @@ resource "aws_secretsmanager_secret_policy" "cp3_ingest" {
       Condition = { ArnEquals = local.gc_ingest_role }
     }]
   })
+}
+
+# Creation only. Neither routine applies nor later rotations should replace the bootstrap marker.
+resource "terraform_data" "cp3_ingest_bootstrap" {
+  count = local.gc_ingest_enabled ? 1 : 0
+
+  provisioner "local-exec" {
+    command = "python3 \"${path.module}/contrib/bootstrap-cp3-ingest.py\""
+    environment = {
+      INGEST_POLICY_ID     = grafana_cloud_access_policy.cp3_ingest[0].policy_id
+      INGEST_REGION        = grafana_cloud_access_policy.cp3_ingest[0].region
+      INGEST_SECRET_ARN    = aws_secretsmanager_secret.cp3_ingest[0].arn
+      INGEST_KEY_ARN       = aws_kms_key.cp3_ingest[0].arn
+      TERRAFORM_SECRET_ARN = aws_secretsmanager_secret.grafana_cloud_access_policy_token.arn
+    }
+  }
+
+  depends_on = [aws_secretsmanager_secret_policy.cp3_ingest]
 }

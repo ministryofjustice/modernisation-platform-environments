@@ -77,15 +77,14 @@ Jake's non-live test data does not require DPIA approval. Obtain
 [DPIA approval](https://github.com/ministryofjustice/observability-platform/issues/354)
 **before introducing any live data**, regardless of the Grafana Cloud stack.
 
-1. Apply [OP production ingest](../observability-platform/grafana-cloud-cp3-ingest.tf)
-   first. This creates an empty secret. In Grafana Cloud, OP issues a short-lived token on
-   `mojobservabilityproduction-container-platform-octo-nonlive-ingest` (stack
-   `1907875`, `metrics:write` and `logs:write` only). Store the raw token as
-   the plaintext value of `grafana-cloud/ingest/container-platform-octo-nonlive`
-   in OP production Secrets Manager, `eu-west-2`. Never pass it through
-   Terraform, Helm, Git or a command line. The secret tags supply the two
-   stack usernames. The init container reads these and the token using EKS
-   Pod Identity into a memory-backed volume on each pod start.
+1. Wait for the [OP production bootstrap](../observability-platform/docs/grafana-cloud/overview.md#octo-alloy-first-issuance)
+   to complete. Terraform triggers first issuance on the dedicated production
+   policy (stack `1907875`, `metrics:write` and `logs:write` only). Nobody
+   needs to create or copy the first token. OP checks the **version metadata**
+   of `grafana-cloud/ingest/container-platform-octo-nonlive` in Secrets Manager
+   (`eu-west-2`) for `AWSCURRENT` without retrieving the value. The secret
+   tags supply the two stack usernames. The init container reads these and
+   the token using EKS Pod Identity into a memory-backed volume on each pod start.
 2. From an OCTO non-live **pod on Alloy's network path**, resolve both hosts
    below into `10.20.240.0/20` and check `curl -fsS https://<host>/` with TLS
    verification. The Route 53 Profile is associated with the VPC, but the
@@ -113,8 +112,10 @@ Jake's non-live test data does not require DPIA approval. Obtain
    labels are dropped. Check both signals in the production stack for the
    namespace labels above, `cluster`, `namespace` and `service_name`.
 
-OP should renew before expiry: issue a second token on the same policy, update
-the secret, then restart `deployment/grafana-alloy` in `grafana-alloy`. Check
+**Rotation is separate.** Lambda rotation for ingestion is follow-up work,
+not enabled here or handled by the PDC rotator. The first token expires after 30 days, even if
+the pilot is still off. OP should renew before expiry on the same policy,
+update the secret, then restart `deployment/grafana-alloy` in `grafana-alloy`. Check
 ingestion before revoking the old token. Contact OP for 401/403 responses.
 To stop, set both flags to `false` and apply CP3 before revoking the token
 and retiring the dedicated OP resources. For suspected exposure revoke immediately.
