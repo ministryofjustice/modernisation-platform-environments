@@ -1,13 +1,6 @@
 discovery.kubernetes "pilot" {
   role = "pod"
 
-  namespaces {
-    names = ${jsonencode(namespaces)}
-  }
-  selectors {
-    role  = "pod"
-    label = "app=jake-hello-world"
-  }
   attach_metadata {
     namespace = true
   }
@@ -17,8 +10,8 @@ discovery.relabel "workload" {
   targets = discovery.kubernetes.pilot.targets
 
   rule {
-    source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_label_app", "__meta_kubernetes_pod_container_port_number"]
-    regex         = "(${join("|", namespaces)});jake-hello-world;8080"
+    source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_name", "__meta_kubernetes_pod_uid", "__meta_kubernetes_pod_container_name"]
+    regex         = "[^;]+;[^;]+;[^;]+;[^;]+"
     action        = "keep"
   }
   rule {
@@ -29,42 +22,53 @@ discovery.relabel "workload" {
     source_labels = ["__meta_kubernetes_namespace"]
     target_label  = "namespace"
   }
+  // The service name is for display, never authorisation. Prefer app when present.
+%{ for source in ["pod_name", "pod_controller_name", "pod_label_app_kubernetes_io_name", "pod_label_app"] ~}
   rule {
-    source_labels = ["__meta_kubernetes_pod_label_app"]
+    source_labels = ["__meta_kubernetes_${source}"]
+    regex         = "(.+)"
     target_label  = "service_name"
   }
+%{ endfor ~}
+  // System namespaces may lack tenant metadata. Never substitute pod labels.
 %{ for label, key in { business_unit = "bu", product = "product", environment = "environment", is_production = "is_production", owner = "owner" } ~}
   rule {
     source_labels = ["__meta_kubernetes_namespace_label_container_platform_${key}"]
     target_label  = "${label}"
   }
 %{ endfor ~}
-  // Do not forward either signal until all namespace labels are present.
+%{ if logs ~}
   rule {
-    source_labels = ["business_unit", "product", "environment", "is_production", "owner"]
-    regex         = "[^;]+;[^;]+;[^;]+;[^;]+;[^;]+"
-    action        = "keep"
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label  = "pod"
   }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_container_name"]
+    target_label  = "container"
+  }
+  // Classify the entire dedicated namespace, including the credential init container.
+  rule {
+    target_label = "is_alloy"
+    replacement  = "false"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    regex         = "${alloy_namespace}"
+    target_label  = "is_alloy"
+    replacement   = "true"
+  }
+%{ endif ~}
 }
 %{ if logs ~}
 
 loki.source.kubernetes "pilot" {
   targets    = discovery.relabel.workload.output
-  forward_to = [loki.process.probe.receiver]
+  forward_to = [loki.process.pod_logs.receiver]
 }
 
-loki.process "probe" {
-  // Match only the synthetic nginx request and discard the entire original line.
-  stage.match {
-    selector = `{service_name="jake-hello-world"} !~ "^[^ ]+ - - [^\"]+\"GET /[?]cp3-alloy-probe HTTP/1[.]1\" 200 [0-9]+ \"-\" \"cp3-alloy-probe\"( \"-\")?$"`
-    action   = "drop"
-  }
-  stage.replace {
-    expression = "(?s)^(.*)$"
-    replace    = "cp3-alloy-probe"
-  }
+loki.process "pod_logs" {
   stage.label_keep {
-    values = ["cluster", "namespace", "business_unit", "product", "environment", "is_production", "owner", "service_name"]
+    values = ["cluster", "namespace", "pod", "container", "is_alloy", "business_unit", "product", "environment", "is_production", "owner", "service_name"]
   }
   forward_to = [loki.write.production.receiver]
 }
@@ -94,8 +98,8 @@ prometheus.scrape "kube_state_metrics" {
 
 prometheus.relabel "pod_phase" {
   rule {
-    source_labels = ["__name__", "namespace"]
-    regex         = "kube_pod_status_phase;(${join("|", namespaces)})"
+    source_labels = ["__name__"]
+    regex         = "kube_pod_status_phase"
     action        = "keep"
   }
   // Discard any supplied access labels before joining to the discovered pod.
@@ -120,8 +124,8 @@ prometheus.enrich "workload" {
 prometheus.relabel "matched" {
   // prometheus.enrich passes unmatched samples through unchanged.
   rule {
-    source_labels = ["cluster", "service_name"]
-    regex         = "${cluster};jake-hello-world"
+    source_labels = ["cluster"]
+    regex         = "${cluster}"
     action        = "keep"
   }
   rule {

@@ -95,7 +95,8 @@ resource "terraform_data" "cp3_ingest_bootstrap" {
   count = local.gc_ingest_enabled ? 1 : 0
 
   provisioner "local-exec" {
-    command = "python3 \"${path.module}/contrib/bootstrap-cp3-ingest.py\""
+    interpreter = ["python3", "${path.module}/contrib/bootstrap-cp3-grafana.py"]
+    command     = "ingest"
     environment = {
       INGEST_POLICY_ID     = grafana_cloud_access_policy.cp3_ingest[0].policy_id
       INGEST_REGION        = grafana_cloud_access_policy.cp3_ingest[0].region

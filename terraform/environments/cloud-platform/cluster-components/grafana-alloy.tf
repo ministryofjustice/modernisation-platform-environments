@@ -1,12 +1,11 @@
 locals {
   # The flags are not an opt-in for other clusters, including ephemeral development clusters.
-  alloy_pilot      = local.business_units.octo.alloy_pilot.nonlive
-  alloy_octo       = local.cluster_name == "container-platform-octo-nonlive"
-  alloy_logs       = local.alloy_octo && local.alloy_pilot.synthetic_logs
-  alloy_metrics    = local.alloy_octo && local.alloy_pilot.pod_metrics
-  alloy_enabled    = local.alloy_logs || local.alloy_metrics
-  alloy_namespaces = ["jake-hello-world-dev", "jake-hello-world-staging"]
-  alloy_name       = "grafana-alloy"
+  alloy_pilot   = local.business_units.octo.alloy_pilot.nonlive
+  alloy_octo    = local.cluster_name == "container-platform-octo-nonlive"
+  alloy_logs    = local.alloy_octo && local.alloy_pilot.pod_logs
+  alloy_metrics = local.alloy_octo && local.alloy_pilot.pod_metrics
+  alloy_enabled = local.alloy_logs || local.alloy_metrics
+  alloy_name    = "grafana-alloy"
 
   alloy_op_account = local.environment_management.account_ids["observability-platform-production"]
   alloy_secret     = "arn:aws:secretsmanager:eu-west-2:${local.alloy_op_account}:secret:grafana-cloud/ingest/${local.cluster_name}"
@@ -92,38 +91,6 @@ resource "time_sleep" "alloy_pod_identity" {
   }
 }
 
-# attach_metadata needs a namespace informer. Pod and log access stays namespaced in the chart.
-resource "kubernetes_cluster_role_v1" "alloy" {
-  count = local.alloy_enabled ? 1 : 0
-
-  metadata {
-    name = local.alloy_name
-  }
-  rule {
-    api_groups = [""]
-    resources  = ["namespaces"]
-    verbs      = ["list", "watch"]
-  }
-}
-
-resource "kubernetes_cluster_role_binding_v1" "alloy" {
-  count = local.alloy_enabled ? 1 : 0
-
-  metadata {
-    name = local.alloy_name
-  }
-  role_ref {
-    api_group = "rbac.authorization.k8s.io"
-    kind      = "ClusterRole"
-    name      = kubernetes_cluster_role_v1.alloy[0].metadata[0].name
-  }
-  subject {
-    kind      = "ServiceAccount"
-    name      = local.alloy_name
-    namespace = kubernetes_namespace_v1.alloy[0].metadata[0].name
-  }
-}
-
 resource "helm_release" "alloy" {
   count = local.alloy_enabled ? 1 : 0
 
@@ -143,11 +110,12 @@ resource "helm_release" "alloy" {
     service        = { enabled = false }
     serviceAccount = { name = local.alloy_name }
     networkPolicy  = { enabled = true, policyTypes = ["Ingress"], ingress = [], egress = [] }
+    # Override both chart defaults: discovery needs neither node nor Secret access.
     rbac = {
-      namespaces = local.alloy_namespaces
+      clusterRules = [{ apiGroups = [""], resources = ["namespaces"], verbs = ["list", "watch"] }]
       rules = concat(
-        [{ apiGroups = [""], resources = ["pods"], verbs = ["get", "list", "watch"] }],
-        local.alloy_logs ? [{ apiGroups = [""], resources = ["pods/log"], verbs = ["get"] }] : []
+        [{ apiGroups = [""], resources = ["pods"], verbs = ["list", "watch"] }],
+        local.alloy_logs ? [{ apiGroups = [""], resources = ["pods", "pods/log"], verbs = ["get"] }] : []
       )
     }
     global = {
@@ -211,16 +179,23 @@ resource "helm_release" "alloy" {
       }
       configMap = {
         content = templatefile("${path.module}/templates/grafana-alloy.alloy.tftpl", {
-          cluster    = local.cluster_name
-          namespaces = local.alloy_namespaces
-          metrics    = local.alloy_metrics
-          logs       = local.alloy_logs
+          cluster         = local.cluster_name
+          alloy_namespace = local.alloy_name
+          metrics         = local.alloy_metrics
+          logs            = local.alloy_logs
         })
       }
     }
   })]
 
   lifecycle {
+    precondition {
+      condition = can(regex(
+        "^https://github[.]com/ministryofjustice/(observability-platform|modernisation-platform-environments)/(issues|pull)/[1-9][0-9]*(#issuecomment-[0-9]+)?$",
+        trimspace(local.alloy_pilot.access_verification)
+      ))
+      error_message = "Record the OP Grafana access verification issue or PR URL in alloy_pilot.nonlive.access_verification before enabling either signal."
+    }
     precondition {
       condition     = !local.alloy_metrics || local.enable_amp_adot
       error_message = "Pilot metrics require the existing monitoring/kube-state-metrics Service."
@@ -230,7 +205,6 @@ resource "helm_release" "alloy" {
   depends_on = [
     aws_iam_role_policy.alloy,
     time_sleep.alloy_pod_identity,
-    kubernetes_cluster_role_binding_v1.alloy,
     helm_release.kube_state_metrics,
   ]
 }

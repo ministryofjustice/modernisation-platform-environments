@@ -12,8 +12,9 @@
       },
       "alloy_pilot": {
         "nonlive": {
-          "synthetic_logs": false,
-          "pod_metrics": false
+          "pod_logs": false,
+          "pod_metrics": false,
+          "access_verification": ""
         }
       },
       "grafana_enabled": {
