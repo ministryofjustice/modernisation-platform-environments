@@ -27,6 +27,7 @@ locals {
     max_presigned_url_expiry_seconds = try(local.application_configuration.api_configuration.max_presigned_url_expiry_seconds, 3600)
     presigned_url_expiry_seconds     = try(local.application_configuration.api_configuration.presigned_url_expiry_seconds, 900)
   }
+  docs_entra_enabled = local.environment == "development"
   api_docs_configuration = {
     basic_auth_username = try(local.application_configuration.api_configuration.docs.basic_auth_username, "api-docs")
   }
