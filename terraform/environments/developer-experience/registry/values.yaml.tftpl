@@ -71,8 +71,22 @@ artifactory:
       url:
         name: artifactory-database
         key: url
+  access:
+    resources:
+      requests:
+        memory: 1536Mi
+      limits:
+        memory: 2Gi
   artifactory:
     replicaCount: 1
+    resources:
+      requests:
+        memory: 3Gi
+      limits:
+        memory: 4Gi
+    javaOpts:
+      xms: "1g"
+      xmx: "2g"
     persistence:
       size: 50Gi
       type: s3-storage-v3-direct
