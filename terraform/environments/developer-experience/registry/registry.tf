@@ -1,6 +1,6 @@
 locals {
   registry_bootstrap_enabled = local.is-production
-  registry_enabled           = local.is-production && false
+  registry_enabled           = local.is-production
   registry_ingress_enabled   = false
   registry_namespace         = "registry-prod"
   registry_sa                = "registry-artifactory"
