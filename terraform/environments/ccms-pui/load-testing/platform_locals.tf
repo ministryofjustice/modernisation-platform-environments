@@ -1,6 +1,7 @@
 locals {
 
-  application_name = "laa-stabilisation-cdc-poc"
+  application_name = "ccms-pui"
+  component_name   = "load-testing"
 
   environment_management = jsondecode(data.aws_secretsmanager_secret_version.environment_management.secret_string)
 

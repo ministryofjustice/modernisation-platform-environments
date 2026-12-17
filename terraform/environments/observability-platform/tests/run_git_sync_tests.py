@@ -271,7 +271,10 @@ provider "aws" {{
             print("non-numeric App ID rejected")
 
             # Recreate the previous unsigned configuration only for the in-place upgrade test.
-            signer_lookup = "lookup(local.grafana_cloud_git_sync_signers, local.environment, null)"
+            signer_lookup = (
+                'contains(["development", "production"], local.environment) ? '
+                "local.grafana_cloud_git_sync_signer_metadata : null"
+            )
             assert source.count(signer_lookup) == 1
             (directory / "git-sync.tf").write_text(
                 source.replace(signer_lookup, f"var.unsigned_baseline ? null : {signer_lookup}")

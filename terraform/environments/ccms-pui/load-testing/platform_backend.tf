@@ -9,6 +9,6 @@ terraform {
     key                  = "terraform.tfstate"
     region               = "eu-west-2"
     use_lockfile         = true
-    workspace_key_prefix = "environments/members/laa-stabilisation-cdc-poc" # This will store the object as environments/members/laa-stabilisation-cdc-poc/${workspace}/terraform.tfstate
+    workspace_key_prefix = "environments/members/ccms-pui/load-testing" # This will store the object as environments/members/<application>/<component>/${workspace}/terraform.tfstate
   }
 }
