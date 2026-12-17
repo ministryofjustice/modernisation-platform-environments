@@ -22,6 +22,14 @@ output "entries" {
 
   precondition {
     condition = alltrue([
+      for destination in local.push_to_s3_destinations :
+      can(regex("^[0-9]{12}$", destination.destination_account_id))
+    ])
+    error_message = "push-to-s3 destinations require destination_account_id as a 12-digit AWS account ID string."
+  }
+
+  precondition {
+    condition = alltrue([
       for destination in local.push_to_sftp_destinations :
       destination.destination_prefix == "" || (
         can(regex("^([^/\\\\\\x00-\\x1f\\x7f]+/)+$", destination.destination_prefix)) &&

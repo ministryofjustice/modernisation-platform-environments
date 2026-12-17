@@ -1,4 +1,5 @@
 import math
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -62,6 +63,18 @@ def copy_versioned_object(
     context: Any,
     log_fields: dict[str, Any] | None = None,
 ) -> tuple[str | None, int]:
+    destination: dict[str, str] = {
+        "Bucket": route["destination_bucket"],
+        "Key": route["destination_key"],
+    }
+    if action_name == "push-to-s3":
+        destination_account_id = route.get("destination_account_id")
+        if not isinstance(destination_account_id, str) or not re.fullmatch(
+            r"[0-9]{12}", destination_account_id
+        ):
+            raise InvalidMessage("destination account ID is invalid")
+        destination["ExpectedBucketOwner"] = destination_account_id
+
     ensure_time(context, "source head")
     _update_log_fields(log_fields, operation="HeadObject")
     head = s3.head_object(
@@ -79,7 +92,6 @@ def copy_versioned_object(
     }
     if action_name == "push-to-s3-with-hosted-pickup":
         encryption["BucketKeyEnabled"] = True
-    destination = {"Bucket": route["destination_bucket"], "Key": route["destination_key"]}
 
     if size <= MAX_COPY_OBJECT_BYTES:
         ensure_time(context, "CopyObject")

@@ -149,17 +149,25 @@ def validate_route(action: dict[str, Any], config: WriterConfig) -> dict[str, An
     ):
         raise InvalidMessage("destination KMS key is invalid")
 
-    if config.action_name == "push-to-s3-with-hosted-pickup":
-        retention = destination.get("retention_days")
-        if type(retention) is not int or retention < 1:
-            raise InvalidMessage("hosted pickup retention_days is invalid")
-    return {
+    route: dict[str, Any] = {
         "destination_bucket": destination_bucket,
         "destination_key": f"{destination_prefix}{relative_key}",
         "kms_key_arn": kms_key_arn,
         "role_arn": role_arn,
         "destination": dict(destination),
     }
+    if config.action_name == "push-to-s3":
+        destination_account_id = destination.get("destination_account_id")
+        if not isinstance(destination_account_id, str) or not re.fullmatch(
+            r"[0-9]{12}", destination_account_id
+        ):
+            raise InvalidMessage("destination account ID is invalid")
+        route["destination_account_id"] = destination_account_id
+    elif config.action_name == "push-to-s3-with-hosted-pickup":
+        retention = destination.get("retention_days")
+        if type(retention) is not int or retention < 1:
+            raise InvalidMessage("hosted pickup retention_days is invalid")
+    return route
 
 
 def validate_secret_configuration(
@@ -173,9 +181,15 @@ def validate_secret_configuration(
     if action_name == "push-to-s3":
         details = action.get("push_to_s3")
         expected = route["destination"]
+        expected_account_id = expected.get("destination_account_id")
+        if not isinstance(expected_account_id, str) or not re.fullmatch(
+            r"[0-9]{12}", expected_account_id
+        ):
+            raise InvalidMessage("destination account ID is invalid")
         expected_values = {
             "bucket_id": expected["bucket"],
             "bucket_region": expected["region"],
+            "destination_account_id": expected_account_id,
             "destination_prefix": expected["destination_prefix"],
             "kms_key_arn": expected["kms_key_arn"],
         }

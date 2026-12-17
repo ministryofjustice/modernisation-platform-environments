@@ -28,6 +28,11 @@ locals {
     }
   ]...)
 
+  push_to_s3_destinations = [
+    for entry in values(local.entries) : entry.action.push_to_s3
+    if entry.action != null ? entry.action.name == "push-to-s3" : false
+  ]
+
   push_to_sftp_destinations = [
     for entry in values(local.entries) : merge(
       {
