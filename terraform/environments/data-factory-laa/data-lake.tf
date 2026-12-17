@@ -139,6 +139,27 @@ data "aws_iam_policy_document" "data_lake_kms_key" {
 
     resources = ["*"]
   }
+
+  # Allow key to be used by eventbridge
+  statement {
+    sid    = "AllowEventbridge"
+    effect = "Allow"
+
+    principals {
+      type = "Service"
+      identifiers = [
+        "events.amazonaws.com"
+      ]
+    }
+
+    actions = [
+      "kms:Decrypt",
+      "kms:GenerateDataKey*",
+    ]
+
+    resources = ["*"]
+  }
+
 }
 
 resource "aws_kms_key" "data_lake_kms_key" {
