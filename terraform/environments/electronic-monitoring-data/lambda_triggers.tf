@@ -1287,8 +1287,8 @@ module "count_files_eventbridge" {
         arn   = module.count_daily_files.lambda_function_arn
         input = jsonencode({
           "job"     : "cron-by-rate",
-          "supplier": each.supplier
-          "feed": each.feeds
+          "supplier": each.value.supplier
+          "feed": each.value.feeds
         })
       }
     ]
