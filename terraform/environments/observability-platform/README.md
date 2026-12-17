@@ -83,7 +83,6 @@ cd terraform/environments/observability-platform
 python3 -u tests/run_amg_prometheus_tests.py
 python3 -u tests/run_git_sync_tests.py
 python3 -u tests/run_pdc_rotation_tests.py
-python3 -u tests/run_cp3_ingest_tests.py
 
 for module in modules/grafana-cloud/{account-ownership,aws-account-data-sources,tenant-configuration}; do
   terraform -chdir="${module}" init -backend=false && terraform -chdir="${module}" test
@@ -92,3 +91,12 @@ done
 
 The same workflow plans both environments on pull requests and applies them
 from `main`.
+
+### Local CP3 ingest bootstrap check
+
+Before changing the CP3 ingest bootstrap, run this offline check locally
+from `terraform/environments/observability-platform`. It does not run in CI.
+
+```bash
+python3 -u tests/run_cp3_ingest_tests.py
+```
