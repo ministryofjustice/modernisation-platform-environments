@@ -390,9 +390,9 @@ resource "aws_secretsmanager_secret_policy" "pwm_mail_manager_auth" {
           StringEquals = {
             "aws:SourceAccount" = data.aws_caller_identity.current.account_id
           }
-        }
-        ArnLike = {
+          ArnLike = {
             "aws:SourceArn" = "arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:mailmanager-ingress-point/*"
+          }
         }
       }
     ]
@@ -503,8 +503,4 @@ resource "aws_mailmanager_rule_set" "pwm" {
       }
     }
   }
-
-  # depends_on = [
-  #   aws_iam_role_policy.pwm_mail_manager
-  # ]
 }
