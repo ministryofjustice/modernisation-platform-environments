@@ -10,7 +10,7 @@ resource "grafana_cloud_plugin_installation" "github" {
   version    = "2.12.0"
 }
 
-# Uses the same GitHub App as the Amazon Managed Grafana data source in managed-grafana.tf.
+# Uses the same GitHub App as the Amazon Managed Grafana data source in amg-workspace.tf.
 resource "grafana_data_source" "cloud_github" {
   provider = grafana.stack
 

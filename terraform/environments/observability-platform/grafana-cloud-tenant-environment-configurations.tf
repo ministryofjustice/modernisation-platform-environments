@@ -34,8 +34,8 @@ locals {
         "observability-platform" = {
           github_team = "observability-platform"
           aws_accounts = {
-            # No AWS data sources yet: observability-platform.tf still calls the tenant module at
-            # 1.2.0, so this account has no grafana-cloud role.
+            # No AWS data sources yet: observability-platform.tf calls the tenant module without
+            # grafana_cloud.stack, so this account's grafana-cloud role trusts the production stack.
             "observability-platform-development" = {
               cloudwatch = { enabled = false }
             }
@@ -50,7 +50,7 @@ locals {
           }
         }
         # Other CP3 accounts belong in the future production stack, not this one.
-        # The cloud-platform team already has query access via grafana-cloud-platform-access.tf.
+        # The cloud-platform team already has query access via grafana-cloud-sso.tf.
         "cloud-platform" = {
           aws_accounts = {
             "cloud-platform-development" = { pdc_enabled = true }
@@ -69,7 +69,7 @@ locals {
       tenant_configuration = {
         # The Cloud Platform and Container Platform accounts that use the production Grafana Cloud
         # stack. Each is bootstrapped centrally before its tenant module enables the PDC agent. The
-        # cloud-platform team already has query access through grafana-cloud-platform-access.tf,
+        # cloud-platform team already has query access through grafana-cloud-sso.tf,
         # which maps container-platform-* accounts to it. Apply only after both rotator credentials
         # have been uploaded (docs/grafana-cloud/pdc-token-rotation.md).
         "cloud-platform" = {

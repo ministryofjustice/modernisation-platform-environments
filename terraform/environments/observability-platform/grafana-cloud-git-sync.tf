@@ -71,17 +71,11 @@ locals {
 }
 
 locals {
-  grafana_cloud_git_sync_signers = {
-    development = {
-      name  = "MOJ Observability Platform Bot"
-      email = "157405319+moj-observability-platform-bot@users.noreply.github.com"
-    }
-    production = {
-      name  = "MOJ Observability Platform Bot"
-      email = "157405319+moj-observability-platform-bot@users.noreply.github.com"
-    }
+  grafana_cloud_git_sync_signer_metadata = {
+    name  = "MOJ Observability Platform Bot"
+    email = "157405319+moj-observability-platform-bot@users.noreply.github.com"
   }
-  grafana_cloud_git_sync_signer              = lookup(local.grafana_cloud_git_sync_signers, local.environment, null)
+  grafana_cloud_git_sync_signer              = contains(["development", "production"], local.environment) ? local.grafana_cloud_git_sync_signer_metadata : null
   grafana_cloud_git_sync_signing_secret_name = "grafana-cloud/git-sync/commit-signing-key"
 }
 
