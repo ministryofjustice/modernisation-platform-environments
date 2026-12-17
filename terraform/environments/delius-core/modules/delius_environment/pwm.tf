@@ -36,7 +36,7 @@ module "pwm" {
     {
       ip_protocol                  = "tcp"
       port                         = 587
-      referenced_security_group_id = aws_security_group.pwm_mail_manager_vpce.id
+      referenced_security_group_id = "0.0.0.0/0"
     }
   ]
 
@@ -479,19 +479,19 @@ resource "aws_mailmanager_rule_set" "pwm" {
   }
 }
 
-resource "aws_security_group" "pwm_mail_manager_vpce" {
-  name        = "${var.env_name}-pwm-mail-manager-vpce"
-  description = "Allow SMTP access to Mail Manager from PWM only"
-  vpc_id      = var.account_config.shared_vpc_id
+# resource "aws_security_group" "pwm_mail_manager_vpce" {
+#   name        = "${var.env_name}-pwm-mail-manager-vpce"
+#   description = "Allow SMTP access to Mail Manager from PWM only"
+#   vpc_id      = var.account_config.shared_vpc_id
 
-  ingress {
-    description     = "SMTP from PWM ECS tasks"
-    protocol        = "tcp"
-    from_port       = 587
-    to_port         = 587
-    security_groups = [module.pwm.service_security_group_id]
-  }
-}
+#   ingress {
+#     description     = "SMTP from PWM ECS tasks"
+#     protocol        = "tcp"
+#     from_port       = 587
+#     to_port         = 587
+#     security_groups = [module.pwm.service_security_group_id]
+#   }
+# }
 
 resource "aws_route53_record" "pwm_mail_manager" {
   provider = aws.core-vpc
