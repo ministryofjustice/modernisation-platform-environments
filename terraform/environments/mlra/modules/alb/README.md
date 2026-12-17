@@ -187,20 +187,20 @@ module "alb" {
 | Name                                                                     | Version  |
 | ------------------------------------------------------------------------ | -------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement_terraform) | >= 1.0.1 |
-| <a name="requirement_aws"></a> [aws](#requirement_aws)                   | ~> 4.0   |
+| <a name="requirement_aws"></a> [aws](#requirement_aws)                   | ~> 6.0   |
 
 ## Providers
 
 | Name                                                            | Version |
 | --------------------------------------------------------------- | ------- |
-| <a name="provider_aws"></a> [aws](#provider_aws)                | ~> 4.0  |
+| <a name="provider_aws"></a> [aws](#provider_aws)                | ~> 6.0  |
 | <a name="provider_template"></a> [template](#provider_template) | n/a     |
 
 ## Modules
 
 | Name                                                           | Source                                                                  | Version |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------- | ------- |
-| <a name="module_s3-bucket"></a> [s3-bucket](#module_s3-bucket) | github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket | v6.1.1  |
+| <a name="module_s3-bucket"></a> [s3-bucket](#module_s3-bucket) | github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket | v9.0.1  |
 
 ## Resources
 
@@ -255,19 +255,19 @@ If you're looking to raise an issue with this module, please create a new issue 
 | Name                                                                     | Version  |
 | ------------------------------------------------------------------------ | -------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement_terraform) | >= 1.0.1 |
-| <a name="requirement_aws"></a> [aws](#requirement_aws)                   | ~> 4.0   |
+| <a name="requirement_aws"></a> [aws](#requirement_aws)                   | ~> 6.0   |
 
 ## Providers
 
 | Name                                             | Version |
 | ------------------------------------------------ | ------- |
-| <a name="provider_aws"></a> [aws](#provider_aws) | ~> 4.0  |
+| <a name="provider_aws"></a> [aws](#provider_aws) | ~> 6.0  |
 
 ## Modules
 
 | Name                                                           | Source                                                                  | Version |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------- | ------- |
-| <a name="module_s3-bucket"></a> [s3-bucket](#module_s3-bucket) | github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket | v6.2.0  |
+| <a name="module_s3-bucket"></a> [s3-bucket](#module_s3-bucket) | github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket | v9.0.1  |
 
 ## Resources
 

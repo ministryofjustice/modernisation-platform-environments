@@ -47,13 +47,13 @@ module "mlra-ecs" {
 | Name                                                                     | Version  |
 | ------------------------------------------------------------------------ | -------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement_terraform) | >= 1.0.1 |
-| <a name="requirement_aws"></a> [aws](#requirement_aws)                   | ~> 4.0   |
+| <a name="requirement_aws"></a> [aws](#requirement_aws)                   | ~> 6.0   |
 
 ## Providers
 
 | Name                                             | Version |
 | ------------------------------------------------ | ------- |
-| <a name="provider_aws"></a> [aws](#provider_aws) | ~> 4.0  |
+| <a name="provider_aws"></a> [aws](#provider_aws) | ~> 6.0  |
 
 ## Modules
 
