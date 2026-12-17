@@ -33,7 +33,8 @@ resource "aws_cloudwatch_metric_alarm" "low_disk_space_root_volume" {
   threshold           = 90
   treat_missing_data  = "notBreaching"
   alarm_description   = "This metric monitors the amount of free disk space on the instance. If the amount of free disk space falls below 10% for 5 minutes, the alarm will trigger"
-  alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+# alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+  alarm_actions       = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
   dimensions = {
     InstanceId   = each.key
     path         = "/"
@@ -63,7 +64,8 @@ resource "aws_cloudwatch_metric_alarm" "low_disk_space_log_volume" {
   threshold           = 90
   treat_missing_data  = "notBreaching"
   alarm_description   = "This metric monitors the amount of free disk space on the instance. If the amount of free disk space falls below 10% for 5 minutes, the alarm will trigger"
-  alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+# alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+  alarm_actions       = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
   dimensions = {
     InstanceId   = each.key
     path         = "/archive"
@@ -152,7 +154,8 @@ resource "aws_cloudwatch_metric_alarm" "linux_instance_health_check" {
   threshold           = 1
   treat_missing_data  = "notBreaching"
   alarm_description   = "Instance status checks monitor the software and network configuration of your individual instance. When an instance status check fails, you typically must address the problem yourself: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitoring-system-instance-status-check.html"
-  alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+# alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+  alarm_actions       = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
   dimensions = {
     InstanceId = each.key
   }
@@ -173,7 +176,8 @@ resource "aws_cloudwatch_metric_alarm" "linux_system_health_check" {
   threshold           = 1
   treat_missing_data  = "notBreaching"
   alarm_description   = "System status checks monitor the AWS systems on which your instance runs. These checks detect underlying problems with your instance that require AWS involvement to repair: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitoring-system-instance-status-check.html"
-  alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+# alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+  alarm_actions       = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
   dimensions = {
     InstanceId = each.key
   }
@@ -198,7 +202,8 @@ resource "aws_cloudwatch_metric_alarm" "service_status_docker" {
   threshold           = 1
   treat_missing_data  = "notBreaching"
   alarm_description   = "This metric monitors the docker service status. If the metric falls to 0 [not running] then the alarm will trigger."
-  alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+# alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+  alarm_actions       = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
   dimensions = {
     Instance = each.key
     Service  = "docker"
@@ -224,7 +229,8 @@ resource "aws_cloudwatch_metric_alarm" "service_status_container" {
   threshold           = 1
   treat_missing_data  = "notBreaching"
   alarm_description   = "This metric monitors the container service status. If the metric falls to 0 [not running] then the alarm will trigger."
-  alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+# alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+  alarm_actions       = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
   dimensions = {
     Instance = each.key
     Service  = "container"
@@ -250,7 +256,8 @@ resource "aws_cloudwatch_metric_alarm" "port_25_status_check" {
   threshold           = 1
   treat_missing_data  = "notBreaching"
   alarm_description   = "This metric monitors the port 25 status check to smtp.cjsm.net | colt-net.mail.protection.outlook.com. If the metric falls to 0 [unable to connect] then the alarm will trigger."
-  alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+# alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+  alarm_actions       = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
   dimensions = {
     Instance = each.key
     Port     = "port25"
@@ -276,7 +283,8 @@ resource "aws_cloudwatch_metric_alarm" "mail_queue_threshold_check" {
   threshold           = 1
   treat_missing_data  = "notBreaching"
   alarm_description   = "This metric monitors the docker container mail queue. If the metric falls to 0 [exceeds 50 emails in the queue] then the alarm will trigger."
-  alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+# alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+  alarm_actions       = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
   dimensions = {
     Instance  = each.key
     MailQueue = "mailqueue"
