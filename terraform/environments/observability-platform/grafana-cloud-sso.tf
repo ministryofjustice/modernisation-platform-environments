@@ -5,7 +5,7 @@
 
 locals {
   gc_platform_github_team = "observability-platform"
-  gc_scoped_github_teams  = setunion(local.gc_platform_query_teams, toset(keys(local.gc_loki_readers)))
+  gc_scoped_github_teams  = setunion(local.gc_platform_query_teams, toset(keys(local.gc_cp3_readers)))
 
   gc_github_team_slugs = toset(concat(
     [local.gc_platform_github_team],

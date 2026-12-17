@@ -1,4 +1,4 @@
-"""Exercise both CP3 bootstraps with disposable Terraform state and offline AWS/Grafana stubs."""
+"""Exercise the CP3 bootstraps with disposable Terraform state and offline AWS/Grafana stubs."""
 
 from datetime import datetime, timedelta, timezone
 import json
@@ -22,7 +22,10 @@ MANAGEMENT = "synthetic-management-credential"
 ISSUED = "synthetic-alloy-credential"
 STACK_AUTH = "synthetic-stack-credential"
 READER = "synthetic-loki-reader-credential"
-LOGS_URL = "https://logs-prod-035.grafana.net"
+READERS = {
+    "cp3-logs": ("loki", "123", "https://logs.example.invalid"),
+    "cp3-metrics": ("prometheus", "456", "https://metrics.example.invalid/api/prom"),
+}
 
 
 def check_redacted(content):
@@ -34,7 +37,12 @@ def fake_apply():
     """Run inside local-exec. Persist only non-secret evidence across attempts."""
     case = os.environ["TEST_CASE"]
     reader = case.startswith("reader-")
-    marker = "/grafana-cloud/loki/cp3-logs/bootstrap" if reader else "/grafana-cloud/ingest/container-platform-octo-nonlive/bootstrap"
+    uid = os.environ["TEST_SOURCE"]
+    if reader:
+        kind, user, url = READERS[uid]
+        marker = f"/grafana-cloud/{kind}/{uid}/bootstrap"
+    else:
+        marker = "/grafana-cloud/ingest/container-platform-octo-nonlive/bootstrap"
     claim = Path("claim")
     current = Path("current")
 
@@ -110,10 +118,10 @@ def fake_apply():
         host = https.call_args.args[0]
         if method in ("GET", "PUT"):
             assert reader and host == "mojobservabilityproduction.grafana.net"
-            assert path == "/api/datasources/uid/cp3-logs" and headers["Authorization"] == f"Bearer {STACK_AUTH}"
+            assert path == f"/api/datasources/uid/{uid}" and headers["Authorization"] == f"Bearer {STACK_AUTH}"
             record(method)
-            source = dict(uid="cp3-logs", name="cp3-logs", type="loki", access="proxy", basicAuth=True,
-                          basicAuthUser="123", url=LOGS_URL, readOnly=False, version=7, secureJsonFields={})
+            source = dict(uid=uid, name=uid, type=kind, access="proxy", basicAuth=True,
+                          basicAuthUser=user, url=url, readOnly=False, version=7, secureJsonFields={})
             if method == "GET":
                 if case == "reader-unsafe":
                     source["url"] = "https://wrong.example.invalid"
@@ -125,7 +133,8 @@ def fake_apply():
                 return
             update = json.loads(body)
             assert claim.read_text() == headers["X-Request-Id"] and not current.exists()
-            assert update["uid"] == "cp3-logs" and update["version"] == 7
+            assert update["uid"] == uid and update["type"] == kind and update["version"] == 7
+            assert update["url"] == url and update["basicAuthUser"] == user
             assert update["secureJsonData"] == {"basicAuthPassword": READER}
             if case == "reader-race":
                 current.write_text("another-writer")
@@ -143,7 +152,7 @@ def fake_apply():
         assert claim.exists() and method == "POST" and path == "/api/v1/tokens?region=prod-gb-south-1"
         assert headers["Authorization"] == f"Bearer {MANAGEMENT}"
         request = json.loads(body)
-        assert request["name"] == ("mojobservabilityproduction-cp3-logs-bootstrap" if reader else "container-platform-octo-nonlive-alloy-bootstrap")
+        assert request["name"] == (f"mojobservabilityproduction-{uid}-bootstrap" if reader else "container-platform-octo-nonlive-alloy-bootstrap")
         assert request["accessPolicyId"] == "policy-uuid"
         remaining = datetime.fromisoformat(request["expiresAt"]) - datetime.now(timezone.utc)
         assert timedelta(days=29) < remaining <= timedelta(days=30)
@@ -159,13 +168,17 @@ def fake_apply():
         runpy.run_path(str(ROOT / "contrib/bootstrap-cp3-grafana.py"), run_name="__main__")
 
 
-def fixture(directory, reader):
+def fixture(directory, uid):
     # Keep the production gate and local-exec verbatim; substitute provider attributes only.
-    if reader:
-        gate = re.search(r"gc_loki_enabled\s*=.*", (ROOT / "grafana-cloud-loki.tf").read_text())[0]
-        trigger = (ROOT / "grafana-cloud-loki-bootstrap.tf").read_text().split("  depends_on =")[0] + "}\n"
+    if uid:
+        _, user, url = READERS[uid]
+        gate = re.search(r"gc_cp3_enabled\s*=.*", (ROOT / "grafana-cloud-cp3-access.tf").read_text())[0]
+        gate += f'\n  gc_cp3_sources = local.gc_cp3_enabled ? {{ "{uid}" = {{}} }} : {{}}'
+        trigger = (ROOT / "grafana-cloud-cp3-readers.tf").read_text().split("  depends_on =")[0] + "}\n"
         (directory / "stack-auth").write_text(STACK_AUTH)
         trigger = trigger.replace("grafana_cloud_stack_service_account_token.terraform.key", 'sensitive(file("stack-auth"))')
+        trigger = trigger.replace("grafana_data_source.cp3[each.key].basic_auth_username", json.dumps(user))
+        trigger = trigger.replace("grafana_data_source.cp3[each.key].url", json.dumps(url))
     else:
         source = (ROOT / "grafana-cloud-cp3-ingest.tf").read_text()
         gate = re.search(r"gc_ingest_enabled\s*=.*", source)[0]
@@ -176,10 +189,8 @@ def fixture(directory, reader):
         "aws_secretsmanager_secret.cp3_ingest[0].arn": TARGET,
         "aws_kms_key.cp3_ingest[0].arn": KEY,
         "aws_secretsmanager_secret.grafana_cloud_access_policy_token.arn": SOURCE,
-        "grafana_cloud_access_policy.loki_read[0].policy_id": "policy-uuid",
-        "grafana_cloud_access_policy.loki_read[0].region": "prod-gb-south-1",
-        "grafana_data_source.loki[0].basic_auth_username": "123",
-        "grafana_data_source.loki[0].url": LOGS_URL,
+        "grafana_cloud_access_policy.cp3_read[each.key].policy_id": "policy-uuid",
+        "grafana_cloud_access_policy.cp3_read[each.key].region": "prod-gb-south-1",
     }.items():
         trigger = trigger.replace(reference, json.dumps(value))
     trigger = trigger.replace("depends_on = [aws_secretsmanager_secret_policy.cp3_ingest]", "")
@@ -190,16 +201,16 @@ def fixture(directory, reader):
     )
 
 
-def test(case):
+def test(case, uid=""):
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
-        reader = case.startswith("reader-")
-        fixture(directory, reader)
+        reader = bool(uid)
+        fixture(directory, uid)
         events = directory / "events"
         events.touch()
 
         def terraform(*args, fail=False):
-            env = {"PATH": os.environ["PATH"], "HOME": tmp, "TEST_CASE": case, "TF_INPUT": "0"}
+            env = {"PATH": os.environ["PATH"], "HOME": tmp, "TEST_CASE": case, "TEST_SOURCE": uid, "TF_INPUT": "0"}
             result = subprocess.run(["terraform", *args], cwd=directory, env=env, capture_output=True)
             check_redacted(result.stdout + result.stderr)
             if (result.returncode != 0) != fail:
@@ -219,7 +230,7 @@ def test(case):
                 check_redacted(plan.read(item))
         plan = json.loads(terraform("show", "-json", "pilot.plan"))
         change, = plan["resource_changes"]
-        address = "terraform_data.gc_loki_bootstrap[0]" if reader else "terraform_data.cp3_ingest_bootstrap[0]"
+        address = f'terraform_data.gc_cp3_reader["{uid}"]' if reader else "terraform_data.cp3_ingest_bootstrap[0]"
         assert change["address"] == address
         assert not events.read_text()
         success = case in ("success", "auto-current", "reader-success")
@@ -241,10 +252,12 @@ def test(case):
             terraform("apply", "-auto-approve", fail=True)
             assert not (directory / "current").exists()
         assert events.read_text().count("POST") == (0 if case in ("unclear", "reader-unsafe", "reader-redirect") else 1)
-        print(f"{case}: no unintended issuance, overwrite or credential exposure")
+        print(f"{uid or 'ingest'} {case}: no unintended issuance, overwrite or credential exposure")
 
 
 if __name__ == "__main__":
-    for scenario in ("success", "auto-current", "unclear", "denied", "lost-response", "write-failed", "race",
-                     "reader-success", "reader-unsafe", "reader-redirect", "reader-post-lost", "reader-put-lost", "reader-race"):
+    for scenario in ("success", "auto-current", "unclear", "denied", "lost-response", "write-failed", "race"):
         test(scenario)
+    for source in READERS:
+        for scenario in ("reader-success", "reader-unsafe", "reader-redirect", "reader-post-lost", "reader-put-lost", "reader-race"):
+            test(scenario, source)

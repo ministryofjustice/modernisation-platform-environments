@@ -77,27 +77,34 @@ deletion requires an explicitly reviewed change to this protection.
 Apply OP production (`mojobservabilityproduction`, stack `1907875`) with
 both [CP3 switches](../../../cloud-platform/README.md#octo-non-live-grafana-alloy-pilot)
 **off**. This changes production Grafana permissions even while collection
-is disabled. Review the existing Loki inventory and the impact of removing
-non-Admin grants before applying. Neither bootstrap runs in development.
+is disabled. Complete the [source review](#before-approving-production-access-changes)
+before approval. No CP3 bootstrap runs in development.
 
 | Credential | Scope and delivery | Create-only SSM reservation in `eu-west-2` |
 | --- | --- | --- |
 | `container-platform-octo-nonlive-alloy-bootstrap` | `metrics:write`, `logs:write` for this stack. After KMS and secret permissions, the writer goes via stdin to Secrets Manager as the raw `SecretString` of `grafana-cloud/ingest/container-platform-octo-nonlive`. Only the OCTO non-live Alloy role gets cross-account access. | `/grafana-cloud/ingest/container-platform-octo-nonlive/bootstrap` |
-| `mojobservabilityproduction-cp3-logs-bootstrap` | `logs:read` only, with **no** Cloud access policy label filters (they override team LBAC). Only after the [Loki permissions and rules](#production-loki-visibility) pass read-back does the helper set the editable `cp3-logs` source's basic auth password by version-checked HTTPS PUT. | `/grafana-cloud/loki/cp3-logs/bootstrap` |
+| `mojobservabilityproduction-cp3-logs-bootstrap` | `logs:read` only on `cp3-logs` | `/grafana-cloud/loki/cp3-logs/bootstrap` |
+| `mojobservabilityproduction-cp3-metrics-bootstrap` | `metrics:read` only on `cp3-metrics` | `/grafana-cloud/prometheus/cp3-metrics/bootstrap` |
 
-The two creation-only `terraform_data` provisioners run
+The readers have **no** Cloud access policy label filters (they override
+team LBAC). Separate tokens limit exposure to one signal and allow independent
+recovery and renewal. Only after both sources' permissions and rules pass
+read-back does the helper set each basic auth password by version-checked
+HTTPS PUT. Neither source needs a manually copied first credential.
+
+The three creation-only `terraform_data` provisioners run
 `contrib/bootstrap-cp3-grafana.py` independently. From `github-actions-apply`
 each assumes `MemberInfrastructureAccess` with a restricted 15-minute session,
 reads the existing `grafana-cloud/terraform-access-policy-token` and uses
 the relevant policy's API ID. A non-secret request UUID is reserved before
 one Grafana token POST. Keep the reservations across applies and rotations.
 The helper never retries an ambiguous request or prints response bodies.
-Neither newly issued token enters Terraform, command arguments, Git or Helm.
+No newly issued token enters Terraform, command arguments, Git or Helm.
 
 The **existing** stack service-account key still authenticates the provider
 and is also used in sensitive HTTP request headers. Sensitive redacts display;
 it does **not** exclude values from Terraform state or saved plans. Protect
-both. For the reader bootstrap the key is passed only through the provisioner's
+both. For each reader bootstrap the key is passed only through the provisioner's
 environment, removed before any subprocess and used in memory against
 `mojobservabilityproduction.grafana.net` without following redirects. No new
 Admin credential is created.
@@ -107,8 +114,9 @@ Admin credential is created.
 Successful provisioner output may be suppressed. Do not print credentials or
 enable verbose traces. Check **metadata only**: Secrets Manager must show
 `AWSCURRENT`, no `ALLOY_BOOTSTRAP` stage, and the `prometheus_user_id` and
-`logs_user_id` tags. On production Grafana, `GET /api/datasources/uid/cp3-logs`
-must show `secureJsonFields.basicAuthPassword=true`. Existing current or
+`logs_user_id` tags. On production Grafana, `GET /api/datasources/uid/<uid>`
+must show `secureJsonFields.basicAuthPassword=true` for both `cp3-logs` and
+`cp3-metrics`. Existing current or
 connected targets are not overwritten. A true flag does not prove working
 authentication. A later Terraform source update that disconnects the reader
 fails its metadata check rather than reissuing.
@@ -117,7 +125,7 @@ On failure **leave both switches off**. The helper's error, not a response
 body, identifies the recovery path:
 
 - `unsafe source metadata`, `unexpected secure fields`, a missing rule or
-  `Unexpected Loki access`: verify the source UID, URL, proxy/basic auth,
+  `Unexpected access`: verify the source UID, URL, proxy/basic auth,
   editability, team sync and effective grants. Resolve inherited or custom
   roles separately; do not bypass the checks.
 - `put-parameter failed`, `Uncertain Grafana POST/PUT`, an unexpected
@@ -136,80 +144,121 @@ body, identifies the recovery path:
 
 **Rotation is separate follow-up work.** Neither ongoing reader rotation nor
 Lambda rotation for ingestion is enabled. The PDC rotator manages neither.
-Both tokens expire 30 days after issue even if activation is delayed. OP must
+All three tokens expire 30 days after issue even if activation is delayed. OP must
 renew before expiry on the same policies with distinct names. Securely
 update the writer's raw secret and restart Alloy if enabled; update the
-reader's secure password outside Terraform state. Verify writes and repeat
+readers' secure passwords outside Terraform state. Verify writes and repeat
 the access checks before revoking the previous tokens. Do not replay bootstrap.
 
-### Production Loki visibility
+### Before approving production access changes
+
+**Required before approval and apply:** compare the production plan with
+the live data source inventory. Record every Loki and core `prometheus`
+UID, backend, tenant, existing grants and consumers, not credentials.
+The repository is not a complete inventory of hosted resources.
+
+| Source | Treatment and dependency |
+| --- | --- |
+| Cloud-provisioned Loki and any other Loki UID except `cp3-logs` | Admin-only. Existing non-Admin queries against these UIDs lose access. |
+| Cloud-provisioned customer Mimir and any aliases except `cp3-metrics` | Admin-only. The endpoint must match the stack's `prometheus_remote_endpoint` and basic auth tenant must match `prometheus_user_id`. Plan addresses enumerate the protected UIDs. |
+| `grafanacloud-usage` | Separate Cloud usage metrics. The [PDC rotator](pdc-token-rotation.md#manual-credentials-after-apply) needs its existing Query grant for `grafanacloud_grafana_pdc_connected_agents`. Do not manage its permissions here. Require the read-only Cloud UID and name, Grafana Cloud HTTPS endpoint, basic auth and a distinct numeric tenant. |
+| `<account>-amp` and Amazon Managed Grafana | The `grafana-amazonprometheus-datasource` plugin uses AWS workspaces, not customer Mimir. AMG dashboards are on a separate stack. Both are unchanged. |
+
+`Unclassified Prometheus source` blocks the plan. Verify identities using
+the source details, not a name alone. A missing, ambiguous or differently
+formatted usage tenant, an unknown backend or an unexpected customer URL
+requires review, not a blanket exception. Confirm the PDC service account
+can still query usage and that the usage source cannot return CP3 canaries.
+
+Inspect Git Sync's `observability-platform-dashboards` production folder,
+hosted dashboards (including default data source references), alert and
+recording rules, execution identities, Usage Insights and Grafana Cloud
+apps. Non-Admin panels and apps pinned to a restricted UID may fail;
+rule evaluation can fail if the evaluator loses Query. Agree migrations
+to the appropriate restricted source and check alert behaviour before
+removing grants. Do not assume synchronised dashboards or hosted apps
+automatically switch UIDs. Resolve all unknown consumers before approval.
+
+### Production Loki and Mimir visibility
 
 This is Grafana visibility, not Kubernetes access or a rollout to other
 clusters. Production GitHub SSO admits `cloud-platform-engineers` and
 `test-webops` with **None** instead of the Viewer fallback and grants Explorer.
 Neither gets new AWS or GitHub data source permissions. OP Admin takes
 precedence. Existing `cloud-platform` SSO and query grants are unchanged.
-No Loki grant goes to `cloud-platform`, `container-platform-aws` or
+No pilot grant goes to `cloud-platform`, `container-platform-aws` or
 `container-platform` by virtue of membership.
 
-Terraform inventories production Loki sources. It removes default Viewer,
-Editor, team and individual grants from **every other Loki source**, including
-the Cloud-provisioned one. The latter is the unrestricted Admin fallback.
-The inventory must include a read-only Cloud source and be below the API's
+Terraform removes default Viewer, Editor, team and individual grants from
+**every other Loki and customer Mimir source**, including Cloud-provisioned
+sources, which remain unrestricted Admin fallbacks. The inventory must include
+the read-only Cloud sources and separate usage tenant and be below the API's
 5,000-result default limit. Reconcile and recheck on inventory changes;
 this is not continuous enforcement. An unexpected effective grant fails
 the access check; a failed apply does not roll back permissions automatically.
 
-The dedicated `cp3-logs` source starts without a password. Its only explicit
+The dedicated `cp3-logs` and `cp3-metrics` sources start without passwords.
+Their only explicit
 Query grants are the two non-Admin reader teams, **after** checking the exact
 LBAC rules: a user with Query but no matching team rule could read everything.
 Grafana unions the rules of a user's teams, even for Admins. The synced OP
-team therefore has `{cluster=~".+"}` to include every collector stream even
-when an Admin is also an engineer. Use the Admin-only fallback for logs
-without `cluster`. Positive grants require `is_alloy="false"` for non-Admins;
-the engineering namespace exclusion is additional defence, not the gate.
+team has `{cluster=~".+"}` for collector logs and `{__name__=~".+"}` for
+all named metrics even when an Admin is also an engineer. Use the Admin-only
+fallback for logs without `cluster`. Non-Admin log grants require
+`is_alloy="false"`. Engineers' namespaced metrics require a non-empty namespace
+other than `grafana-alloy`. Two additional grants admit only namespace-less
+`kube_node_status_condition` with a node and `kube_persistentvolume_status_phase`
+with a PV. A missing namespace alone must not admit pod or application metrics.
 Only trusted collectors should be able to write these labels.
 
-[Grafana's Loki LBAC documentation](https://grafana.com/docs/grafana/latest/administration/data-source-management/teamlbac/configure-teamlbac-for-loki/)
-requires a manually created source and says provisioned sources are unsupported.
-This design relies on an editable API-created source with
-`grafana_data_source_config_lbac_rules`, not LBAC on the Cloud-provisioned
-source. LBAC entitlement, API compatibility and the ability to restrict
-the read-only source **must be verified in production**.
+[Grafana Cloud team LBAC](https://grafana.com/docs/grafana/latest/administration/data-source-management/teamlbac/)
+is generally available for Loki and [Prometheus on Mimir](https://grafana.com/docs/grafana/latest/administration/data-source-management/teamlbac/configure-teamlbac-for-prometheus/)
+with basic auth, no feature toggle and no cross-tenant querying. Grafana
+documents manually created sources, not provisioned ones, and supports
+Terraform rules from Grafana 11.5. This design relies on editable API-created
+sources with `grafana_data_source_config_lbac_rules`. Verify stack entitlement,
+API compatibility and restrictions on read-only sources in production.
 
 ### Pre-collection access checks
 
 **Mandatory, pending an authorised production apply.** Keep Alloy off.
-OP must inventory every Loki UID, verify permissions, team membership and
-rules, and confirm the two credential metadata checks above. Include
+OP must verify every Loki and Prometheus UID, permissions, team membership,
+both sets of rules and all three credential metadata checks above. Include
 default and newly added sources; resolve any unexpected direct, inherited
 or wildcard grants. Check that no other non-Admin route can query these logs.
 
 1. Using an OP-controlled, approved test sender and write path, publish only
-   non-sensitive canary lines with a unique run identifier, never pod data.
-   Use a short recorded time window and a separate `service_name` such as
-   `op-access-canary`. Do not retrieve or share the pilot credentials.
+   non-sensitive canary lines and synthetic metric samples, never pod data.
+   Use a short recorded time window, `service_name="op-access-canary"` for
+   logs and a unique `canary_run` label for metrics. Do not retrieve or
+   share the pilot credentials.
    For each of the 12 configured Cloud Platform and Container Platform cluster
    names, send `namespace` examples `jake-hello-world-dev`,
    `jake-hello-world-staging`, `kube-system`, `monitoring` (`is_alloy="false"`)
-   and `grafana-alloy` (`is_alloy="true"`). Include controls with a missing
-   marker, an unrelated cluster and `grafana-alloy` incorrectly marked false.
+   and `grafana-alloy` (`is_alloy="true"`). The marker applies to logs only.
+   Include a missing marker, an unrelated cluster and `grafana-alloy`
+   incorrectly marked false. For metrics include synthetic pod readiness
+   for those namespaces and namespace-less node condition and PV phase
+   with object names, no tenant labels. Include a pod missing its namespace,
+   a node missing its name and an unrelated cluster as negative controls.
+   Use test-only object names and agree a window that avoids affecting alerts.
 2. Establish the full positive set as OP first. With fresh sign-ins and
    independently verified memberships, use Explore on `cp3-logs` with
-   `{service_name="op-access-canary"} |= "<run-id>"` and narrower queries
-   for each denied namespace. Check **every** other Loki UID as well, not
+   `{service_name="op-access-canary"} |= "<run-id>"` and `cp3-metrics` with
+   `{canary_run="<run-id>"}` plus narrower queries for each denied namespace.
+   Check **every** other Loki and Prometheus UID as well, not
    just whether the source is listed. A failed write or an empty time range
    is not proof of denial.
 
-| Test identity | Expected on `cp3-logs` | All other Loki sources |
+| Test identity | Expected on `cp3-logs` and `cp3-metrics` | All other Loki and customer Mimir sources |
 | --- | --- | --- |
-| `test-webops` only | Only correctly marked `jake-hello-world-dev` on `container-platform-octo-nonlive`; no staging, system, monitoring, Alloy or other cluster | No Query |
-| `cloud-platform-engineers` only | Application, Kubernetes and monitoring streams on all configured CP clusters, live and non-live; no Alloy, unmarked or unrelated controls | No Query |
+| `test-webops` only | Only `jake-hello-world-dev` on `container-platform-octo-nonlive`; no staging, system, monitoring, Alloy, cluster-scoped metrics or other cluster | No Query |
+| `cloud-platform-engineers` only | Application, Kubernetes and monitoring on all configured CP clusters, live and non-live, including node and PV metrics; no Alloy, unmarked logs, malformed metrics or unrelated controls | No Query |
 | OP Admin, then OP Admin also in `cloud-platform-engineers` | All canaries including Alloy and controls for both identities | Unrestricted, including the default source |
 | Unrelated Viewer, Editor or ungranted team | No Query | No Query |
 
-Record the reviewed revision, inventory, time window, expected and actual
-results without log contents or credentials in an OP-approved issue or PR.
+Record the reviewed revision, both signals, inventory, time window, expected
+and actual results without log contents or credentials in an OP-approved issue or PR.
 If any result differs, contain access and leave collection off. Otherwise
 follow the [OCTO activation procedure](../../../cloud-platform/README.md#before-enabling-either-signal).
 Repeat after changes to sources, teams, labels or permissions.

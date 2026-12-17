@@ -1,4 +1,4 @@
-"""Issue the first CP3 writer or Loki reader at apply time, never through Terraform state."""
+"""Issue the first CP3 writer or per-source reader at apply time, never through Terraform state."""
 
 from datetime import datetime, timedelta, timezone
 from http.client import HTTPException, HTTPSConnection
@@ -12,7 +12,7 @@ from uuid import uuid4
 
 CLUSTER = "container-platform-octo-nonlive"
 CLAIM = f"/grafana-cloud/ingest/{CLUSTER}/bootstrap"
-READER_CLAIM = "/grafana-cloud/loki/cp3-logs/bootstrap"
+READERS = {"cp3-logs": "loki", "cp3-metrics": "prometheus"}
 STACK = "mojobservabilityproduction.grafana.net"
 STAGE = "ALLOY_BOOTSTRAP"
 
@@ -139,46 +139,49 @@ def bootstrap_ingest():
 
 def bootstrap_reader():
     stack_auth = os.environ.pop("GRAFANA_STACK_AUTH")
+    uid = os.environ["READER_UID"]
     source = os.environ["TERRAFORM_SECRET_ARN"]
     policy_id = os.environ["READER_POLICY_ID"]
     match = re.fullmatch(
         r"arn:aws:secretsmanager:eu-west-2:(\d{12}):secret:grafana-cloud/terraform-access-policy-token-[A-Za-z0-9]{6}",
         source,
     )
-    if not match or not stack_auth or not policy_id or os.environ["READER_REGION"] != "prod-gb-south-1":
-        raise SystemExit("Loki bootstrap: unexpected management credential, policy or region.")
+    if uid not in READERS or not match or not stack_auth or not policy_id or os.environ["READER_REGION"] != "prod-gb-south-1":
+        raise SystemExit("CP3 reader bootstrap: unexpected source, management credential, policy or region.")
 
-    path = "/api/datasources/uid/cp3-logs"
+    kind = READERS[uid]
+    path = f"/api/datasources/uid/{uid}"
     current = request(STACK, "GET", path, stack_auth)
-    expected = {"uid": "cp3-logs", "name": "cp3-logs", "type": "loki", "access": "proxy",
-                "basicAuth": True, "basicAuthUser": os.environ["LOKI_USER"], "url": os.environ["LOKI_URL"]}
+    expected = {"uid": uid, "name": uid, "type": kind, "access": "proxy",
+                "basicAuth": True, "basicAuthUser": os.environ["READER_USER"], "url": os.environ["READER_URL"]}
     version = current.get("version")
     fields = current.get("secureJsonFields")
     if (not expected.items() <= current.items() or current.get("readOnly") is not False
             or not isinstance(fields, dict) or type(version) is not int or version < 1):
-        raise SystemExit("Loki bootstrap: unsafe source metadata; check cp3-logs before issuing.")
+        raise SystemExit(f"{uid} bootstrap: unsafe source metadata; check before issuing.")
     if fields.get("basicAuthPassword") is True:
         return
     if fields:
-        raise SystemExit("Loki bootstrap: unexpected secure fields; reconcile before issuing.")
+        raise SystemExit(f"{uid} bootstrap: unexpected secure fields; reconcile before issuing.")
 
-    env = apply_session(match[1], source, READER_CLAIM, [])
-    request_id, token = issue(env, source, READER_CLAIM, "mojobservabilityproduction-cp3-logs-bootstrap", policy_id)
+    claim = f"/grafana-cloud/{kind}/{uid}/bootstrap"
+    env = apply_session(match[1], source, claim, [])
+    request_id, token = issue(env, source, claim, f"mojobservabilityproduction-{uid}-bootstrap", policy_id)
     # A stale version returns HTTP 409 instead of overwriting a concurrent edit.
     result = request(STACK, "PUT", path, stack_auth, expected | {
         "version": version, "jsonData": current.get("jsonData", {}), "secureJsonData": {"basicAuthPassword": token},
     }, request_id)
     updated = result.get("datasource")
-    if (not isinstance(updated, dict) or updated.get("uid") != "cp3-logs"
+    if (not isinstance(updated, dict) or updated.get("uid") != uid
             or not isinstance(updated.get("secureJsonFields"), dict)
             or updated["secureJsonFields"].get("basicAuthPassword") is not True):
-        raise SystemExit("Loki bootstrap: uncertain Grafana PUT result; reconcile before retrying.")
+        raise SystemExit(f"{uid} bootstrap: uncertain Grafana PUT result; reconcile before retrying.")
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["loki-reader"]:
+    if sys.argv[1:] == ["reader"]:
         bootstrap_reader()
     elif sys.argv[1:] == ["ingest"]:
         bootstrap_ingest()
     else:
-        raise SystemExit("Expected ingest or loki-reader.")
+        raise SystemExit("Expected ingest or reader.")

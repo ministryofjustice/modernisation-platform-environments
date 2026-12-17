@@ -1,0 +1,313 @@
+"""Check production CP3 sources, permissions, LBAC and SSO with mocked providers only."""
+
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+ENGINEERS = "cloud-platform-engineers"
+APPLICATION = "test-webops"
+OP = "observability-platform"
+READERS = {ENGINEERS: 11, APPLICATION: 12}
+TEAMS = READERS | {OP: 13}
+ADMIN = {"builtInRole": "Admin", "permission": "Admin"}
+QUERY = [{"teamId": team, "permission": "Query", "isManaged": True, "isInherited": False} for team in READERS.values()]
+LOGS = "cp3-logs"
+METRICS = "cp3-metrics"
+USAGE = "grafanacloud-usage"
+CUSTOMER = "cloud-prom"
+MIMIR_URL = "https://metrics.example.invalid/api/prom"
+LOKI_URL = "https://logs.example.invalid"
+INVENTORY = [
+    dict(uid="grafanacloud-logs", type="loki", readOnly=True, url=LOKI_URL),
+    dict(uid="other-logs", type="loki", readOnly=False, url="https://other.example.invalid"),
+    dict(uid=CUSTOMER, type="prometheus", readOnly=True, url=MIMIR_URL + "/"),
+    dict(uid="other-prom", type="prometheus", readOnly=False, url=MIMIR_URL),
+    dict(uid=USAGE, type="prometheus", readOnly=True, url="https://usage-test.grafana.net/api/prom"),
+    dict(uid="octo-amp", type="grafana-amazonprometheus-datasource", readOnly=False, url="https://amp.example.invalid"),
+]
+PROM = {s["uid"]: s | dict(name=s["uid"], basicAuth=True, basicAuthUser="789" if s["uid"] == USAGE else "456")
+        for s in INVENTORY if s["type"] == "prometheus"}
+CLUSTERS = sorted(json.loads((ROOT.parent / "cloud-platform/accounts.json").read_text())["accounts"] + [
+    "cloud-platform-development", "cloud-platform-preproduction", "cloud-platform-nonlive", "cloud-platform-live",
+])
+LOG_RULES = {
+    f"uid-{ENGINEERS}": ['{cluster=~"' + "|".join(CLUSTERS) + '",namespace=~".+",namespace!="grafana-alloy",is_alloy="false"}'],
+    f"uid-{APPLICATION}": ['{cluster="container-platform-octo-nonlive",namespace="jake-hello-world-dev",is_alloy="false"}'],
+    f"uid-{OP}": ['{cluster=~".+"}'],
+}
+METRIC_RULES = {
+    f"uid-{ENGINEERS}": ['{cluster=~"' + "|".join(CLUSTERS) + '",' + matcher + '}' for matcher in (
+        'namespace=~".+",namespace!="grafana-alloy"',
+        'namespace="",__name__="kube_node_status_condition",node=~".+"',
+        'namespace="",__name__="kube_persistentvolume_status_phase",persistentvolume=~".+"',
+    )],
+    f"uid-{APPLICATION}": ['{cluster="container-platform-octo-nonlive",namespace="jake-hello-world-dev"}'],
+    f"uid-{OP}": ['{__name__=~".+"}'],
+}
+RULES = {LOGS: LOG_RULES, METRICS: METRIC_RULES}
+EXPECTED_RUNS = {
+    "development", "production", "missing_cloud_source", "missing_team_rule", "disconnected_after_update",
+    "viewer", "other_source", "inherited", "extra_team", "production_plan", "reconcile", "missing_mimir", "missing_usage",
+    "usage_points_to_customer", "missing_usage_identity", "unclassified_source", "different_tenant",
+    "missing_metric_rule", "metrics_disconnected", "prom_viewer", "other_prom", "metrics_inherited", "metrics_extra_team",
+}
+
+
+def fixture(directory):
+    # Retain the real team gate, role mapping and cluster inventory. Omit unrelated AWS modules.
+    sso = (ROOT / "grafana-cloud-sso.tf").read_text()
+    sso = re.sub(r'(?ms)^module ".*?^}\n', '', sso)
+    sso = re.sub(r'data\.aws_secretsmanager_secret_version\.\w+\.secret_string', '"synthetic"', sso)
+    tenants = (ROOT / "grafana-cloud-tenant-environment-configurations.tf").read_text()
+    tenants = tenants.split("# Amazon Managed Service for Prometheus workspaces")[0]
+    cp3 = "\n".join((ROOT / f"grafana-cloud-cp3-{part}.tf").read_text() for part in ("access", "ingest", "readers"))
+    # Keep the dependencies but never execute real provisioners in the access fixture.
+    cp3, removed = re.subn(r'(?ms)^  provisioner "local-exec" \{.*?^  \}\n', '', cp3)
+    assert removed == 2
+    cp3 = cp3.replace("grafana_cloud_stack.observability_platform", "local.stack")
+    cp3 = cp3.replace("grafana_cloud_stack_service_account_token.terraform.key", "local.stack.key")
+    cp3 = cp3.replace("data.aws_caller_identity.current.account_id", '"000000000001"')
+    cp3 = cp3.replace("data.aws_region.current.region", '"eu-west-2"')
+    pdc = (ROOT / "grafana-cloud-pdc-rotator.tf").read_text()
+    usage = re.search(r"gc_pdc_usage_datasource_uid\s*=.*", pdc)[0]
+    (directory / "main.tf").write_text(sso + tenants + cp3 + "\nlocals {\n  " + usage + "\n}\n" + """
+variable "environment" { default = "production" }
+locals {
+  environment = var.environment
+  environment_management = { account_ids = { container-platform-octo-nonlive = "000000000002" } }
+  gc_tenants = {}
+  gc_cloud_platform_amp = {}
+  stack = {
+    id = "1907875"
+    key = sensitive("synthetic")
+    url = "https://mojobservabilityproduction.grafana.net"
+    slug = "mojobservabilityproduction"
+    region_slug = "prod-gb-south-1"
+    logs_user_id = 123
+    logs_url = "https://logs.example.invalid"
+    prometheus_user_id = 456
+    prometheus_remote_endpoint = "https://metrics.example.invalid/api/prom"
+  }
+}
+""")
+    (directory / "versions.tf").write_text((ROOT / "versions.tf").read_text())
+
+
+def scenarios():
+    responses = {
+        "gc_cp3_inventory[0]": INVENTORY,
+        **{f'gc_cp3_prometheus["{uid}"]': value for uid, value in PROM.items()},
+        **{f'gc_cp3_access["{uid}"]': [ADMIN] for uid in ("grafanacloud-logs", "other-logs", CUSTOMER, "other-prom")},
+    }
+    for source_uid, grants in RULES.items():
+        rules = [{"teamUid": uid, "rules": selectors} for uid, selectors in grants.items()]
+        rules[0]["teamUId"] = rules[0].pop("teamUid")
+        responses[f'gc_cp3_rules["{source_uid}"]'] = {"rules": rules}
+        responses[f'gc_cp3_connected["{source_uid}"]'] = {"secureJsonFields": {"basicAuthPassword": True}}
+        responses[f'gc_cp3_access["{source_uid}"]'] = [ADMIN, *QUERY]
+    source = """
+mock_provider "grafana" { alias = "stack" }
+mock_provider "grafana" { alias = "cloud" }
+override_data {
+  target = data.grafana_role.platform-explorer[0]
+  values = { uid = "stable-explorer-role" }
+}
+mock_provider "github" {}
+mock_provider "http" {}
+mock_provider "aws" {
+  mock_resource "aws_secretsmanager_secret" {
+    defaults = { arn = "arn:aws:secretsmanager:eu-west-2:000000000001:secret:grafana-cloud/ingest/container-platform-octo-nonlive-ABC123" }
+  }
+  mock_resource "aws_kms_key" {
+    defaults = { arn = "arn:aws:kms:eu-west-2:000000000001:key/00000000-0000-0000-0000-000000000000" }
+  }
+}
+"""
+    for slug, number in TEAMS.items():
+        source += f"""
+override_resource {{
+  target = grafana_team.cp3["{slug}"]
+  values = {{ id = "1:{number}", team_id = {number}, team_uid = "uid-{slug}" }}
+}}
+"""
+    for number, slug in enumerate([*TEAMS, "cloud-platform", "modernisation-platform"], 1):
+        source += f"""
+override_data {{
+  target = data.github_team.gc["{slug}"]
+  values = {{ id = "{number}" }}
+}}
+"""
+    for target, value in responses.items():
+        source += override(target, value)
+    source += """
+run "development" {
+  variables { environment = "development" }
+}
+run "production_plan" {
+  command = plan
+}
+run "production" {}
+"""
+    # The next inventory includes our editable sources. Neither should become Admin-only.
+    connected = INVENTORY + [
+        dict(uid=LOGS, type="loki", readOnly=False, url=LOKI_URL),
+        dict(uid=METRICS, type="prometheus", readOnly=False, url=MIMIR_URL),
+    ]
+    source += 'run "reconcile" {\n  command = plan\n' + override("gc_cp3_inventory[0]", connected) + '}\n'
+    viewer = [ADMIN, {"builtInRole": "Viewer", "permission": "Query"}]
+    inherited = [ADMIN, *QUERY, {"isInherited": True, "permission": "Query"}]
+    unexpected = [ADMIN, *QUERY, QUERY[0] | {"teamId": 42}]
+    unrelated = "https://other.example.invalid/api/prom"
+    for name, target, value in [
+        ("missing_cloud_source", "gc_cp3_inventory[0]", INVENTORY[1:]),
+        ("missing_team_rule", 'gc_cp3_rules["cp3-logs"]', {"rules": []}),
+        ("disconnected_after_update", 'gc_cp3_connected["cp3-logs"]', {"secureJsonFields": {}}),
+        ("viewer", 'gc_cp3_access["grafanacloud-logs"]', viewer),
+        ("other_source", 'gc_cp3_access["other-logs"]', [ADMIN, *QUERY]),
+        ("inherited", 'gc_cp3_access["cp3-logs"]', inherited),
+        ("extra_team", 'gc_cp3_access["cp3-logs"]', unexpected),
+        ("missing_mimir", "gc_cp3_inventory[0]", [s for s in INVENTORY if s["uid"] != CUSTOMER]),
+        ("missing_usage", "gc_cp3_inventory[0]", [s for s in INVENTORY if s["uid"] != USAGE]),
+        ("usage_points_to_customer", 'gc_cp3_prometheus["grafanacloud-usage"]', PROM[USAGE] | {"basicAuthUser": "456"}),
+        ("missing_usage_identity", 'gc_cp3_prometheus["grafanacloud-usage"]', PROM[USAGE] | {"basicAuthUser": ""}),
+        ("different_tenant", 'gc_cp3_prometheus["cloud-prom"]', PROM[CUSTOMER] | {"basicAuthUser": "789"}),
+        ("unclassified_source", 'gc_cp3_prometheus["other-prom"]', PROM["other-prom"] | {"url": unrelated}),
+        ("missing_metric_rule", 'gc_cp3_rules["cp3-metrics"]', {"rules": [{"teamUid": f"uid-{OP}", "rules": ['{__name__=~".+"}']}]}),
+        ("metrics_disconnected", 'gc_cp3_connected["cp3-metrics"]', {"secureJsonFields": {}}),
+        ("prom_viewer", 'gc_cp3_access["cloud-prom"]', viewer),
+        ("other_prom", 'gc_cp3_access["other-prom"]', [ADMIN, *QUERY]),
+        ("metrics_inherited", 'gc_cp3_access["cp3-metrics"]', inherited),
+        ("metrics_extra_team", 'gc_cp3_access["cp3-metrics"]', unexpected),
+    ]:
+        source += f'run "{name}" {{\n  command = plan\n{override(target, value)}'
+        if name == "unclassified_source":
+            source += override("gc_cp3_inventory[0]", [s | {"url": unrelated} if s["uid"] == "other-prom" else s for s in INVENTORY])
+        source += f'  expect_failures = [data.http.{target}]\n}}\n'
+    return source
+
+
+def override(target, value):
+    return f"""
+override_data {{
+  target = data.http.{target}
+  values = {{ status_code = 200, response_body = {json.dumps(json.dumps(value))} }}
+}}
+"""
+
+
+def check_state(name, resources):
+    state = {item["address"]: item["values"] for item in resources}
+    existing = {"cloud-platform", "modernisation-platform"}
+    slugs = existing | (READERS.keys() if name == "production" else set())
+    assert {v["slug"] for k, v in state.items() if k.startswith("data.github_team.gc")} == slugs | {"observability-platform"}
+    assert {v["name"] for k, v in state.items() if k.startswith("grafana_team.platform-query")} == existing
+    mapping = state["grafana_sso_settings.github"]["oauth2_settings"][0]["role_attribute_path"]
+    assert mapping.startswith("contains(groups[*], '@ministryofjustice/observability-platform') && 'Admin'")
+    assert all(f"contains(groups[*], '@ministryofjustice/{slug}') && 'None'" in mapping for slug in slugs)
+    if name == "development":
+        assert not any("cp3" in key for key in state)
+        return
+    grants = {v["datasource_uid"]: v["permissions"] for k, v in state.items() if k.startswith("grafana_data_source_permission.")}
+    admin_only = {"grafanacloud-logs", "other-logs", CUSTOMER, "other-prom"}
+    assert set(grants) == admin_only | RULES.keys()
+    assert not any(grants[uid] for uid in admin_only)
+    for slug, number in TEAMS.items():
+        sync = state[f'grafana_team_external_group.cp3["{slug}"]']
+        assert sync["groups"] == [f"@ministryofjustice/{slug}"] and sync["team_id"] == f"1:{number}"
+    for uid, kind, user, url, scope in [(LOGS, "loki", "123", LOKI_URL, "logs:read"),
+                                        (METRICS, "prometheus", "456", MIMIR_URL, "metrics:read")]:
+        assert len(grants[uid]) == 2
+        assert {(g["team_id"], g["permission"]) for g in grants[uid]} == {(f"1:{n}", "Query") for n in READERS.values()}
+        lbac = state[f'grafana_data_source_config_lbac_rules.cp3["{uid}"]']
+        assert lbac["datasource_uid"] == uid and json.loads(lbac["rules"]) == RULES[uid]
+        check_visibility(json.loads(lbac["rules"]), uid)
+        source = state[f'grafana_data_source.cp3["{uid}"]']
+        assert source["type"] == kind and source["basic_auth_enabled"] and source["basic_auth_username"] == user
+        assert source["url"] == url and not source["secure_json_data_encoded"]
+        assert f'terraform_data.gc_cp3_reader["{uid}"]' in state
+        policy = state[f'grafana_cloud_access_policy.cp3_read["{uid}"]']
+        assert policy["scopes"] == [scope] and policy["realm"][0]["identifier"] == "1907875"
+        assert not policy["realm"][0]["label_policy"]
+
+
+def check_visibility(rules, uid):
+    # Grafana unions the selectors of all matching teams, including for Admins.
+    def visible(teams, labels):
+        def matches(matcher):
+            key, operator, value = re.fullmatch(r'(\w+)(=~|!=|=)"([^"]*)"', matcher).groups()
+            actual = labels.get(key, "")
+            if operator == "=~":
+                return re.fullmatch(value, actual) is not None
+            return (value == actual) == (operator == "=")
+
+        return any(all(matches(item) for item in selector[1:-1].split(","))
+                   for team in teams for selector in rules[f"uid-{team}"])
+
+    for cluster in CLUSTERS:
+        for namespace in ("jake-hello-world-dev", "jake-hello-world-staging", "kube-system", "monitoring", "grafana-alloy"):
+            alloy = namespace == "grafana-alloy"
+            labels = dict(cluster=cluster, namespace=namespace)
+            if uid == LOGS:
+                assert not visible([ENGINEERS, APPLICATION], labels)
+                labels["is_alloy"] = str(alloy).lower()
+            else:
+                labels["__name__"] = "kube_pod_status_ready"
+            assert visible([ENGINEERS], labels) == (not alloy)
+            assert visible([APPLICATION], labels) == (cluster == "container-platform-octo-nonlive" and namespace == "jake-hello-world-dev")
+            assert visible([OP, ENGINEERS], labels)
+            assert not visible([ENGINEERS, APPLICATION], labels | {"cluster": "unrelated"})
+        if uid == METRICS:
+            for metric, key in [("kube_node_status_condition", "node"), ("kube_persistentvolume_status_phase", "persistentvolume")]:
+                labels = {"cluster": cluster, "__name__": metric, key: "example"}
+                assert visible([ENGINEERS], labels) and not visible([APPLICATION], labels)
+                assert not visible([ENGINEERS], labels | {"namespace": "grafana-alloy"})
+                assert not visible([ENGINEERS], labels | {"cluster": "unrelated"})
+                assert not visible([ENGINEERS], {"cluster": cluster, "__name__": metric})
+            assert not visible([ENGINEERS, APPLICATION], {"cluster": cluster, "__name__": "kube_pod_status_ready", "node": "spoof"})
+            assert visible([OP, ENGINEERS], {"__name__": "unrelated_metric"})
+
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        directory = Path(tmp)
+        fixture(directory)
+        (directory / "access.tftest.hcl").write_text(scenarios())
+        env = {"HOME": tmp, "PATH": os.environ["PATH"], "TF_INPUT": "0"}
+        plugins = ROOT / ".terraform/providers"
+        subprocess.run(["terraform", "init", "-backend=false", f"-plugin-dir={plugins}"], cwd=tmp,
+                       env=env, stdout=subprocess.DEVNULL, check=True)
+        result = subprocess.run(["terraform", "test", "-verbose", "-json"], cwd=tmp, env=env, capture_output=True, text=True)
+        events = [json.loads(line) for line in result.stdout.splitlines()]
+        if result.returncode:
+            raise AssertionError([(e.get("@testrun"), e["diagnostic"]["summary"], e["diagnostic"]["detail"])
+                                  for e in events if e["type"] == "diagnostic"] or result.stderr)
+        completed = [e["test_run"] for e in events if e["type"] == "test_run" and e["test_run"]["progress"] == "complete"]
+        outcomes = {run["run"]: run["status"] for run in completed}
+        if len(completed) != len(EXPECTED_RUNS) or outcomes != dict.fromkeys(EXPECTED_RUNS, "pass"):
+            raise AssertionError(f"Incomplete or failed Terraform runs: {outcomes}")
+        states = {e["@testrun"]: e["test_state"]["root_module"]["resources"]
+                  for e in events if e["type"] == "test_state" and e["@testrun"] in {"development", "production"}}
+        assert set(states) == {"development", "production"}
+        for name, resources in states.items():
+            check_state(name, resources)
+        plan, = [e["test_plan"] for e in events if e["type"] == "test_plan" and e["@testrun"] == "production_plan"]
+        changes = [(c["address"], c["change"]["actions"]) for c in plan["resource_changes"] if c["mode"] == "managed"]
+        creates = [addr for addr, actions in changes if actions == ["create"]]
+        updates = [addr for addr, actions in changes if actions == ["update"]]
+        assert all(actions in (["create"], ["update"], ["no-op"]) for _, actions in changes)
+        assert updates == ["grafana_sso_settings.github"], updates
+        print(f"OP production fixture: {len(creates)} add, {len(updates)} change, 0 destroy")
+        print("Added:", ", ".join(creates))
+        again, = [e["test_plan"] for e in events if e["type"] == "test_plan" and e["@testrun"] == "reconcile"]
+        assert all(c["change"]["actions"] == ["no-op"] for c in again.get("resource_changes", []) if c["mode"] == "managed")
+        for name, status in outcomes.items():
+            print(f"{name}: {status}")
+
+
+if __name__ == "__main__":
+    main()

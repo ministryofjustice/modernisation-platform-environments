@@ -83,10 +83,10 @@ holds test data. Obtain
   system, monitoring and Alloy pods, not host files or managed control-plane
   logs. The service account can list/watch pods and namespaces; only logs
   add get on pods and `pods/log`. No Secret or node access.
-- `pod_metrics`: only `kube_pod_status_phase` from the existing
-  `monitoring/kube-state-metrics` Service. The sample supplies the workload
-  namespace. Public-preview `prometheus.enrich` joins on namespace, pod and
-  UID; unmatched samples and supplied access labels are discarded.
+- `pod_metrics`: one 60-second scrape of the existing
+  `monitoring/kube-state-metrics` Service, not cAdvisor, node-exporter or
+  application endpoints. The switch includes the workload and infrastructure
+  state below, not measured CPU or memory usage.
 
 The workspace sets `cluster`; Kubernetes supplies `namespace`, `pod` and
 `container` (logs). The entire dedicated `grafana-alloy` namespace, including
@@ -98,12 +98,33 @@ provide `business_unit`, `product`, `environment`, `is_production`, `owner`
 where present. System pods need not have tenant labels. Neither log contents
 nor application labels confer access.
 
+#### Mimir metric scope
+
+| Scope | Selected kube-state-metrics families |
+| --- | --- |
+| Pods | `kube_pod_status_phase`, `kube_pod_status_ready` |
+| Regular and init containers | `kube_pod_container_` and `kube_pod_init_container_` with `status_ready`, `status_restarts_total`, `status_waiting_reason` (only `CrashLoopBackOff` and `ImagePullBackOff`), `resource_requests` and `resource_limits` (CPU cores and memory bytes only) |
+| Deployments | `kube_deployment_spec_replicas` and `kube_deployment_status_replicas_{available,unavailable,ready,updated}` |
+| Jobs | `kube_job_complete` and `kube_job_failed` conditions, not counts of constituent pods |
+| Storage | `kube_persistentvolumeclaim_status_phase` and `kube_persistentvolume_status_phase` |
+| Nodes | `kube_node_status_condition`, including Ready and pressure conditions |
+
+Alloy removes supplied access labels, annotations and `label_*` before
+enrichment. Public-preview `prometheus.enrich` matches pod samples to
+discovery by workload namespace, pod and UID, then drops UID. For Deployments,
+Jobs and PVCs it matches the workload namespace to the immutable
+`kubernetes.io/metadata.name` label on namespaces listed from the Kubernetes
+API once a minute. This uses existing list permission and works even with no
+running pods. Unmatched objects are dropped. Nodes and PVs carry their
+native object and status labels plus `cluster`, never a namespace or tenant.
+
 #### Before enabling either signal
 
 1. Leave **both off** through the [OP production bootstrap](../observability-platform/docs/grafana-cloud/overview.md#octo-alloy-first-issuance).
-   OP must confirm both credentials are current and complete the
+   OP must confirm the writer and both readers are current and complete the
    [mandatory Grafana access checks](../observability-platform/docs/grafana-cloud/overview.md#pre-collection-access-checks)
-   using controlled, non-sensitive canaries before any pod data flows.
+   for **both Loki and Mimir** using controlled, non-sensitive canaries
+   before any cluster data flows. Loki permissions do not protect Mimir.
    No evidence or any unexpected access means **stop**.
 2. Confirm the Kubernetes context and check the tenant metadata with
    `kubectl get ns jake-hello-world-dev jake-hello-world-staging --show-labels`.
@@ -125,7 +146,8 @@ nor application labels confer access.
    evidence URL (GitHub issue or PR in `ministryofjustice/observability-platform`
    or `ministryofjustice/modernisation-platform-environments`, optionally an
    `#issuecomment-<number>`). Terraform checks the URL format, not the evidence:
-   reviewers must confirm the checks still apply. Enable `pod_logs`, `pod_metrics`
+   reviewers must confirm the checks cover both signals and still apply.
+   Enable `pod_logs`, `pod_metrics`
    or both. Expect six additions only in OCTO non-live; apply `cluster-components`.
 
 #### After activation
@@ -144,13 +166,35 @@ pod start. Do not print the token. Check the enabled signals as OP in Explore:
 count by (cluster, namespace, business_unit, product, environment, is_production, owner, service_name) (kube_pod_status_phase{cluster="container-platform-octo-nonlive"} == 1)
 ```
 
+On `cp3-metrics`, start with the current series count by family. It depends
+on the cluster inventory, configured resources and current conditions;
+22 possible metric names do not mean 22 active series. Compare with OP's
+usage view over time. Run the following expressions individually:
+
+```promql
+count by (__name__) ({cluster="container-platform-octo-nonlive",__name__=~"kube_.+"})
+kube_pod_status_ready{cluster="container-platform-octo-nonlive",condition="true"}
+{cluster="container-platform-octo-nonlive",__name__=~"kube_pod_(init_)?container_status_(ready|restarts_total)"}
+{cluster="container-platform-octo-nonlive",__name__=~"kube_pod_(init_)?container_status_waiting_reason",reason=~"CrashLoopBackOff|ImagePullBackOff"} == 1
+{cluster="container-platform-octo-nonlive",__name__=~"kube_pod_(init_)?container_resource_(requests|limits)",resource=~"cpu|memory"}
+kube_deployment_spec_replicas{cluster="container-platform-octo-nonlive"} - kube_deployment_status_replicas_available{cluster="container-platform-octo-nonlive"}
+{cluster="container-platform-octo-nonlive",__name__=~"kube_job_(complete|failed)",condition="true"} == 1
+kube_node_status_condition{cluster="container-platform-octo-nonlive",condition="Ready",status="true"}
+{cluster="container-platform-octo-nonlive",__name__=~"kube_persistentvolume(claim)?_status_phase"} == 1
+```
+
+Check `job_name` and `condition` on completed or failed Jobs, and `resource`
+and `unit` separately for requests and limits. Empty results can be correct
+for absent objects, unset resources or no back-offs. Verify an empty
+Deployment's namespace metadata and that nodes and PVs have no tenant labels.
+
 Compare with pods and namespace metadata, including both Jake namespaces,
 system and monitoring. Verify `is_alloy` and repeat the access checks. For
 unexpected visibility, stop ingestion and restrict the affected source
 immediately: stopping collection does not remove historical logs. To roll back,
 set both switches to `false`, clear `access_verification` and apply CP3.
 Contact OP for 401/403 responses or immediate revocation on suspected exposure.
-Both tokens expire after 30 days even if collection stays off. Rotation is
+All three tokens expire after 30 days even if collection stays off. Rotation is
 separate follow-up work, not provided by the PDC rotator.
 
 For local checks run `terraform -chdir=cluster-components init -backend=false`

@@ -93,19 +93,25 @@ loki.write "production" {
 prometheus.scrape "kube_state_metrics" {
   targets         = [{"__address__" = "kube-state-metrics.monitoring.svc:8080"}]
   scrape_interval = "60s"
-  forward_to      = [prometheus.relabel.pod_phase.receiver]
+  forward_to      = [
+    prometheus.relabel.pods.receiver,
+    prometheus.relabel.namespaced.receiver,
+    prometheus.relabel.cluster_scoped.receiver,
+  ]
 }
 
-prometheus.relabel "pod_phase" {
+prometheus.relabel "pods" {
   rule {
-    source_labels = ["__name__"]
-    regex         = "kube_pod_status_phase"
-    action        = "keep"
+    source_labels = ["__name__", "resource", "reason"]
+    regex = "kube_pod_(status_(phase|ready)|(init_)?container_status_(ready|restarts_total));;|" +
+      "kube_pod_(init_)?container_status_waiting_reason;;(CrashLoopBackOff|ImagePullBackOff)|" +
+      "kube_pod_(init_)?container_resource_(requests|limits);(cpu|memory);"
+    action = "keep"
   }
   // Discard any supplied access labels before joining to the discovered pod.
   rule {
     action = "labelkeep"
-    regex  = "__name__|namespace|pod|uid|phase"
+    regex  = "__name__|namespace|pod|uid|container|phase|condition|reason|resource|unit"
   }
   forward_to = [prometheus.enrich.workload.receiver]
 }
@@ -119,6 +125,77 @@ prometheus.enrich "workload" {
   }
   labels_to_copy = ["cluster", "namespace", "business_unit", "product", "environment", "is_production", "owner", "service_name"]
   forward_to     = [prometheus.relabel.matched.receiver]
+}
+
+// Pod discovery misses empty namespaces (for example, a scaled-to-zero Deployment).
+// Use the same list permission and Kubernetes' immutable namespace name label.
+remote.http "namespaces" {
+  url = "https://kubernetes.default.svc/api/v1/namespaces"
+  client {
+    bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+    follow_redirects  = false
+    tls_config {
+      ca_file = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+    }
+  }
+}
+
+discovery.relabel "namespaces" {
+  targets = json_path(remote.http.namespaces.content, ".items[*].metadata.labels")
+
+  rule {
+    source_labels = ["kubernetes.io/metadata.name"]
+    regex         = ".+"
+    action        = "keep"
+  }
+  rule {
+    target_label = "cluster"
+    replacement  = "${cluster}"
+  }
+%{ for label, key in { business_unit = "bu", product = "product", environment = "environment", is_production = "is-production", owner = "owner" } ~}
+  rule {
+    source_labels = ["container-platform/${key}"]
+    target_label  = "${label}"
+  }
+%{ endfor ~}
+}
+
+prometheus.relabel "namespaced" {
+  rule {
+    source_labels = ["__name__"]
+    regex         = "kube_deployment_(spec_replicas|status_replicas_(available|unavailable|ready|updated))|kube_job_(complete|failed)|kube_persistentvolumeclaim_status_phase"
+    action        = "keep"
+  }
+  rule {
+    action = "labelkeep"
+    regex  = "__name__|namespace|deployment|job_name|persistentvolumeclaim|condition|phase"
+  }
+  forward_to = [prometheus.enrich.namespaces.receiver]
+}
+
+prometheus.enrich "namespaces" {
+  targets                = discovery.relabel.namespaces.output
+  target_to_metric_match = { "kubernetes.io/metadata.name" = "namespace" }
+  labels_to_copy         = ["cluster", "business_unit", "product", "environment", "is_production", "owner"]
+  forward_to             = [prometheus.relabel.matched.receiver]
+}
+
+// Nodes and PVs have no tenant. Never attach the scrape namespace or a claim's labels.
+prometheus.relabel "cluster_scoped" {
+  rule {
+    source_labels = ["__name__"]
+    regex         = "kube_node_status_condition|kube_persistentvolume_status_phase"
+    action        = "keep"
+  }
+  rule {
+    action = "labelkeep"
+    regex  = "__name__|node|persistentvolume|condition|status|phase"
+  }
+  rule {
+    target_label = "cluster"
+    replacement  = "${cluster}"
+  }
+  forward_to = [prometheus.remote_write.production.receiver]
 }
 
 prometheus.relabel "matched" {
