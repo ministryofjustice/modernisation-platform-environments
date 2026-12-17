@@ -46,7 +46,7 @@ def _validate_uuid(value, field_name):
         raise InvalidEvent(f"{field_name} must be a valid UUID") from error
     if str(parsed) != value.lower():
         raise InvalidEvent(f"{field_name} must be a canonical hyphenated UUID")
-    return value
+    return str(parsed)
 
 
 def _validate_s3_object(obj, field_name):
