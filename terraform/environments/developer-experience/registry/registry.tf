@@ -60,15 +60,12 @@ resource "helm_release" "registry" {
 
   depends_on = [
     aws_iam_role_policy.registry_storage,
-    aws_s3_bucket_policy.registry,
-    aws_s3_bucket_public_access_block.registry,
-    aws_s3_bucket_server_side_encryption_configuration.registry,
-    aws_s3_bucket_versioning.registry,
+    module.registry_bucket,
   ]
 
   values = [templatefile("${path.module}/values.yaml.tftpl", {
     role_arn       = aws_iam_role.registry[0].arn
-    bucket_name    = aws_s3_bucket.registry[0].bucket
+    bucket_name    = module.registry_bucket[0].s3_bucket_id
     region         = data.aws_region.current.region
     enable_ingress = local.registry_ingress_enabled
   })]
