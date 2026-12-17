@@ -48,6 +48,17 @@ locals {
                 "ns-820.awsdns-38.net."
               ]
             }
+            registry-ns = {
+              type = "NS"
+              name = "registry"
+              ttl  = 86400
+              records = [
+                "ns-1238.awsdns-26.org.",
+                "ns-1756.awsdns-27.co.uk.",
+                "ns-45.awsdns-05.com.",
+                "ns-520.awsdns-01.net."
+              ]
+            }
           }
         }
       }
