@@ -4,9 +4,9 @@ variable "dbs_to_grant" {
 
 }
 
-variable "data_bucket_lf_resource" {
+variable "data_bucket_lf_resources" {
   description = "arn of the lake formation resource for the data bucket"
-  type        = string
+  type        = set(string)
 }
 
 variable "role_arn" {

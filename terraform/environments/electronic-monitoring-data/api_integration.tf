@@ -181,7 +181,7 @@ resource "aws_lakeformation_permissions" "api_integration_int_fms_tables" {
   permissions = ["SELECT", "DESCRIBE"]
   table {
     database_name = "intermediate_fms${local.dbt_suffix}"
-    name          = "dd_device_wearer_current"
+    name          = "int_device_wearer_incr"
   }
 }
 

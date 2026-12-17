@@ -711,7 +711,7 @@ resource "aws_iam_role_policy_attachment" "load_dms_output_lambda_policy_attachm
 module "share_dbs_with_dms_lambda_role" {
   source                  = "./modules/lakeformation_database_share"
   dbs_to_grant            = toset(local.historic_source_dbs)
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
   role_arn                = aws_iam_role.load_dms_output.arn
   db_exists               = true
   de_role_arn             = null
@@ -888,7 +888,7 @@ resource "aws_iam_role_policy_attachment" "load_mdss_output_lambda_policy_attach
 module "share_db_with_mdss_lambda_role" {
   source                  = "./modules/lakeformation_database_share"
   dbs_to_grant            = toset(["allied_mdss${local.db_suffix}"])
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
   role_arn                = aws_iam_role.load_mdss.arn
   db_exists               = !local.is-development
   de_role_arn             = local.is-development ? try(one(data.aws_iam_roles.mod_plat_roles.arns)) : null
@@ -1055,7 +1055,7 @@ resource "aws_iam_role_policy_attachment" "load_gems_output_lambda_policy_attach
 module "share_db_with_gems_lambda_role" {
   source                  = "./modules/lakeformation_database_share"
   dbs_to_grant            = toset(["allied_gems${local.db_suffix}"])
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
   role_arn                = aws_iam_role.load_gems.arn
   de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 }
@@ -1221,7 +1221,7 @@ resource "aws_iam_role_policy_attachment" "load_fms_output_lambda_policy_attachm
 module "share_db_with_fms_lambda_role" {
   source                  = "./modules/lakeformation_database_share"
   dbs_to_grant            = toset(["serco_fms${local.db_suffix}"])
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
   role_arn                = aws_iam_role.load_fms.arn
   de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 }
@@ -1350,7 +1350,7 @@ resource "aws_iam_role_policy_attachment" "load_historic_csv_output_lambda_polic
 module "share_lcm_db_with_historic_csv_lambda_role_policy_lambda_role" {
   source                  = "./modules/lakeformation_database_share"
   dbs_to_grant            = toset(["g4s_lcm${local.db_suffix}"])
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
   role_arn                = aws_iam_role.load_historic_csv.arn
   db_exists               = true ? local.is-production : false
   de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
@@ -1359,7 +1359,7 @@ module "share_lcm_db_with_historic_csv_lambda_role_policy_lambda_role" {
 module "share_scram_db_with_historic_csv_lambda_role_policy_lambda_role" {
   source                  = "./modules/lakeformation_database_share"
   dbs_to_grant            = toset(["scram_alcohol_monitoring${local.db_suffix}"])
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
   role_arn                = aws_iam_role.load_historic_csv.arn
   db_exists               = local.is-development ? false : local.is-preproduction ? false : true
   de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
@@ -3063,7 +3063,7 @@ resource "aws_iam_role_policy_attachment" "lingest_specials_policy_attachment" {
 module "share_dbs_with_specials_ingestion_lambda_role" {
   source                  = "./modules/lakeformation_database_share"
   dbs_to_grant            = toset(local.historic_source_dbs)
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
   role_arn                = aws_iam_role.ingest_specials_data.arn
   db_exists               = true
   de_role_arn             = null
@@ -3170,7 +3170,7 @@ module "share_dbs_with_control_lambda_role" {
   count                   = local.is-test ? 0 : 1
   source                  = "./modules/lakeformation_database_share"
   dbs_to_grant            = toset(concat(local.historic_source_dbs, local.ears_sars_athena_dbs))
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
   role_arn                = aws_iam_role.gdpr_unstructured_control_lambda_iam_role[0].arn
   db_exists               = true
   de_role_arn             = null
@@ -3465,6 +3465,57 @@ data "aws_iam_policy_document" "trigger_cpr" {
     ]
     resources = [module.cpr_api_trigger.secret_arn]
   }
+}
+
+# ------------------------------------------------------------------------------
+# IAM role and policy for the AC readiness health Lambda
+# ------------------------------------------------------------------------------
+
+resource "aws_iam_role" "ac_readiness_health" {
+  name               = "ac_readiness_health_lambda_role"
+  assume_role_policy = data.aws_iam_policy_document.lambda_assume_role.json
+}
+
+data "aws_iam_policy_document" "ac_readiness_health_policy_document" {
+  statement {
+    sid    = "ReadAcReadinessState"
+    effect = "Allow"
+    actions = [
+      "s3:GetObject",
+    ]
+    resources = [
+      "${module.s3-logging-bucket.bucket.arn}/downstream-reconciliation/${local.environment_shorthand}/AC/status/readiness.json",
+    ]
+  }
+
+  statement {
+    sid    = "ListAcReadinessState"
+    effect = "Allow"
+    actions = [
+      "s3:ListBucket",
+    ]
+    resources = [
+      module.s3-logging-bucket.bucket.arn,
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "s3:prefix"
+      values = [
+        "downstream-reconciliation/${local.environment_shorthand}/AC/status/readiness.json",
+      ]
+    }
+  }
+}
+
+resource "aws_iam_policy" "ac_readiness_health" {
+  name   = "ac_readiness_health_lambda_policy"
+  policy = data.aws_iam_policy_document.ac_readiness_health_policy_document.json
+}
+
+resource "aws_iam_role_policy_attachment" "ac_readiness_health_attach" {
+  role       = aws_iam_role.ac_readiness_health.name
+  policy_arn = aws_iam_policy.ac_readiness_health.arn
 }
 
 # ------------------------------------------------------------------------------
@@ -4846,6 +4897,15 @@ resource "aws_lakeformation_permissions" "api_int_table_level_perms" {
     wildcard      = true
   }
 }
+
+resource "aws_lakeformation_permissions" "api_int_table_s3_access" {
+  principal   = aws_iam_role.register_athena[0].arn
+  permissions = ["DATA_LOCATION_ACCESS"]
+  data_location {
+    arn = aws_lakeformation_resource.raw_formatted_data_bucket.arn
+  }
+}
+
 
 # ------------------------------------------------------------
 # trigger_cadt_daily_run

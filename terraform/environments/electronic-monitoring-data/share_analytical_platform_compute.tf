@@ -28,7 +28,9 @@ locals {
     "check",
     "acquisitive_crime",
     "data_insights",
+    "intermediate_person_record",
     "staged_cemo",
+    "staged_person_record",
   ]
   seed_dbs = [
     "acquisitive_crime_test_cases"
@@ -384,6 +386,8 @@ data "aws_iam_policy_document" "unlimited_athena_query" {
     ]
     resources = [
       "${module.s3-create-a-derived-table-bucket.bucket.arn}/*",
+      "${module.s3-raw-formatted-data-bucket.bucket.arn}/cemo/*",
+      "${module.s3-raw-formatted-data-bucket.bucket.arn}/person_record/*",
       "${module.s3-athena-bucket.bucket.arn}/*"
     ]
   }
@@ -395,6 +399,7 @@ data "aws_iam_policy_document" "unlimited_athena_query" {
       "s3:ListMultipartUploadParts"
     ]
     resources = [
+      module.s3-raw-formatted-data-bucket.bucket.arn,
       module.s3-athena-bucket.bucket.arn,
       module.s3-create-a-derived-table-bucket.bucket.arn
     ]
@@ -687,7 +692,7 @@ resource "aws_iam_role_policy_attachment" "analytical_platform_share_policy_atta
 module "share_dbs_with_roles" {
   source                  = "./modules/lakeformation_database_share"
   dbs_to_grant            = local.dbs_to_grant
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn, aws_lakeformation_resource.raw_formatted_data_bucket.arn])
   role_arn                = aws_iam_role.dataapi_cross_role.arn
   de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 }
@@ -696,7 +701,7 @@ module "existing_audit_dbs_with_roles" {
   count                   = local.is-test ? 0 : 1
   source                  = "./modules/lakeformation_database_share"
   dbs_to_grant            = ["ears_sars_audit"]
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
   role_arn                = aws_iam_role.dataapi_cross_role.arn
   de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
   db_exists               = true
@@ -707,7 +712,7 @@ module "share_existing_dbs_with_roles" {
   count                   = length(local.existing_dbs_to_grant) > 0 ? 1 : 0
   source                  = "./modules/lakeformation_database_share"
   dbs_to_grant            = local.existing_dbs_to_grant
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
   role_arn                = aws_iam_role.dataapi_cross_role.arn
   de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
   db_exists               = true
@@ -721,7 +726,7 @@ module "share_non_cadt_dbs_with_roles" {
   count                   = local.is-production ? 1 : 0
   source                  = "./modules/lakeformation_database_share"
   dbs_to_grant            = ["dms_dbo_g4s_emsys_mvp"]
-  data_bucket_lf_resource = aws_lakeformation_resource.rds_bucket.arn
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.rds_bucket.arn])
   role_arn                = aws_iam_role.dataapi_cross_role.arn
   de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 }

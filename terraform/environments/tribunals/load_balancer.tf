@@ -232,9 +232,10 @@ resource "aws_lb_listener_rule" "tribunals_lb_rule" {
 }
 
 # Maintenance page - uncomment whenever a maintenance page is needed.
-# Most recently used for RST-cve-2026-105519's production OS patch
-# catch-up window (2026-12-11), disabled again once production was
-# confirmed patched and all ECS services healthy.
+# Most recently used for today's production KB5139772 reboot
+# (tribunals-shared instance, 2026-12-16) - production confirmed
+# patched (KB5143582, KB5139772, KB2267602) and all ECS services
+# healthy, maintenance window closed.
 # resource "aws_lb_listener_rule" "maintenance_page" {
 #   count        = local.is-production ? 1 : 0
 #   listener_arn = aws_lb_listener.tribunals_lb.arn
