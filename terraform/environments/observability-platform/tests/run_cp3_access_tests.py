@@ -19,18 +19,22 @@ QUERY = [{"teamId": team, "permission": "Query", "isManaged": True, "isInherited
 LOGS = "cp3-logs"
 METRICS = "cp3-metrics"
 USAGE = "grafanacloud-usage"
-CUSTOMER = "cloud-prom"
+CUSTOMER = "grafanacloud-prom"
+ML = "grafanacloud-ml-metrics"
 MIMIR_URL = "https://metrics.example.invalid/api/prom"
+MIMIR_INTERNAL = "https://prometheus-prod-55-prod-gb-south-1-local-nlb.internal.grafana.net/api/prom"
+PREDICTIONS = "https://machine-learning-prod-gb-south-1.grafana.net/machine-learning/predict"
 LOKI_URL = "https://logs.example.invalid"
 INVENTORY = [
     dict(uid="grafanacloud-logs", type="loki", readOnly=True, url=LOKI_URL),
     dict(uid="other-logs", type="loki", readOnly=False, url="https://other.example.invalid"),
-    dict(uid=CUSTOMER, type="prometheus", readOnly=True, url=MIMIR_URL + "/"),
-    dict(uid="other-prom", type="prometheus", readOnly=False, url=MIMIR_URL),
+    dict(uid=CUSTOMER, type="prometheus", readOnly=True, url=MIMIR_INTERNAL),
+    dict(uid="other-prom", type="prometheus", readOnly=False, url="https://another-alias.example.invalid/query"),
     dict(uid=USAGE, type="prometheus", readOnly=True, url="https://usage-test.grafana.net/api/prom"),
+    dict(uid=ML, type="prometheus", readOnly=False, url=PREDICTIONS),
     dict(uid="octo-amp", type="grafana-amazonprometheus-datasource", readOnly=False, url="https://amp.example.invalid"),
 ]
-PROM = {s["uid"]: s | dict(name=s["uid"], basicAuth=True, basicAuthUser="789" if s["uid"] == USAGE else "456")
+PROM = {s["uid"]: s | dict(name=s["uid"], access="proxy", basicAuth=True, basicAuthUser={USAGE: "789", ML: "1907875"}.get(s["uid"], "456"))
         for s in INVENTORY if s["type"] == "prometheus"}
 CLUSTERS = sorted(json.loads((ROOT.parent / "cloud-platform/accounts.json").read_text())["accounts"] + [
     "cloud-platform-development", "cloud-platform-preproduction", "cloud-platform-nonlive", "cloud-platform-live",
@@ -54,6 +58,7 @@ EXPECTED_RUNS = {
     "development", "production", "missing_cloud_source", "missing_team_rule", "disconnected_after_update",
     "viewer", "other_source", "inherited", "extra_team", "production_plan", "reconcile", "missing_mimir", "missing_usage",
     "usage_points_to_customer", "missing_usage_identity", "unclassified_source", "different_tenant",
+    "ml_customer_alias", "ml_wrong_endpoint", "ml_wrong_stack", "ml_wrong_name", "ml_changed_flag",
     "missing_metric_rule", "metrics_disconnected", "prom_viewer", "other_prom", "metrics_inherited", "metrics_extra_team",
 }
 
@@ -159,6 +164,8 @@ run "production" {}
         dict(uid=METRICS, type="prometheus", readOnly=False, url=MIMIR_URL),
     ]
     source += 'run "reconcile" {\n  command = plan\n' + override("gc_cp3_inventory[0]", connected) + '}\n'
+    source += 'run "ml_customer_alias" {\n  command = plan\n'
+    source += override('gc_cp3_prometheus["grafanacloud-ml-metrics"]', PROM[ML] | {"basicAuthUser": "456"}) + '}\n'
     viewer = [ADMIN, {"builtInRole": "Viewer", "permission": "Query"}]
     inherited = [ADMIN, *QUERY, {"isInherited": True, "permission": "Query"}]
     unexpected = [ADMIN, *QUERY, QUERY[0] | {"teamId": 42}]
@@ -175,18 +182,22 @@ run "production" {}
         ("missing_usage", "gc_cp3_inventory[0]", [s for s in INVENTORY if s["uid"] != USAGE]),
         ("usage_points_to_customer", 'gc_cp3_prometheus["grafanacloud-usage"]', PROM[USAGE] | {"basicAuthUser": "456"}),
         ("missing_usage_identity", 'gc_cp3_prometheus["grafanacloud-usage"]', PROM[USAGE] | {"basicAuthUser": ""}),
-        ("different_tenant", 'gc_cp3_prometheus["cloud-prom"]', PROM[CUSTOMER] | {"basicAuthUser": "789"}),
-        ("unclassified_source", 'gc_cp3_prometheus["other-prom"]', PROM["other-prom"] | {"url": unrelated}),
+        ("different_tenant", 'gc_cp3_prometheus["grafanacloud-prom"]', PROM[CUSTOMER] | {"basicAuthUser": "789"}),
+        ("ml_wrong_stack", 'gc_cp3_prometheus["grafanacloud-ml-metrics"]', PROM[ML] | {"basicAuthUser": "1234567"}),
+        ("ml_wrong_name", 'gc_cp3_prometheus["grafanacloud-ml-metrics"]', PROM[ML] | {"name": "other"}),
+        ("ml_changed_flag", 'gc_cp3_prometheus["grafanacloud-ml-metrics"]', PROM[ML] | {"readOnly": True}),
+        ("ml_wrong_endpoint", 'gc_cp3_prometheus["grafanacloud-ml-metrics"]', PROM[ML] | {"url": MIMIR_INTERNAL}),
+        ("unclassified_source", 'gc_cp3_prometheus["other-prom"]', PROM["other-prom"] | {"url": unrelated, "basicAuthUser": "789"}),
         ("missing_metric_rule", 'gc_cp3_rules["cp3-metrics"]', {"rules": [{"teamUid": f"uid-{OP}", "rules": ['{__name__=~".+"}']}]}),
         ("metrics_disconnected", 'gc_cp3_connected["cp3-metrics"]', {"secureJsonFields": {}}),
-        ("prom_viewer", 'gc_cp3_access["cloud-prom"]', viewer),
+        ("prom_viewer", 'gc_cp3_access["grafanacloud-prom"]', viewer),
         ("other_prom", 'gc_cp3_access["other-prom"]', [ADMIN, *QUERY]),
         ("metrics_inherited", 'gc_cp3_access["cp3-metrics"]', inherited),
         ("metrics_extra_team", 'gc_cp3_access["cp3-metrics"]', unexpected),
     ]:
         source += f'run "{name}" {{\n  command = plan\n{override(target, value)}'
-        if name == "unclassified_source":
-            source += override("gc_cp3_inventory[0]", [s | {"url": unrelated} if s["uid"] == "other-prom" else s for s in INVENTORY])
+        if name in {"unclassified_source", "ml_wrong_endpoint"}:
+            source += override("gc_cp3_inventory[0]", [s | {"url": value["url"]} if s["uid"] == value["uid"] else s for s in INVENTORY])
         source += f'  expect_failures = [data.http.{target}]\n}}\n'
     return source
 
@@ -305,6 +316,9 @@ def main():
         print("Added:", ", ".join(creates))
         again, = [e["test_plan"] for e in events if e["type"] == "test_plan" and e["@testrun"] == "reconcile"]
         assert all(c["change"]["actions"] == ["no-op"] for c in again.get("resource_changes", []) if c["mode"] == "managed")
+        alias, = [e["test_plan"] for e in events if e["type"] == "test_plan" and e["@testrun"] == "ml_customer_alias"]
+        assert any(c["address"] == 'grafana_data_source_permission.cp3_admin["grafanacloud-ml-metrics"]'
+                   and c["change"]["actions"] == ["create"] for c in alias["resource_changes"])
         for name, status in outcomes.items():
             print(f"{name}: {status}")
 

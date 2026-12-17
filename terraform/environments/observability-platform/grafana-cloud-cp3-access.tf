@@ -1,7 +1,9 @@
 locals {
-  gc_cp3_enabled = local.environment == "production"
-  gc_cp3_api     = "${trimsuffix(grafana_cloud_stack.observability_platform.url, "/")}/api"
-  gc_cp3_headers = sensitive({ Authorization = "Bearer ${grafana_cloud_stack_service_account_token.terraform.key}" })
+  gc_cp3_enabled    = local.environment == "production"
+  gc_cp3_api        = "${trimsuffix(grafana_cloud_stack.observability_platform.url, "/")}/api"
+  gc_cp3_headers    = sensitive({ Authorization = "Bearer ${grafana_cloud_stack_service_account_token.terraform.key}" })
+  gc_cp3_ml_uid     = "grafanacloud-ml-metrics"
+  gc_cp3_mimir_user = tostring(grafana_cloud_stack.observability_platform.prometheus_user_id)
 
   # Match the explicit CP inventory, not an arbitrary cluster with a similar name.
   gc_cp3_clusters = sort(distinct(flatten([
@@ -26,7 +28,7 @@ locals {
     cp3-metrics = {
       type  = "prometheus"
       url   = grafana_cloud_stack.observability_platform.prometheus_remote_endpoint
-      user  = tostring(grafana_cloud_stack.observability_platform.prometheus_user_id)
+      user  = local.gc_cp3_mimir_user
       scope = "metrics:read"
       rules = {
         # An exclusion alone admits any series without a namespace, including malformed pod metrics.
@@ -81,12 +83,16 @@ data "http" "gc_cp3_inventory" {
     }
     postcondition {
       # GET /api/datasources is not paginated and defaults to a limit of 5000.
-      condition = self.status_code == 200 && length(jsondecode(self.response_body)) < 5000 && alltrue([
-        for kind in ["loki", "prometheus"] : anytrue([
-          for source in jsondecode(self.response_body) : source.type == kind && source.readOnly && source.uid != local.gc_pdc_usage_datasource_uid
-        ])
+      condition = self.status_code == 200 && length(jsondecode(self.response_body)) < 5000 && anytrue([
+        for source in jsondecode(self.response_body) : source.type == "loki" && source.readOnly
       ])
-      error_message = "Cannot verify a complete inventory including Cloud Loki and Mimir."
+      error_message = "Cannot verify a complete inventory including Cloud Loki."
+    }
+    postcondition {
+      condition = anytrue([
+        for source in jsondecode(self.response_body) : source.uid == "grafanacloud-prom" && source.type == "prometheus" && source.readOnly
+      ])
+      error_message = "Cannot verify the Cloud-provisioned customer Mimir source."
     }
     postcondition {
       condition = anytrue([
@@ -112,17 +118,10 @@ locals {
     }
     if contains(["loki", "prometheus"], source.type) && !contains(keys(local.gc_cp3_sources), source.uid)
   } : {}
-  gc_cp3_admin_sources = {
-    for uid, source in local.gc_cp3_inventory : uid => source.type
-    if source.type == "loki" || (
-      uid != local.gc_pdc_usage_datasource_uid && trimsuffix(source.url, "/") == trimsuffix(local.gc_cp3_sources["cp3-metrics"].url, "/")
-    )
-  }
 }
 
-# The list endpoint omits basicAuthUser. Confirm the customer endpoint AND
-# tenant before managing grants. The PDC rotator owns a grant on the separate
-# Cloud usage tenant. Stop for review rather than changing any other backend.
+# The list endpoint omits basicAuthUser. Cloud's default uses an internal NLB,
+# so identify customer aliases by tenant, not by the public query URL.
 data "http" "gc_cp3_prometheus" {
   for_each = { for uid, source in local.gc_cp3_inventory : uid => source if source.type == "prometheus" }
 
@@ -133,17 +132,35 @@ data "http" "gc_cp3_prometheus" {
     postcondition {
       condition = self.status_code == 200 && try(alltrue([
         for source in [jsondecode(self.response_body)] :
-        source.uid == each.key && source.type == "prometheus" && source.url == each.value.url && source.basicAuth && (
-          each.key == local.gc_pdc_usage_datasource_uid ?
-          source.name == local.gc_pdc_usage_datasource_uid && source.readOnly &&
-          can(regex("^https://[a-z0-9-]+[.]grafana[.]net/api/prom/?$", source.url)) &&
-          can(regex("^[1-9][0-9]*$", source.basicAuthUser)) && tostring(source.basicAuthUser) != local.gc_cp3_sources["cp3-metrics"].user :
-          contains(keys(local.gc_cp3_admin_sources), each.key) && tostring(source.basicAuthUser) == local.gc_cp3_sources["cp3-metrics"].user
+        source.uid == each.key && source.type == "prometheus" && source.basicAuth && (
+          tostring(source.basicAuthUser) == local.gc_cp3_mimir_user ?
+          # The PDC grant would conflict with authoritative permissions. Stop if usage is repointed.
+          each.key != local.gc_pdc_usage_datasource_uid :
+          source.name == each.key && source.url == each.value.url && (
+            (
+              each.key == local.gc_pdc_usage_datasource_uid && source.readOnly &&
+              can(regex("^https://[a-z0-9-]+[.]grafana[.]net/api/prom/?$", source.url)) &&
+              can(regex("^[1-9][0-9]*$", source.basicAuthUser))
+              ) || (
+              each.key == local.gc_cp3_ml_uid && source.readOnly == false && source.access == "proxy" &&
+              source.url == "https://machine-learning-prod-gb-south-1.grafana.net/machine-learning/predict" &&
+              tostring(source.basicAuthUser) == grafana_cloud_stack.observability_platform.id
+            )
+          )
         )
       ]), false)
       error_message = "Unclassified Prometheus source ${each.key}. Review endpoint, tenant and dependencies before changing permissions."
     }
   }
+}
+
+locals {
+  gc_cp3_admin_sources = merge(
+    { for uid, source in local.gc_cp3_inventory : uid => "loki" if source.type == "loki" },
+    { for uid, details in data.http.gc_cp3_prometheus : uid => "prometheus"
+      if tostring(jsondecode(details.response_body).basicAuthUser) == local.gc_cp3_mimir_user
+    }
+  )
 }
 
 # Empty authoritative grants remove Viewer, Editor, direct and team permissions. Admin retains access.

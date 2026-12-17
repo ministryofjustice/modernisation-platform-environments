@@ -160,15 +160,23 @@ The repository is not a complete inventory of hosted resources.
 | Source | Treatment and dependency |
 | --- | --- |
 | Cloud-provisioned Loki and any other Loki UID except `cp3-logs` | Admin-only. Existing non-Admin queries against these UIDs lose access. |
-| Cloud-provisioned customer Mimir and any aliases except `cp3-metrics` | Admin-only. The endpoint must match the stack's `prometheus_remote_endpoint` and basic auth tenant must match `prometheus_user_id`. Plan addresses enumerate the protected UIDs. |
+| `grafanacloud-prom` and any customer Mimir aliases except `cp3-metrics` | Admin-only. The authenticated `prometheus_user_id` identifies customer sources regardless of URL. The read-only default uses a London internal NLB rather than the public `prometheus_remote_endpoint`. Record URLs as evidence, not as customer identity. Plan addresses enumerate protected UIDs. |
 | `grafanacloud-usage` | Separate Cloud usage metrics. The [PDC rotator](pdc-token-rotation.md#manual-credentials-after-apply) needs its existing Query grant for `grafanacloud_grafana_pdc_connected_agents`. Do not manage its permissions here. Require the read-only Cloud UID and name, Grafana Cloud HTTPS endpoint, basic auth and a distinct numeric tenant. |
+| `grafanacloud-ml-metrics` | The editable (`readOnly=false`) forecasting proxy uses the regional `/machine-learning/predict` endpoint and stack ID, not the customer Mimir tenant. Preserve grants only for the verified UID, name, flag, proxy, endpoint and identity. A confirmed customer alias is restricted even with this UID. |
 | `<account>-amp` and Amazon Managed Grafana | The `grafana-amazonprometheus-datasource` plugin uses AWS workspaces, not customer Mimir. AMG dashboards are on a separate stack. Both are unchanged. |
 
 `Unclassified Prometheus source` blocks the plan. Verify identities using
 the source details, not a name alone. A missing, ambiguous or differently
-formatted usage tenant, an unknown backend or an unexpected customer URL
+formatted usage tenant, a repointed PDC source or an unknown non-customer backend
 requires review, not a blanket exception. Confirm the PDC service account
 can still query usage and that the usage source cannot return CP3 canaries.
+
+**No forecast or outlier jobs over CP3 metrics without OP review.**
+[Grafana forecasts](https://grafana.com/docs/grafana-cloud/ai-tools/machine-learning/forecasting/query-and-alerting/)
+can copy observed values into `<forecast_metric_name>:actual` outside the
+Mimir LBAC boundary. Check forecast inputs and output names, including
+renamed or aggregated series. Confirm `grafanacloud-ml-metrics` contains
+no CP3-derived data before collection and repeat on any ML job or proxy change.
 
 Inspect Git Sync's `observability-platform-dashboards` production folder,
 hosted dashboards (including default data source references), alert and
@@ -246,7 +254,8 @@ or wildcard grants. Check that no other non-Admin route can query these logs.
    independently verified memberships, use Explore on `cp3-logs` with
    `{service_name="op-access-canary"} |= "<run-id>"` and `cp3-metrics` with
    `{canary_run="<run-id>"}` plus narrower queries for each denied namespace.
-   Check **every** other Loki and Prometheus UID as well, not
+   Check **every** other Loki and Prometheus UID as well, including absence
+   of CP3 canaries and derived series on the usage and ML sources, not
    just whether the source is listed. A failed write or an empty time range
    is not proof of denial.
 
