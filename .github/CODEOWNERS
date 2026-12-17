@@ -31,6 +31,7 @@
 /terraform/environments/ccms-pui-internal @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform-audit @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-pui-internal/workspaces-secure-browser @ministryofjustice/aws-root-account-admin-team @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-pui @ministryofjustice/laa-ccms-developers @ministryofjustice/laa-ccms-qat @ministryofjustice/laa-ccms-security-testing-kpmg @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform-audit @ministryofjustice/octo-cyber @ministryofjustice/modernisation-platform
+/terraform/environments/ccms-pui/load-testing @ministryofjustice/laa-ccms-developers @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-upg @ministryofjustice/laa-ccms-feasibility @ministryofjustice/laa-dba @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-upg/ccms-ebs-ref @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform
 /terraform/environments/ccms-upg/ccms-ebs-fin @ministryofjustice/laa-sre-admins @ministryofjustice/modernisation-platform
