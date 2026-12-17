@@ -7,8 +7,7 @@ metadata:
     app: ${name}
 
 spec:
-  # Keep at least one validator available during voluntary
-  # disruptions such as Kubernetes node maintenance.
+  # Keep one validator available during voluntary disruptions.
   minAvailable: 1
 
   selector:

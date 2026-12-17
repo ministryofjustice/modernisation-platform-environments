@@ -1,4 +1,4 @@
-# Bootstrap the certificate authority.
+# Bootstrap the dedicated certificate authority.
 resource "kubectl_manifest" "selfsigned_issuer" {
   yaml_body = templatefile(
     "${path.module}/templates/selfsigned-issuer.yaml",
@@ -42,7 +42,7 @@ resource "kubectl_manifest" "ca_issuer" {
   ]
 }
 
-# Issue the serving certificate used by the HTTPS admission server.
+# Issue the HTTPS serving certificate.
 resource "kubectl_manifest" "serving_certificate" {
   yaml_body = templatefile(
     "${path.module}/templates/serving-certificate.yaml",

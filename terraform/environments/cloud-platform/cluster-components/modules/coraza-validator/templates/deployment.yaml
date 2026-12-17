@@ -7,14 +7,13 @@ metadata:
     app: ${name}
 
 spec:
-  # Multiple replicas provide redundancy for admission requests.
   replicas: ${replicas}
 
   selector:
     matchLabels:
       app: ${name}
 
-  # Maintain availability when deploying a new validator image.
+  # Maintain availability during image upgrades.
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -27,8 +26,8 @@ spec:
         app: ${name}
 
     spec:
-      # The API server sends the complete proposed policy.
-      # The validator does not require Kubernetes API credentials.
+      # The webhook receives the proposed policy directly.
+      # It does not require Kubernetes API credentials.
       automountServiceAccountToken: false
 
       securityContext:
@@ -55,7 +54,7 @@ spec:
               containerPort: ${container_port}
               protocol: TCP
 
-          # Run the webhook with minimal container privileges.
+          # Run with minimal container privileges.
           securityContext:
             runAsUser: 65532
             runAsGroup: 65532
@@ -65,20 +64,31 @@ spec:
               drop:
                 - ALL
 
-          # Initial resource sizing based on the POC.
-          # Benchmark before expanding to all tenants.
+          # Benchmark against the configured concurrency limit.
           resources: ${jsonencode(resources)}
 
-          # Basic HTTPS health checks used by the current POC.
-          # Readiness will later use a dedicated /readyz endpoint.
+          # Allow time for initial Coraza and CRS compilation.
+          # Other probes do not run until startup succeeds.
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: https
+              scheme: HTTPS
+            timeoutSeconds: 2
+            periodSeconds: 5
+            failureThreshold: 30
+
+          # Only route admission requests to initialised pods.
           readinessProbe:
             httpGet:
-              path: /healthz
+              path: /readyz
               port: https
               scheme: HTTPS
             timeoutSeconds: 2
             periodSeconds: 10
+            failureThreshold: 3
 
+          # Check process health without compiling another WAF.
           livenessProbe:
             httpGet:
               path: /healthz
@@ -86,19 +96,20 @@ spec:
               scheme: HTTPS
             timeoutSeconds: 2
             periodSeconds: 10
+            failureThreshold: 3
 
           volumeMounts:
-            # TLS certificate and private key from cert-manager.
+            # Certificate and private key from cert-manager.
             - name: tls
               mountPath: /certs
               readOnly: true
 
-            # Mount the same CP configuration used by Envoy.
+            # Reuse the same CP configuration as Envoy.
             - name: coraza-cp-config
               mountPath: ${coraza_cp_mount_path}
               readOnly: true
 
-            # Provide bounded writable temporary storage.
+            # Bounded writable temporary storage.
             - name: tmp
               mountPath: /tmp
 

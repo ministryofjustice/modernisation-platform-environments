@@ -1,4 +1,4 @@
-# Serving certificate presented to the Kubernetes API server.
+# Certificate presented to the Kubernetes API server.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -7,7 +7,7 @@ metadata:
 spec:
   secretName: ${secret_name}
 
-  # The certificate must match the webhook Service DNS name.
+  # Must match the webhook Service DNS name.
   dnsNames:
     - ${service_dns_name}
     - ${service_dns_name}.cluster.local
