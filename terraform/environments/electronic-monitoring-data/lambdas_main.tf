@@ -383,6 +383,8 @@ module "load_gems_lambda" {
     SCHEMA_PATH             = "schemas/allied/gems/",
     MOD_PLAT_ACCOUNT_ALIAS  = terraform.workspace
     MOD_PLAT_ACCOUNT_NUMBER = local.env_account_id
+    GEMS_MANIFEST_BUCKET    = module.s3-metadata-bucket.bucket.id
+    GEMS_MANIFEST_PREFIX    = "gems-manifest/current"
   }
 }
 
