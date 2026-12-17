@@ -1,11 +1,11 @@
 resource "aws_s3_bucket" "registry" {
-  count = local.registry_enabled ? 1 : 0
+  count = local.registry_bootstrap_enabled ? 1 : 0
 
   bucket = "developer-experience-registry-${data.aws_caller_identity.current.account_id}"
 }
 
 resource "aws_s3_bucket_public_access_block" "registry" {
-  count = local.registry_enabled ? 1 : 0
+  count = local.registry_bootstrap_enabled ? 1 : 0
 
   bucket                  = aws_s3_bucket.registry[0].id
   block_public_acls       = true
@@ -15,7 +15,7 @@ resource "aws_s3_bucket_public_access_block" "registry" {
 }
 
 resource "aws_s3_bucket_versioning" "registry" {
-  count = local.registry_enabled ? 1 : 0
+  count = local.registry_bootstrap_enabled ? 1 : 0
 
   bucket = aws_s3_bucket.registry[0].id
   versioning_configuration {
@@ -24,7 +24,7 @@ resource "aws_s3_bucket_versioning" "registry" {
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "registry" {
-  count = local.registry_enabled ? 1 : 0
+  count = local.registry_bootstrap_enabled ? 1 : 0
 
   bucket = aws_s3_bucket.registry[0].id
   rule {
@@ -35,7 +35,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "registry" {
 }
 
 data "aws_iam_policy_document" "registry_bucket" {
-  count = local.registry_enabled ? 1 : 0
+  count = local.registry_bootstrap_enabled ? 1 : 0
 
   statement {
     sid       = "DenyInsecureTransport"
@@ -55,14 +55,14 @@ data "aws_iam_policy_document" "registry_bucket" {
 }
 
 resource "aws_s3_bucket_policy" "registry" {
-  count = local.registry_enabled ? 1 : 0
+  count = local.registry_bootstrap_enabled ? 1 : 0
 
   bucket = aws_s3_bucket.registry[0].id
   policy = data.aws_iam_policy_document.registry_bucket[0].json
 }
 
 data "aws_iam_policy_document" "registry_assume_role" {
-  count = local.registry_enabled ? 1 : 0
+  count = local.registry_bootstrap_enabled ? 1 : 0
 
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -84,14 +84,14 @@ data "aws_iam_policy_document" "registry_assume_role" {
 }
 
 resource "aws_iam_role" "registry" {
-  count = local.registry_enabled ? 1 : 0
+  count = local.registry_bootstrap_enabled ? 1 : 0
 
   name               = "registry-artifactory"
   assume_role_policy = data.aws_iam_policy_document.registry_assume_role[0].json
 }
 
 data "aws_iam_policy_document" "registry_storage" {
-  count = local.registry_enabled ? 1 : 0
+  count = local.registry_bootstrap_enabled ? 1 : 0
 
   statement {
     actions   = ["s3:GetBucketLocation", "s3:ListBucket", "s3:ListBucketVersions", "s3:ListBucketMultipartUploads"]
@@ -104,7 +104,7 @@ data "aws_iam_policy_document" "registry_storage" {
 }
 
 resource "aws_iam_role_policy" "registry_storage" {
-  count = local.registry_enabled ? 1 : 0
+  count = local.registry_bootstrap_enabled ? 1 : 0
 
   name   = "registry-storage"
   role   = aws_iam_role.registry[0].id
