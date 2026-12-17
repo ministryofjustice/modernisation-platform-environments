@@ -1,4 +1,4 @@
-# Certificate authority used to sign the webhook serving certificate.
+# Certificate authority used to sign webhook certificates.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -8,7 +8,6 @@ spec:
   isCA: true
   commonName: ${name}
   secretName: ${secret_name}
-
   issuerRef:
     name: ${issuer_name}
     kind: Issuer

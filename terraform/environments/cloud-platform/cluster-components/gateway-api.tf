@@ -23,7 +23,7 @@ module "coraza_validator" {
 
   # Consume an already built and tested container image.
   # Terraform is responsible for deployment, not image building.
-  image = "kytruong098/coraza-admission-webhook:0.2.0"
+  image = "kytruong098/coraza-admission-webhook:0.2.1"
 
   replicas = 2
 

@@ -1,10 +1,9 @@
 locals {
-  # Internal HTTPS listener used by the Go admission server.
+  # Internal HTTPS listener and Kubernetes Service port.
   container_port = 8443
   service_port   = 443
 
-  # Must match the Include path used by application WAF policies
-  # and the configuration mounted into the Envoy data plane.
+  # Must match the Include path used by Envoy WAF policies.
   coraza_cp_mount_path = "/etc/coraza/cp"
 
   # TLS resource names.
@@ -12,8 +11,7 @@ locals {
   ca_name                = "${var.name}-ca"
   tls_secret_name        = "${var.name}-tls"
 
-  # Kubernetes validates the webhook certificate against
-  # the internal Service DNS name.
+  # Kubernetes validates the certificate against this DNS name.
   service_dns_name = "${var.name}.${var.namespace}.svc"
 
   webhook_name = "${var.name}.container-platform.service.justice.gov.uk"

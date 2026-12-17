@@ -1,4 +1,4 @@
-# Use the generated CA Secret to issue webhook certificates.
+# Issue serving certificates using the generated CA.
 apiVersion: cert-manager.io/v1
 kind: Issuer
 metadata:
