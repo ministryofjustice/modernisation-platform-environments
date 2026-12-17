@@ -86,7 +86,7 @@ module "pwm" {
         ldap_user          = nonsensitive(aws_ssm_parameter.ldap_principal.arn)
         pwm_url            = "https://pwm.${var.env_name}.${var.account_config.dns_suffix}"
         email_from_address = "no-reply@${aws_ses_domain_identity.pwm.domain}"
-        email_smtp_address = local.pwm_mail_manager_smtp_endpoint
+        email_smtp_address = data.aws_vpc_endpoint.pwm_mail_manager.dns_entry[0].dns_name
       }))
       "JAVA_OPTS"         = "-Xmx${floor(var.delius_microservice_configs.pwm.container_memory * 0.75)}m -Xms${floor(var.delius_microservice_configs.pwm.container_memory * 0.25)}m"
       "JAVA_TOOL_OPTIONS" = "-XX:-UseBASE64Intrinsics"
@@ -303,7 +303,7 @@ resource "aws_mailmanager_ingress_point" "pwm" {
 
   network_configuration {
     private_network_configuration {
-      vpc_endpoint_id = aws_vpc_endpoint.pwm_mail_manager.id
+      vpc_endpoint_id = data.aws_vpc_endpoint.pwm_mail_manager.id
     }
   }
 
@@ -493,25 +493,11 @@ resource "aws_security_group" "pwm_mail_manager_vpce" {
   }
 }
 
-resource "aws_vpc_endpoint" "pwm_mail_manager" {
-  vpc_id              = var.account_config.shared_vpc_id
-  vpc_endpoint_type   = "Interface"
-  service_name        = "com.amazonaws.${data.aws_region.current.region}.mail-manager-smtp.auth"
-  subnet_ids          = var.account_config.ordered_private_subnet_ids
-  security_group_ids  = [aws_security_group.pwm_mail_manager_vpce.id]
-  private_dns_enabled = false
-}
-
-locals {
-  # Ensures that only the regional DNS name is returned i.e. not the AZ specific ones
-  pwm_mail_manager_smtp_endpoint = one([for entry in aws_vpc_endpoint.pwm_mail_manager.dns_entry : entry.dns_name if !can(regex("vpce-[0-9a-f]+-[a-z0-9]+\\.", entry.dns_name))])
-}
-
 resource "aws_route53_record" "pwm_mail_manager" {
   provider = aws.core-vpc
   zone_id  = var.account_config.route53_inner_zone.zone_id
   name     = "smtp-relay.internal"
   type     = "CNAME"
   ttl      = 60
-  records  = [local.pwm_mail_manager_smtp_endpoint]
+  records  = [data.aws_vpc_endpoint.pwm_mail_manager.dns_entry[0].dns_name]
 }
