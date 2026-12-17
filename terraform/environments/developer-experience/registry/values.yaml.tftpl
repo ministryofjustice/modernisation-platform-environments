@@ -28,6 +28,12 @@ artifactory:
     enabled: false
   frontend:
     asPod: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 250Mi
+      limits:
+        memory: 500Mi
   jfbus:
     enabled: false
   jfmelt:
@@ -72,21 +78,125 @@ artifactory:
         name: artifactory-database
         key: url
   access:
+    tomcat:
+      connector:
+        maxThreads: 75
+    javaOpts:
+      other: >
+        -XX:InitialRAMPercentage=20
+        -XX:MaxRAMPercentage=60
+    database:
+      maxOpenConnections: 50
     resources:
       requests:
+        cpu: 500m
         memory: 1536Mi
       limits:
         memory: 2Gi
+    extraEnvironmentVariables:
+      - name: MALLOC_ARENA_MAX
+        value: "2"
+  router:
+    resources:
+      requests:
+        cpu: 200m
+        memory: 500Mi
+      limits:
+        memory: 1Gi
+  metadata:
+    database:
+      maxOpenConnections: 50
+    resources:
+      requests:
+        cpu: 100m
+        memory: 200Mi
+      limits:
+        memory: 1Gi
+  onemodel:
+    resources:
+      requests:
+        cpu: 125m
+        memory: 120Mi
+      limits:
+        memory: 1Gi
+  event:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 50Mi
+      limits:
+        memory: 250Mi
+  observability:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 50Mi
+      limits:
+        memory: 250Mi
+  jfconnect:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 50Mi
+      limits:
+        memory: 250Mi
+  jfconfig:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 600Mi
+      limits:
+        memory: 900Mi
+    extraEnvironmentVariables:
+      - name: MALLOC_ARENA_MAX
+        value: "2"
+  topology:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 600Mi
+      limits:
+        memory: 900Mi
+    extraEnvironmentVariables:
+      - name: MALLOC_ARENA_MAX
+        value: "2"
+  evidence:
+    resources:
+      requests:
+        cpu: 200m
+        memory: 500Mi
+      limits:
+        memory: 1Gi
   artifactory:
     replicaCount: 1
     resources:
       requests:
-        memory: 3Gi
-      limits:
+        cpu: "1"
         memory: 4Gi
+      limits:
+        memory: 5Gi
     javaOpts:
-      xms: "1g"
-      xmx: "2g"
+      other: >
+        -XX:InitialRAMPercentage=40
+        -XX:MaxRAMPercentage=70
+        -Dartifactory.async.corePoolSize=40
+        -Dartifactory.async.poolMaxQueueSize=10000
+        -Dartifactory.http.client.max.total.connections=50
+        -Dartifactory.http.client.max.connections.per.route=50
+        -Dartifactory.access.client.max.connections=75
+        -Dartifactory.metadata.event.operator.threads=3
+        -XX:MaxMetaspaceSize=512m
+        -Djdk.nio.maxCachedBufferSize=262144
+        -XX:MaxDirectMemorySize=256m
+    tomcat:
+      connector:
+        maxThreads: 300
+        extraConfig: 'acceptCount="600" acceptorThreadCount="2" compression="off" connectionLinger="-1" connectionTimeout="120000" enableLookups="false"'
+    database:
+      maxOpenConnections: 50
+    extraEnvironmentVariables:
+      - name: MALLOC_ARENA_MAX
+        value: "2"
     persistence:
       size: 50Gi
       type: s3-storage-v3-direct
