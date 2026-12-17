@@ -12,8 +12,9 @@ and [OpenAPI contract](https://api.development.file-transfer.service.justice.gov
 use the same docs Lambda. It authenticates readers through the
 [Staff Identity DEVL Web registration](https://github.com/ministryofjustice/staff-identity-idam-entra-infra/tree/main/terraform/envs/devl/justice-digital-integration-hub),
 `Integration Hub File Transfer API Docs - Development`, and checks the `Internal.User`
-role. `/docs` is both the UI and the registered sign-in callback. There is no
-`/docs/` route or separate callback route.
+role. `/docs` is the registered sign-in callback. The DEVL configuration uses
+a GET fallback for unmatched paths: the docs Lambda accepts `/docs/` as a UI
+path and returns 404 for paths it does not recognise.
 
 In [the development configuration](application_variables.json), `entra.docs_client_id`
 is the Web app's Application (client) ID, distinct from the upload API audience and
