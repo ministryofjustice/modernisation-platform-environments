@@ -78,6 +78,34 @@ retained temporarily to avoid destructive cleanup during cutover. Their Basic an
 static bearer credentials no longer authorise upload routes. Do not populate them
 as part of OAuth2 onboarding. Documentation credentials remain separate.
 
+## DEVL documentation sign-in: infrastructure first
+
+The [Staff Identity DEVL Web registration](https://github.com/ministryofjustice/staff-identity-idam-entra-infra/tree/main/terraform/envs/devl/justice-digital-integration-hub)
+is `Integration Hub File Transfer API Docs - Development`. The `entra.docs_client_id`
+setting is its **Application (client) ID**, not its object ID, the upload API audience
+or the PoC consumer ID. Its registered callback is
+`https://api.development.file-transfer.service.justice.gov.uk/docs` (no trailing slash).
+
+1. Review the `integration-hub-api-development` component plan before applying.
+   Expect a new docs secret container and `GET /docs/` route, and in-place updates
+   to the docs Lambda configuration and its read policy. Stop on code/filename
+   changes, replacements, deletions or changes outside docs. Applying removes
+   `DOCS_BASIC_AUTH_SECRET_ID` in DEVL: the Basic-auth handler cannot serve the
+   docs between the infrastructure change and deployment of the Entra handler.
+2. Before merging [the application change](https://github.com/ministryofjustice/integration-hub-file-transfer-api/pull/26),
+   an authorised operator must populate `integration-hub-api-file-transfer-api-development-docs-entra`
+   through the approved secrets process. Store one Secrets Manager JSON object:
+   `client_secret` is the **credential value** supplied securely by Staff Identity for
+   the docs Web app; `cookie_key` is a separate Fernet key (32 independently generated
+   random bytes, URL-safe base64 encoded). Keep both values out of Terraform, shell
+   history, logs, tickets and PRs. Terraform manages no secret version. The secret
+   uses the AWS-managed Secrets Manager key; no explicit KMS grant is needed.
+3. Merging the application change deploys the Entra-only handler. Verify an assigned
+   staff member can reach `/docs`, `/docs/` and `/openapi.yaml`; an unassigned user
+   cannot read them, and a docs session alone cannot authorise an upload. The
+   Basic-auth secret and its read permission are retained. To roll back, restore
+   `DOCS_BASIC_AUTH_SECRET_ID` before redeploying the previous handler.
+
 ## Lambda code deployment
 
 Terraform creates the Lambda functions with bootstrap placeholder code from
