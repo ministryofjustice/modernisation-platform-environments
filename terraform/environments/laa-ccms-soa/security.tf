@@ -68,6 +68,18 @@ resource "aws_security_group_rule" "alb_admin_mp_v1_workspaces_ingress_7002" {
   cidr_blocks       = [local.application_data.accounts[local.environment].mp_v1_workspaces_cidr]
 }
 
+# The following ingress rule is added for Azure Virtual Desktop access Users.
+resource "aws_security_group_rule" "alb_admin_azure_virtual_desktop_ingress" {
+  count             = local.environment == "development" ? 1 : 0
+  security_group_id = aws_security_group.alb_admin.id
+  type              = "ingress"
+  description       = "Azure Virtual Desktop user access to SOA Weblogic Admin"
+  protocol          = "TCP"
+  from_port         = 443
+  to_port           = 443
+  cidr_blocks       = [local.application_data.accounts[local.environment].mp_azure_virtual_desktop_cidr]
+}
+
 #-- Tightened: ALB Admin egress restricted to ECS target port only (was 0.0.0.0/0 all-protocols)
 resource "aws_security_group_rule" "alb_admin_egress_ecs_targets" {
   security_group_id = aws_security_group.alb_admin.id
@@ -213,14 +225,14 @@ resource "aws_security_group_rule" "alb_managed_egress_ecs_targets" {
 }
 
 resource "aws_security_group_rule" "alb_managed_egress_managed_http_lb" {
-  count                    = local.alb_80_enabled ? 1 : 0
-  security_group_id        = aws_security_group.alb_managed.id
-  type                     = "egress"
-  description              = "Egress to Application Load Balancer on port 80"
-  protocol                 = "tcp"
-  from_port                = 80
-  to_port                  = 80
-  source_security_group_id = aws_security_group.alb_http_managed[count.index].id
+  count             = local.alb_80_enabled ? 1 : 0
+  security_group_id = aws_security_group.alb_managed.id
+  type              = "egress"
+  description       = "Egress to Application Load Balancer on port 80"
+  protocol          = "tcp"
+  from_port         = 80
+  to_port           = 80
+  cidr_blocks       = [data.aws_subnet.private_subnets_a.cidr_block, data.aws_subnet.private_subnets_b.cidr_block, data.aws_subnet.private_subnets_c.cidr_block]
 }
 
 #--ECS Tasks Admin
@@ -456,14 +468,4 @@ resource "aws_vpc_security_group_ingress_rule" "soa_managed_nlb_managed_http_alb
   from_port                    = 80
   to_port                      = 80
   referenced_security_group_id = aws_security_group.alb_managed.id
-}
-
-resource "aws_vpc_security_group_egress_rule" "soa_managed_http_alb_managed_tg_instance" {
-  for_each          = local.alb_80_enabled ? toset([data.aws_subnet.private_subnets_a.cidr_block, data.aws_subnet.private_subnets_b.cidr_block, data.aws_subnet.private_subnets_c.cidr_block]) : toset([])
-  security_group_id = aws_security_group.alb_http_managed[0].id
-  description       = "managed alb https target group"
-  ip_protocol       = "TCP"
-  from_port         = 7002
-  to_port           = 7002
-  cidr_ipv4         = each.value
 }

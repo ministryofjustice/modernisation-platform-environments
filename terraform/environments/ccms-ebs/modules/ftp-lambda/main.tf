@@ -29,71 +29,6 @@ resource "aws_security_group" "ftp_sg" {
     protocol        = "tcp"
     security_groups = [data.aws_security_group.ec2_sg_ftp.id]
   }
-
-  dynamic "egress" {
-    for_each = contains(["preproduction", "production"], var.env) && var.lambda_name == lower("LAA-ftp-1stlocate-ccms-inbound-${var.env}") ? [1] : []
-
-    content {
-      from_port   = 8022
-      to_port     = 8022
-      protocol    = "tcp"
-      cidr_blocks = [jsondecode(data.aws_secretsmanager_secret_version.secrets["LAA-ftp-1stlocate-ccms-inbound"].secret_string)["HOST_CIDR"]]
-    }
-  }
-
-  dynamic "egress" {
-    for_each = contains(["preproduction", "production"], var.env) && contains([
-      lower("LAA-ftp-xerox-ccms-outbound-${var.env}"),
-      lower("LAA-ftp-xerox-ccms-outbound-peterborough-${var.env}")
-    ], var.lambda_name) ? [1] : []
-
-    content {
-      from_port   = 22
-      to_port     = 22
-      protocol    = "tcp"
-      cidr_blocks = [jsondecode(data.aws_secretsmanager_secret_version.secrets["LAA-ftp-xerox-outbound"].secret_string)["HOST_CIDR"]]
-    }
-  }
-
-  dynamic "egress" {
-    for_each = contains(["preproduction", "production"], var.env) && contains([
-      lower("LAA-ftp-eckoh-inbound-ccms-${var.env}"),
-      lower("LAA-ftp-eckoh-outbound-ccms-${var.env}")
-    ], var.lambda_name) ? [1] : []
-
-    content {
-      from_port   = 22
-      to_port     = 22
-      protocol    = "tcp"
-      cidr_blocks = [jsondecode(data.aws_secretsmanager_secret_version.secrets["LAA-ftp-eckoh-inbound-ccms"].secret_string)["HOST_CIDR"]]
-    }
-  }
-
-  dynamic "egress" {
-    for_each = contains(["preproduction", "production"], var.env) && contains([
-      lower("LAA-ftp-allpay-inbound-ccms-${var.env}"),
-      lower("LAA-ftp-allpay-outbound-ccms-${var.env}")
-    ], var.lambda_name) ? [1] : []
-
-    content {
-      from_port   = 22
-      to_port     = 22
-      protocol    = "tcp"
-      cidr_blocks = [jsondecode(data.aws_secretsmanager_secret_version.secrets["LAA-ftp-allpay-inbound-ccms"].secret_string)["HOST_CIDR"]]
-    }
-  }
-
-  dynamic "egress" {
-    for_each = contains(["preproduction", "production"], var.env) && var.lambda_name == lower("LAA-ftp-rossendales-ccms-inbound-${var.env}") ? [1] : []
-
-    content {
-      from_port   = 22
-      to_port     = 22
-      protocol    = "tcp"
-      cidr_blocks = [jsondecode(data.aws_secretsmanager_secret_version.secrets["LAA-ftp-rossendales-ccms-inbound"].secret_string)["HOST_CIDR"]]
-    }
-  }
-
 }
 
 # Reference FTP EC2 security group
@@ -246,22 +181,4 @@ resource "aws_lambda_permission" "ftp_permission" {
   function_name = aws_lambda_function.ftp_lambda.function_name
   principal     = "events.amazonaws.com"
   source_arn    = aws_cloudwatch_event_rule.ftp_schedule[count.index].arn
-}
-
-locals {
-  # ftp_tp_secret_value = jsondecode(data.aws_secretsmanager_secret_version.ftp_tp_secret_value.secret_string)
-  secret_ids = [
-    "LAA-ftp-allpay-inbound-ccms",
-    "LAA-ftp-rossendales-ccms-inbound",
-    "LAA-ftp-eckoh-inbound-ccms",
-    "LAA-ftp-1stlocate-ccms-inbound",
-    "LAA-ftp-xerox-outbound"
-  ]
-}
-
-# Fetch each secret's current version
-data "aws_secretsmanager_secret_version" "secrets" {
-  for_each = toset(local.secret_ids)
-
-  secret_id = "${each.value}-${var.env}"
 }

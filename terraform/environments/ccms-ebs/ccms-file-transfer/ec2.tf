@@ -37,10 +37,7 @@ resource "aws_launch_template" "ec2-launch-template" {
     }
   }
 
-  user_data = base64encode(templatefile("${path.module}/templates/user-data.sh", {
-    cluster_name       = "${local.sftp_suffix}-cluster"
-    deploy_environment = local.environment
-  }))
+  user_data = base64encode(data.template_file.launch-template.rendered)
 
   tag_specifications {
     resource_type = "instance"

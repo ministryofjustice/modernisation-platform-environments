@@ -195,24 +195,6 @@ resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_ftp_1521_1522" {
   referenced_security_group_id = aws_security_group.ec2_sg_ebsdb.id
 }
 
-resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_ebsdb_21" {
-  security_group_id            = aws_security_group.ec2_sg_ftp.id
-  description                  = "Allow ingress from EBS DB security group on port 21"
-  ip_protocol                  = "tcp"
-  from_port                    = 21
-  to_port                      = 21
-  referenced_security_group_id = aws_security_group.ec2_sg_ebsdb.id
-}
-
-resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_ebsdb_3000_3010" {
-  security_group_id            = aws_security_group.ec2_sg_ftp.id
-  description                  = "Allow ingress from EBS DB security group on ports 3000-3010"
-  ip_protocol                  = "tcp"
-  from_port                    = 3000
-  to_port                      = 3010
-  referenced_security_group_id = aws_security_group.ec2_sg_ebsdb.id
-}
-
 # resource "aws_vpc_security_group_ingress_rule" "ingress_ftp_lambda_allpay_outbound_8022" {
 #   security_group_id            = aws_security_group.ec2_sg_ftp.id
 #   description                  = "Allow ingress from LAA FTP allpay outbound lambda on port 8022"
