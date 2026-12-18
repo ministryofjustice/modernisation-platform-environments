@@ -1,3 +1,12 @@
+data "template_file" "launch-template" {
+  template = file("${path.module}/templates/user-data.sh")
+  vars = {
+    cluster_name       = "${local.sftp_suffix}-cluster"
+    deploy_environment = local.environment
+  }
+}
+
+
 resource "aws_launch_template" "ec2-launch-template" {
   name_prefix   = local.sftp_env_suffix
   image_id      = local.application_data.accounts[local.environment].ami_image_id
@@ -14,7 +23,7 @@ resource "aws_launch_template" "ec2-launch-template" {
 
   network_interfaces {
     associate_public_ip_address = false
-    security_groups             = [aws_security_group.cluster_ec2.id]
+    security_groups = [aws_security_group.cluster_ec2.id]
   }
 
   block_device_mappings {
@@ -28,10 +37,7 @@ resource "aws_launch_template" "ec2-launch-template" {
     }
   }
 
-  user_data = base64encode(templatefile("${path.module}/templates/user-data.sh", {
-    cluster_name       = "${local.sftp_suffix}-cluster"
-    deploy_environment = local.environment
-  }))
+  user_data = base64encode(data.template_file.launch-template.rendered)
 
   tag_specifications {
     resource_type = "instance"
