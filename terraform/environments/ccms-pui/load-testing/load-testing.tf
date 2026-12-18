@@ -5,8 +5,8 @@ locals {
   dlt_admin_secret_exists = contains(data.aws_secretsmanager_secrets.dlt_admin_email.names, local.dlt_admin_secret_name)
   dlt_admin_email         = try(data.aws_secretsmanager_secret_version.dlt_admin_email[0].secret_string, "")
 
-  # The stack waits until someone has put a real address into the secret from the console.
-  dlt_enabled = local.is-development && nonsensitive(can(regex("^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$", local.dlt_admin_email)))
+  # The secret only decides the first create; prevent_destroy on the stack stops a later bad value removing it.
+  dlt_enabled = local.is-development && nonsensitive(can(regex("(?i)^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$", local.dlt_admin_email)))
 }
 
 resource "aws_secretsmanager_secret" "dlt_admin_email" {
@@ -71,7 +71,8 @@ resource "aws_cloudformation_stack" "distributed_load_testing" {
   }
 
   lifecycle {
-    ignore_changes = [parameters["AdminEmail"]]
+    prevent_destroy = true
+    ignore_changes  = [parameters["AdminEmail"]]
   }
 }
 
