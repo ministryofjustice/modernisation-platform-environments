@@ -1300,13 +1300,13 @@ resource "aws_lambda_permission" "count_daily_files_eventbridge_serco" {
   action        = "lambda:InvokeFunction"
   function_name = module.count_daily_files.lambda_function_arn
   principal     = "events.amazonaws.com"
-  source_arn    = module.count_files_eventbridge.eventbridge_rule_arns.crons
+  source_arn = module.count_files_eventbridge["serco_fms"].eventbridge_rule_arns.crons
 }
 
-# resource "aws_lambda_permission" "count_daily_files_eventbridge_allied" {
-#   statement_id  = "AllowcadtExecutionFromEventBridge"
-#   action        = "lambda:InvokeFunction"
-#   function_name = module.count_daily_files.lambda_function_arn
-#   principal     = "events.amazonaws.com"
-#   source_arn    = module.count_files_eventbridge.eventbridge_rule_arns["allied_mdss"].crons
-# }
+resource "aws_lambda_permission" "count_daily_files_eventbridge_allied" {
+  statement_id  = "AllowcadtExecutionFromEventBridge"
+  action        = "lambda:InvokeFunction"
+  function_name = module.count_daily_files.lambda_function_arn
+  principal     = "events.amazonaws.com"
+  source_arn = module.count_files_eventbridge["allied_mdss"].eventbridge_rule_arns.crons
+}
