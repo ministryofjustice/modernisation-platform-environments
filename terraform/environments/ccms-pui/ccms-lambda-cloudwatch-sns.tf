@@ -72,7 +72,7 @@ resource "aws_sns_topic_subscription" "lambda_cloudevent_sns" {
 resource "aws_lambda_layer_version" "lambda_cloudwatch_sns_layer" {
   # filename                 = "lambda/layerV1.zip"
   layer_name               = "${local.application_name}-${local.environment}-cloudwatch-sns-layer"
-  s3_key                   = "lambda_delivery/cloudwatch_sns_layer/layerV1.zip"
+  s3_key                   = "lambda_delivery/cloudwatch_sns_layer/layerV4.zip"
   s3_bucket                = module.s3-bucket-shared.bucket.id
   compatible_runtimes      = ["python3.13"]
   compatible_architectures = ["x86_64"]
@@ -99,7 +99,8 @@ resource "aws_lambda_function" "cloudwatch_sns" {
 
   environment {
     variables = {
-      SECRET_NAME = aws_secretsmanager_secret.pui_secrets.name
+      SECRET_NAME               = aws_secretsmanager_secret.pui_secrets.name
+      INSPECTOR_ALERTS_ENABLED = local.is-development ? "true" : "false"
     }
   }
 
