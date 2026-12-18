@@ -86,7 +86,7 @@ locals {
         properties = {
           full_refresh = { type = "boolean" }
           all_models   = { type = "boolean" }
-          branch_name  = { type = "string" } 
+          branch_name  = { type = "string" }
         }
         required = [
           "full_refresh",
@@ -729,7 +729,7 @@ resource "aws_api_gateway_method_settings" "ops_api_ac_readiness_health" {
 
 output "ac_readiness_health_api_url" {
   description = "Invoke URL for the Acquisitive Crime readiness health endpoint"
-  value = "https://${aws_api_gateway_rest_api.ops_api.id}.execute-api.${data.aws_region.current.name}.amazonaws.com/${local.ops_api_stage_name}/health/acquisitive_crime"
+  value       = "https://${aws_api_gateway_rest_api.ops_api.id}.execute-api.${data.aws_region.current.name}.amazonaws.com/${local.ops_api_stage_name}/health/acquisitive_crime"
 }
 
 # ------------------------------------------------------------------------------

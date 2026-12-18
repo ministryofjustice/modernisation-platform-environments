@@ -41,8 +41,8 @@ resource "aws_cloudwatch_metric_alarm" "low_disk_space_C_volume" {
   threshold           = 5
   treat_missing_data  = "notBreaching"
   alarm_description   = "This metric monitors the amount of free disk space on the instance. If the amount of free disk space falls below 5% for 5 minutes, the alarm will trigger"
-# alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
-  alarm_actions       = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
+  # alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+  alarm_actions = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
   dimensions = {
     InstanceId   = each.key
     instance     = "C:"
@@ -67,8 +67,8 @@ resource "aws_cloudwatch_metric_alarm" "low_disk_space_D_volume" {
   threshold           = 5
   treat_missing_data  = "notBreaching"
   alarm_description   = "This metric monitors the amount of free disk space on the instance. If the amount of free disk space falls below 5% for 5 minutes, the alarm will trigger"
-# alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
-  alarm_actions       = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
+  # alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+  alarm_actions = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
   dimensions = {
     InstanceId   = each.key
     instance     = "D:"
@@ -163,8 +163,8 @@ resource "aws_cloudwatch_metric_alarm" "low_disk_space_EFGH_volumes" {
   threshold           = each.value.threshold
   treat_missing_data  = "notBreaching"
   alarm_description   = "This metric monitors free disk space on ${each.value.volume_letter}: of ${each.value.instance_id}. Alarm triggers below ${each.value.threshold}% for 5 minutes."
-# alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
-  alarm_actions       = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
+  # alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+  alarm_actions = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
 
   dimensions = {
     InstanceId   = each.value.instance_id
@@ -190,8 +190,8 @@ resource "aws_cloudwatch_metric_alarm" "Memory_percentage_Committed_Bytes_In_Use
   threshold           = 90
   treat_missing_data  = "notBreaching"
   alarm_description   = "Triggers if memory usage is continually high for 15 minutes"
-# alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
-  alarm_actions       = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
+  # alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+  alarm_actions = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
   dimensions = {
     InstanceId = each.key
   }
@@ -254,8 +254,8 @@ resource "aws_cloudwatch_metric_alarm" "instance_health_check" {
   threshold           = 1
   treat_missing_data  = "notBreaching"
   alarm_description   = "Instance status checks monitor the software and network configuration of your individual instance. When an instance status check fails, you typically must address the problem yourself: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitoring-system-instance-status-check.html"
-# alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
-  alarm_actions       = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
+  # alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+  alarm_actions = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
   dimensions = {
     InstanceId = each.key
   }
@@ -276,8 +276,8 @@ resource "aws_cloudwatch_metric_alarm" "system_health_check" {
   threshold           = 1
   treat_missing_data  = "notBreaching"
   alarm_description   = "System status checks monitor the AWS systems on which your instance runs. These checks detect underlying problems with your instance that require AWS involvement to repair: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitoring-system-instance-status-check.html"
-# alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
-  alarm_actions       = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
+  # alarm_actions       = [aws_sns_topic.cw_alerts[0].arn]
+  alarm_actions = [aws_sns_topic.cw_std_and_sms_alerts[0].arn]
   dimensions = {
     InstanceId = each.key
   }
