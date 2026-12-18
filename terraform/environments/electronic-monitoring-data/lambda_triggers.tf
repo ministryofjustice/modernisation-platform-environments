@@ -1264,3 +1264,50 @@ resource "aws_lambda_permission" "allow_cadt_trigger_eventbridge" {
   source_arn    = module.daily_cadt_eventbridge.eventbridge_rule_arns.crons
 }
 
+
+# daily trigger for count files
+
+module "count_files_eventbridge" {
+  for_each = tomap({"serco_fms": {"supplier": "serco", "feed": "fms"}, "allied_mdss": {"supplier": "allied", "feed": "mdss"},})
+  source = "terraform-aws-modules/eventbridge/aws"
+
+  create_bus = false
+
+  rules = {
+    crons = {
+      description         = "Every morning at 6am"
+      schedule_expression = "cron(0 6 * * ? *)"
+    }
+  }
+  role_name = "${each.value.supplier}${each.value.feed}EventbridgeRole"
+
+  targets = {
+    crons = [
+      {
+        name  = "count-daily-files-lambda"
+        arn   = module.count_daily_files.lambda_function_arn
+        input = jsonencode({
+          "job"     : "cron-by-rate",
+          "supplier": each.value.supplier
+          "feed": each.value.feed
+        })
+      }
+    ]
+  }
+}
+
+resource "aws_lambda_permission" "count_daily_files_eventbridge_serco" {
+  statement_id  = "AllowSercoFMSCountExecutionFromEventBridge"
+  action        = "lambda:InvokeFunction"
+  function_name = module.count_daily_files.lambda_function_arn
+  principal     = "events.amazonaws.com"
+  source_arn = module.count_files_eventbridge["serco_fms"].eventbridge_rule_arns.crons
+}
+
+resource "aws_lambda_permission" "count_daily_files_eventbridge_allied" {
+  statement_id  = "AllowAlliedMDSSCountExecutionFromEventBridge"
+  action        = "lambda:InvokeFunction"
+  function_name = module.count_daily_files.lambda_function_arn
+  principal     = "events.amazonaws.com"
+  source_arn = module.count_files_eventbridge["allied_mdss"].eventbridge_rule_arns.crons
+}

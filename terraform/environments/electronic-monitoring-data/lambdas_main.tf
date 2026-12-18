@@ -1902,3 +1902,29 @@ module "trigger_cadt_daily_run" {
     TRIGGER_CADT_URL = "https://${module.trigger_cadt_api.api_gateway_id}.execute-api.${data.aws_region.current.name}.amazonaws.com/request/execute"
   }
 }
+
+# ------------------------------------------
+# count_daily_files
+# ------------------------------------------
+
+module "count_daily_files" {
+  source                         = "./modules/lambdas"
+  is_image                       = true
+  function_name                  = "count_daily_files"
+  image_name                     = "count_daily_files"
+  role_name                      = module.count_daily_files_iam_role.name
+  role_arn                       = module.count_daily_files_iam_role.arn
+  memory_size                    = 1024
+  timeout                        = 60
+  reserved_concurrent_executions = 2
+  core_shared_services_id        = local.environment_management.account_ids["core-shared-services-production"]
+  production_dev                 = local.env_name
+  security_group_ids             = [aws_security_group.lambda_generic.id]
+  subnet_ids                     = data.aws_subnets.shared-private.ids
+
+  environment_variables = {
+    MOD_PLAT_ACCOUNT_ALIAS       = terraform.workspace
+    MOD_PLAT_ACCOUNT_NUMBER      = local.env_account_id
+    POWERTOOLS_METRICS_NAMESPACE = "EMD/raw-against-data"
+  }
+}
