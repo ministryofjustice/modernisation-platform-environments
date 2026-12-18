@@ -3,7 +3,7 @@ module "ec2_instance" {
 
   for_each = var.ec2_instances
 
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=PLATOPS-issue-412-add-cpu-options" # v4.2.1
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-ec2-instance?ref=c533f11ab922bcb066992526a6959cb1cf907740" # v4.4.0
 
   providers = {
     aws.core-vpc = aws.core-vpc
