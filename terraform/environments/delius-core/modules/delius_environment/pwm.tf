@@ -1,3 +1,7 @@
+locals {
+  create_mail_manager = contains(["dev", "test"], var.env_name)
+}
+
 module "pwm" {
   source = "../helpers/delius_microservice"
 
@@ -21,29 +25,32 @@ module "pwm" {
   bastion_sg_id = module.bastion_linux.bastion_security_group
 
   ecs_service_ingress_security_group_ids = []
-  ecs_service_egress_security_group_ids = [
-    {
-      ip_protocol = "tcp"
-      port        = 389
-      cidr_ipv4   = var.account_config.shared_vpc_cidr
-    },
-    {
-      ip_protocol = "tcp"
-      port        = 25
-      cidr_ipv4   = "10.180.104.0/22" # https://github.com/ministryofjustice/staff-infrastructure-network-services/blob/main/README.md#smtp-relay-service
-
-    },
-    {
-      ip_protocol = "tcp"
-      port        = 587
-      cidr_ipv4   = "0.0.0.0/0"
-    },
-    {
-      ip_protocol = "tcp"
-      port        = 465
-      cidr_ipv4   = "0.0.0.0/0"
-    }
-  ]
+  ecs_service_egress_security_group_ids = concat(
+    [
+      {
+        ip_protocol = "tcp"
+        port        = 389
+        cidr_ipv4   = var.account_config.shared_vpc_cidr
+      },
+      {
+        ip_protocol = "tcp"
+        port        = 25
+        cidr_ipv4   = "10.180.104.0/22"
+      },
+      {
+        ip_protocol = "tcp"
+        port        = 587
+        cidr_ipv4   = "0.0.0.0/0"
+      }
+    ],
+    local.create_mail_manager ? [] : [
+      {
+        ip_protocol = "tcp"
+        port        = 465
+        cidr_ipv4   = "0.0.0.0/0"
+      }
+    ]
+  )
 
   microservice_lb                    = aws_lb.delius_core_ancillary
   microservice_lb_https_listener_arn = aws_lb_listener.ancillary_https.arn
@@ -79,7 +86,7 @@ module "pwm" {
     "CONFIG_PASSWORD" : nonsensitive(aws_ssm_parameter.delius_core_pwm_config_password.arn),
     "LDAP_PASSWORD" : nonsensitive(aws_ssm_parameter.ldap_admin_password.arn),
     "SECURITY_KEY" : nonsensitive(aws_ssm_parameter.security_key.arn),
-    "SES_JSON" : nonsensitive(aws_ssm_parameter.pwm_ses_smtp_user.arn)
+    "SES_JSON" : local.create_mail_manager ? module.mail_manager[0].smtp_credentials_secret_arn : nonsensitive(aws_ssm_parameter.pwm_ses_smtp_user[0].arn)
   }
 
   container_secrets_env_specific = try(var.delius_microservice_configs.pwm.container_secrets_env_specific, {})
@@ -91,7 +98,7 @@ module "pwm" {
         ldap_user          = nonsensitive(aws_ssm_parameter.ldap_principal.arn)
         pwm_url            = "https://pwm.${var.env_name}.${var.account_config.dns_suffix}"
         email_from_address = "no-reply@${aws_ses_domain_identity.pwm.domain}"
-        email_smtp_address = "email-smtp.eu-west-2.amazonaws.com"
+        email_smtp_address = local.create_mail_manager ? module.mail_manager[0].dns_name : "email-smtp.eu-west-2.amazonaws.com"
       }))
       "JAVA_OPTS"         = "-Xmx${floor(var.delius_microservice_configs.pwm.container_memory * 0.75)}m -Xms${floor(var.delius_microservice_configs.pwm.container_memory * 0.25)}m"
       "JAVA_TOOL_OPTIONS" = "-XX:-UseBASE64Intrinsics"
@@ -224,7 +231,6 @@ resource "aws_ses_domain_identity_verification" "pwm_ses_verification" {
   depends_on = [aws_route53_record.pwm_ses_verification_record]
 }
 
-
 resource "aws_ses_domain_dkim" "pwm" {
   domain = aws_ses_domain_identity.pwm.domain
 }
@@ -251,21 +257,43 @@ resource "aws_route53_record" "pwm_amazonses_dmarc_record" {
 #####################
 # SES SMTP User
 #####################
+moved {
+  from = aws_iam_user.pwm_ses_smtp_user
+  to   = aws_iam_user.pwm_ses_smtp_user[0]
+}
+
+moved {
+  from = aws_iam_access_key.pwm_ses_smtp_user
+  to   = aws_iam_access_key.pwm_ses_smtp_user[0]
+}
+
+moved {
+  from = aws_iam_user_policy.pwm_ses_smtp_user
+  to   = aws_iam_user_policy.pwm_ses_smtp_user[0]
+}
+
+moved {
+  from = aws_ssm_parameter.pwm_ses_smtp
+  to   = aws_ssm_parameter.pwm_ses_smtp[0]
+}
 resource "aws_iam_user" "pwm_ses_smtp_user" {
   #checkov:skip=CKV_AWS_273: "SES SMTP authentication requires IAM user credentials; no human access is granted"
-  name = "${var.env_name}-pwm-smtp-user"
+  count = local.create_mail_manager ? 0 : 1
+  name  = "${var.env_name}-pwm-smtp-user"
 }
 
 resource "aws_iam_access_key" "pwm_ses_smtp_user" {
-  user = aws_iam_user.pwm_ses_smtp_user.name
+  count = local.create_mail_manager ? 0 : 1
+  user  = aws_iam_user.pwm_ses_smtp_user[0].name
 }
 
 resource "aws_iam_user_policy" "pwm_ses_smtp_user" {
   #checkov:skip=CKV_AWS_355: "SES email-sending APIs intentionally use Resource "*" because this dedicated SMTP user must be able to send from any verified SES identity""
   #checkov:skip=CKV_AWS_40: "SES SMTP credentials require an IAM user; this inline policy is intentionally attached directly to the dedicated SMTP user"
   #checkov:skip=CKV_AWS_290: "Resource "*" is required for SES SendEmail and SendRawEmail actions, as they do not support resource-level permissions"
-  name = "${var.env_name}-pwm-ses-smtp-user-policy"
-  user = aws_iam_user.pwm_ses_smtp_user.name
+  count = local.create_mail_manager ? 0 : 1
+  name  = "${var.env_name}-pwm-ses-smtp-user-policy"
+  user  = aws_iam_user.pwm_ses_smtp_user[0].name
 
   policy = jsonencode({
     Version = "2012-10-17",
@@ -284,13 +312,35 @@ resource "aws_iam_user_policy" "pwm_ses_smtp_user" {
 
 resource "aws_ssm_parameter" "pwm_ses_smtp_user" {
   #checkov:skip=CKV_AWS_337: "Standard KMS is fine"
-  name = "/${var.env_name}/pwm/ses_smtp"
-  type = "SecureString"
+  count = local.create_mail_manager ? 0 : 1
+  name  = "/${var.env_name}/pwm/ses_smtp"
+  type  = "SecureString"
   value = jsonencode({
-    user              = aws_iam_user.pwm_ses_smtp_user.name,
-    key               = aws_iam_access_key.pwm_ses_smtp_user.id,
-    secret            = aws_iam_access_key.pwm_ses_smtp_user.secret
-    ses_smtp_user     = aws_iam_access_key.pwm_ses_smtp_user.id
-    ses_smtp_password = aws_iam_access_key.pwm_ses_smtp_user.ses_smtp_password_v4
+    user              = aws_iam_user.pwm_ses_smtp_user[0].name,
+    key               = aws_iam_access_key.pwm_ses_smtp_user[0].id,
+    secret            = aws_iam_access_key.pwm_ses_smtp_user[0].secret
+    ses_smtp_user     = aws_iam_access_key.pwm_ses_smtp_user[0].id
+    ses_smtp_password = aws_iam_access_key.pwm_ses_smtp_user[0].ses_smtp_password_v4
   })
+}
+
+#####################
+# Mail Manager
+#####################
+# Preferred method for creating PWM's SES auth credentials
+module "mail_manager" {
+  count  = local.create_mail_manager ? 1 : 0
+  source = "../helpers/mail_manager"
+
+  providers = {
+    aws                        = aws
+    aws.core-vpc               = aws.core-vpc
+  }
+
+  env_name                = var.env_name
+  vpc_id                  = var.account_config.shared_vpc_id
+  subnet_ids              = var.account_config.ordered_private_subnet_ids
+  route53_inner_zone_name = var.account_config.route53_inner_zone.name
+  route53_inner_zone_id   = var.account_config.route53_inner_zone.zone_id
+  ses_domain_identity_arn = aws_ses_domain_identity.pwm.arn
 }
