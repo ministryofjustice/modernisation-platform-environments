@@ -19,7 +19,7 @@ resource "aws_mailmanager_ingress_point" "pwm" {
 
 resource "aws_mailmanager_traffic_policy" "pwm" {
   name                   = "${var.env_name}-pwm"
-  default_action         = "DENY"
+  default_action         = "ALLOW"
   max_message_size_bytes = 10485760
 }
 
