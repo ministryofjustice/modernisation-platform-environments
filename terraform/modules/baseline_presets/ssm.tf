@@ -361,10 +361,12 @@ locals {
         "KB5143582", # Windows Server 2019 Dec 2026 OOB Cumulative Update (fixes CVE-2026-105519 & IIS2Bleed; supersedes KB5134640)
         "KB5137289", # .NET Framework 3.5 & 4.8 Dec 2026 Security Update (fixes NemesIIS / CVE-2026-142748)
         "KB5137290", # .NET Framework 3.5 & 4.7.2 Dec 2026 Security Update (fixes NemesIIS / CVE-2026-142748)
+        "KB5139772", # .NET Framework 3.5 & 4.8 Dec 2026 Security Update (Windows Server 2019 variant)
         # Windows Server 2022
         "KB5143584", # Windows Server 2022 Dec 2026 OOB Cumulative Update (fixes CVE-2026-105519 & IIS2Bleed / CVE-2026-145705; supersedes KB5133464)
         "KB5137287", # .NET Framework 3.5 & 4.8 Dec 2026 Security Update (fixes NemesIIS / CVE-2026-142748)
         "KB5137284", # .NET Framework 3.5 & 4.8.1 Dec 2026 Security Update (fixes NemesIIS / CVE-2026-142748)
+        "KB5139776", # .NET Framework 3.5 & 4.8 Dec 2026 Security Update (Windows Server 2022 variant)
 
       ]
       description              = "Apply security, bugfixes and service packs to Windows instances"
