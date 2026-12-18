@@ -98,7 +98,7 @@ module "pwm" {
         ldap_user          = nonsensitive(aws_ssm_parameter.ldap_principal.arn)
         pwm_url            = "https://pwm.${var.env_name}.${var.account_config.dns_suffix}"
         email_from_address = "no-reply@${aws_ses_domain_identity.pwm.domain}"
-        email_smtp_address = local.create_mail_manager ? "com.amazonaws.eu-west-2.mail-manager-smtp.auth" : "email-smtp.eu-west-2.amazonaws.com"
+        email_smtp_address = local.create_mail_manager ? module.mail_manager[0].dns_name : "email-smtp.eu-west-2.amazonaws.com"
       }))
       "JAVA_OPTS"         = "-Xmx${floor(var.delius_microservice_configs.pwm.container_memory * 0.75)}m -Xms${floor(var.delius_microservice_configs.pwm.container_memory * 0.25)}m"
       "JAVA_TOOL_OPTIONS" = "-XX:-UseBASE64Intrinsics"
@@ -327,14 +327,20 @@ resource "aws_ssm_parameter" "pwm_ses_smtp_user" {
 #####################
 # Mail Manager
 #####################
-# This is preferred for creating PWM's SES auth credentials as we don't need to manage IAM user access keys
+# Preferred method for creating PWM's SES auth credentials
 module "mail_manager" {
   count  = local.create_mail_manager ? 1 : 0
   source = "../helpers/mail_manager"
 
+  providers = {
+    aws                        = aws
+    aws.core-vpc               = aws.core-vpc
+  }
+
   env_name                = var.env_name
   vpc_id                  = var.account_config.shared_vpc_id
   subnet_ids              = var.account_config.ordered_private_subnet_ids
-  pwm_sg_id               = module.pwm.service_security_group_id
+  route53_inner_zone_name = var.account_config.route53_inner_zone.name
+  route53_inner_zone_id   = var.account_config.route53_inner_zone.zone_id
   ses_domain_identity_arn = aws_ses_domain_identity.pwm.arn
 }

@@ -177,3 +177,12 @@ resource "aws_mailmanager_rule_set" "pwm" {
     }
   }
 }
+
+resource "aws_route53_record" "pwm_mail_manager" {
+  provider = aws.core-vpc
+  zone_id  = var.route53_inner_zone_id
+  name     = "pwm-${var.env_name}-mail-manager.${var.route53_inner_zone_name}"
+  type     = "CNAME"
+  ttl      = 60
+  records  = [aws_mailmanager_ingress_point.pwm.a_record]
+}

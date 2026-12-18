@@ -8,14 +8,19 @@ variable "vpc_id" {
   type        = string
 }
 
-variable "pwm_sg_id" {
-  description = "PWM's ECS task Security Group ID"
-  type        = string
-}
-
 variable "subnet_ids" {
   description = "IDs of the private subnets"
   type        = list(string)
+}
+
+variable "route53_inner_zone_name" {
+  description = "Name of the core services route53 private hosted zone"
+  type        = string
+}
+
+variable "route53_inner_zone_id" {
+  description = "ID of the core services route53 private hosted zone"
+  type        = string
 }
 
 variable "ses_domain_identity_arn" {
