@@ -1297,7 +1297,7 @@ module "count_files_eventbridge" {
 }
 
 resource "aws_lambda_permission" "count_daily_files_eventbridge_serco" {
-  statement_id  = "AllowcadtExecutionFromEventBridge"
+  statement_id  = "AllowSercoFMSCountExecutionFromEventBridge"
   action        = "lambda:InvokeFunction"
   function_name = module.count_daily_files.lambda_function_arn
   principal     = "events.amazonaws.com"
@@ -1305,7 +1305,7 @@ resource "aws_lambda_permission" "count_daily_files_eventbridge_serco" {
 }
 
 resource "aws_lambda_permission" "count_daily_files_eventbridge_allied" {
-  statement_id  = "AllowcadtExecutionFromEventBridge"
+  statement_id  = "AllowAlliedMDSSCountExecutionFromEventBridge"
   action        = "lambda:InvokeFunction"
   function_name = module.count_daily_files.lambda_function_arn
   principal     = "events.amazonaws.com"
