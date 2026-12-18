@@ -233,39 +233,41 @@ resource "aws_lb_listener_rule" "tribunals_lb_rule" {
 
 # Maintenance page - uncomment whenever a maintenance page is needed.
 # Most recently used for the RST-8968 Windows Server 2022 cutover
-# (tribunals-shared instance) production change window.
-resource "aws_lb_listener_rule" "maintenance_page" {
-  count        = local.is-production ? 1 : 0
-  listener_arn = aws_lb_listener.tribunals_lb.arn
-  priority     = 1
+# (tribunals-shared instance) production change window - cutover
+# confirmed healthy (20/20 services, 29/29 target groups), maintenance
+# window closed.
+# resource "aws_lb_listener_rule" "maintenance_page" {
+#   count        = local.is-production ? 1 : 0
+#   listener_arn = aws_lb_listener.tribunals_lb.arn
+#   priority     = 1
 
-  action {
-    type = "fixed-response"
-    fixed_response {
-      content_type = "text/html"
-      message_body = <<EOF
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HMCTS Tribunals System Maintenance</title>
-</head>
-<body style="font-family:Arial,sans-serif;text-align:center;padding:40px;max-width:600px;margin:0 auto">
-    <div style="background:#fff;padding:20px;border-radius:10px">
-        <p>We are currently performing scheduled maintenance to improve our services. We apologize for any inconvenience.</p>
-        <p>Please check back shortly. Thank you for your patience.</p>
-    </div>
-</body>
-</html>
-EOF
-      status_code  = "503"
-    }
-  }
+#   action {
+#     type = "fixed-response"
+#     fixed_response {
+#       content_type = "text/html"
+#       message_body = <<EOF
+# <!DOCTYPE html>
+# <html lang="en">
+# <head>
+#     <meta charset="UTF-8">
+#     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+#     <title>HMCTS Tribunals System Maintenance</title>
+# </head>
+# <body style="font-family:Arial,sans-serif;text-align:center;padding:40px;max-width:600px;margin:0 auto">
+#     <div style="background:#fff;padding:20px;border-radius:10px">
+#         <p>We are currently performing scheduled maintenance to improve our services. We apologize for any inconvenience.</p>
+#         <p>Please check back shortly. Thank you for your patience.</p>
+#     </div>
+# </body>
+# </html>
+# EOF
+#       status_code  = "503"
+#     }
+#   }
 
-  condition {
-    host_header {
-      values = ["*.*"]
-    }
-  }
-}
+#   condition {
+#     host_header {
+#       values = ["*.*"]
+#     }
+#   }
+# }
