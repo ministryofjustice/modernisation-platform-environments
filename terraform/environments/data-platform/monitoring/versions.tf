@@ -9,11 +9,11 @@ terraform {
       source  = "hashicorp/dns"
     }
     external = {
-      version = "~> 2.0"
+      version = "~> 3.6"
       source  = "hashicorp/external"
     }
     grafana = {
-      version = "~> 4.0"
+      version = "~> 5.2"
       source  = "grafana/grafana"
     }
     http = {
@@ -25,7 +25,7 @@ terraform {
       source  = "hashicorp/helm"
     }
     kubernetes = {
-      version = "~> 2.0"
+      version = "~> 3.6"
       source  = "hashicorp/kubernetes"
     }
   }
