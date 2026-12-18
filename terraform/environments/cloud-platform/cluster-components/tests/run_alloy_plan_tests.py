@@ -71,8 +71,11 @@ def check(directory):
         assert len(changes) == additions and all(c["change"]["actions"] == ["create"] for c in changes), changes
 
     for workspace in workspaces:
-        plan(workspace)
-    print(f"Default: 0 changes in all {len(workspaces)} workspaces")
+        plan(workspace, additions=6 if workspace == OCTO else 0)
+    print(f"Committed configuration: 6 creates in {OCTO}, 0 changes in {len(workspaces) - 1} other workspaces")
+    flags.update(pod_logs=False, pod_metrics=False, access_verification="")
+    plan(OCTO)
+    print("OCTO both off: 0 changes")
     for logs, metrics in [(True, False), (False, True), (True, True)]:
         flags.update(pod_logs=logs, pod_metrics=metrics)
         flags.pop("access_verification", None)

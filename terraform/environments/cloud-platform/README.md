@@ -70,8 +70,10 @@ Modernisation Platform
 ### OCTO non-live Grafana Alloy pilot
 
 The standalone Alloy Deployment is independent of ADOT, AMP and Fluent Bit.
-Only `container-platform-octo-nonlive` can opt in. Both switches in
-[`business_units.octo.alloy_pilot.nonlive`](business-units.json) start off.
+Both switches in [`business_units.octo.alloy_pilot.nonlive`](business-units.json)
+are enabled only for `container-platform-octo-nonlive`. Record the
+[pilot access checks](https://github.com/ministryofjustice/observability-platform/issues/367)
+before merging the activation change.
 The destination is the **production** Observability Platform (OP) Grafana
 Cloud stack `mojobservabilityproduction` (`1907875`). The cluster currently
 holds test data. Obtain
