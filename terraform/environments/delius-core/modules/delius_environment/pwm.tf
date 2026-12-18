@@ -98,7 +98,7 @@ module "pwm" {
         ldap_user          = nonsensitive(aws_ssm_parameter.ldap_principal.arn)
         pwm_url            = "https://pwm.${var.env_name}.${var.account_config.dns_suffix}"
         email_from_address = "no-reply@${aws_ses_domain_identity.pwm.domain}"
-        email_smtp_address = local.create_mail_manager ? module.mail_manager[0].dns_name : "email-smtp.eu-west-2.amazonaws.com"
+        email_smtp_address = local.create_mail_manager ? "com.amazonaws.eu-west-2.mail-manager-smtp.auth" : "email-smtp.eu-west-2.amazonaws.com"
       }))
       "JAVA_OPTS"         = "-Xmx${floor(var.delius_microservice_configs.pwm.container_memory * 0.75)}m -Xms${floor(var.delius_microservice_configs.pwm.container_memory * 0.25)}m"
       "JAVA_TOOL_OPTIONS" = "-XX:-UseBASE64Intrinsics"

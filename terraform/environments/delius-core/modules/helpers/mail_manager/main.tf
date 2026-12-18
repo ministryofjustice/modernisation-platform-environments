@@ -6,12 +6,6 @@ resource "aws_mailmanager_ingress_point" "pwm" {
   rule_set_id       = aws_mailmanager_rule_set.pwm.id
   tls_policy        = "REQUIRED"
 
-  network_configuration {
-    private_network_configuration {
-      vpc_endpoint_id = aws_vpc_endpoint.pwm_mail_manager.id
-    }
-  }
-
   ingress_point_configuration {
     secret_arn = aws_secretsmanager_secret.pwm_mail_manager_auth.arn
   }
@@ -182,27 +176,4 @@ resource "aws_mailmanager_rule_set" "pwm" {
       }
     }
   }
-}
-
-resource "aws_security_group" "pwm_mail_manager_vpce" {
-  name        = "${var.env_name}-pwm-mail-manager-vpce"
-  description = "Allow SMTP access to Mail Manager from PWM only"
-  vpc_id      = var.vpc_id
-
-  ingress {
-    description     = "SMTP from PWM ECS tasks"
-    protocol        = "tcp"
-    from_port       = 587
-    to_port         = 587
-    security_groups = [var.pwm_sg_id]
-  }
-}
-
-resource "aws_vpc_endpoint" "pwm_mail_manager" {
-  vpc_id              = var.vpc_id
-  vpc_endpoint_type   = "Interface"
-  service_name        = "com.amazonaws.${data.aws_region.current.region}.mail-manager-smtp.auth"
-  subnet_ids          = var.subnet_ids
-  security_group_ids  = [aws_security_group.pwm_mail_manager_vpce.id]
-  private_dns_enabled = false
 }
