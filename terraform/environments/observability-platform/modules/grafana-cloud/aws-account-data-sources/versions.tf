@@ -2,7 +2,7 @@ terraform {
   required_providers {
     grafana = {
       source  = "grafana/grafana"
-      version = "~> 4.57.0"
+      version = "~> 5.2.0"
     }
   }
   required_version = "~> 1.10"
