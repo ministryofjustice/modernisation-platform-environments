@@ -200,7 +200,6 @@ def process(record, config, store, publish, clock=time.time, remaining_time_ms=N
     # DynamoDB response that still committed EMITTED cannot hide the alarm signal.
     if log is not None:
         log(result)
-    _ensure_time_remaining(remaining_time_ms, AWS_CALL_DEADLINE_RESERVE_MS, "dynamodb.complete")
     store.complete(key)
     return result
 

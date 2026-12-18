@@ -390,6 +390,32 @@ class EmitterWorkerTests(unittest.TestCase):
         self.assertEqual(response, {"batchItemFailures": [{"itemIdentifier": "msg-1"}]})
         self.assertEqual(logs, [{"outcome": "deferred", "remainingRecords": 1}])
 
+    def test_completion_still_attempted_when_deadline_low_after_publish(self):
+        record = sqs_record(file_routed_event(route="investigation", scan_status="UNSUPPORTED"), message_id="msg-1")
+        remaining_ms = 60_000
+
+        def slow_publish(bus, detail):
+            nonlocal remaining_ms
+            self._publish(bus, detail)
+            remaining_ms = AWS_CALL_DEADLINE_RESERVE_MS - 1_000
+
+        logs = []
+        response = process_batch(
+            [record],
+            CONFIG,
+            self.store,
+            slow_publish,
+            clock=lambda: 1_000,
+            remaining_time_ms=lambda: remaining_ms,
+            log=logs.append,
+        )
+
+        self.assertEqual(response, {"batchItemFailures": []})
+        self.assertEqual(logs, [{"outcome": "emitted", "reasonCode": "UNSUPPORTED_SCAN_RESULT"}])
+        self.assertEqual(len(self.published), 1)
+        stored = next(iter(self.table.items.values()))
+        self.assertEqual(stored["status"], "EMITTED")
+
     def test_completion_timeout_still_logs_emitted_before_retry_deduplicates(self):
         class CommitThenTimeoutTable(FakeTable):
             def update_item(self, Key, UpdateExpression, ExpressionAttributeNames, ExpressionAttributeValues):

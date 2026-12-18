@@ -81,7 +81,7 @@ locals {
         metric_name         = "Duration"
         namespace           = "AWS/Lambda"
         period              = 300
-        statistic           = "Average"
+        statistic           = "Maximum"
         threshold           = 50000
       }
       "ingest-oldest-message-age" = {
