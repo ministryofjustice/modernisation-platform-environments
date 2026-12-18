@@ -14,7 +14,7 @@ resource "aws_launch_template" "ec2-launch-template" {
 
   network_interfaces {
     associate_public_ip_address = false
-    security_groups             = [aws_security_group.cluster_ec2.id]
+    security_groups = [aws_security_group.cluster_ec2.id]
   }
 
   block_device_mappings {
@@ -28,10 +28,10 @@ resource "aws_launch_template" "ec2-launch-template" {
     }
   }
 
-  user_data = base64encode(templatefile("${path.module}/templates/user-data.sh", {
+  user_data = base64encode(templatefile("${path.module}/templates/user-data.sh"), {
     cluster_name       = "${local.sftp_suffix}-cluster"
     deploy_environment = local.environment
-  }))
+  })
 
   tag_specifications {
     resource_type = "instance"
