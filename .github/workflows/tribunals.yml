@@ -25,6 +25,11 @@ on:
         options:
           - deploy
           - destroy
+      plan_apply_tfargs:
+        description: 'Optional extra terraform plan/apply args, e.g. -target=<resource address> for a scoped apply.'
+        default: ''
+        required: false
+        type: string
 
 permissions:
   pull-requests: write
@@ -49,6 +54,7 @@ jobs:
       application: "${{ github.workflow }}"
       environment: "${{ matrix.target }}"
       action: "${{ matrix.action }}"
+      plan_apply_tfargs: "${{ inputs.plan_apply_tfargs }}"
     secrets:
       MODERNISATION_PLATFORM_ACCOUNT_ID: ${{ secrets.MODERNISATION_PLATFORM_ACCOUNT_ID }}
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
