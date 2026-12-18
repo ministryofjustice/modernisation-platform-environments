@@ -23,12 +23,12 @@ run "defaults_and_sharing" {
 
   assert {
     condition = (
-      output.accounts["account-a"].pdc_enabled &&
+      !output.accounts["account-a"].pdc_enabled &&
       output.accounts["account-a"].cloudwatch.enabled &&
       !output.accounts["account-a"].xray.enabled &&
       output.accounts["account-a"].amazon_prometheus == null
     )
-    error_message = "An empty account entry should give PDC and CloudWatch only."
+    error_message = "An empty account entry should give CloudWatch only, with PDC opt-in."
   }
 
   assert {

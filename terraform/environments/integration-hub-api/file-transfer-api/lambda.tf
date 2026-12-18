@@ -102,16 +102,23 @@ module "lambda_api_docs" {
   source_path                  = "${local.bootstrap_code_root}/request-docs"
   trigger_on_package_timestamp = false
   ignore_source_code_hash      = true
-  environment_variables = {
+  # Allow for sequential Microsoft discovery, token and signing-key requests.
+  timeout = local.docs_entra_enabled ? 25 : 3
+  environment_variables = local.docs_entra_enabled ? tomap({
+    DOCS_ENTRA_TENANT_ID    = local.entra_tenant_id
+    DOCS_ENTRA_CLIENT_ID    = local.application_configuration.entra.docs_client_id
+    DOCS_ENTRA_REDIRECT_URI = "https://${local.acm_domains.api}/docs"
+    DOCS_ENTRA_SECRET_ID    = aws_secretsmanager_secret.api_docs_entra[0].arn
+    }) : tomap({
     DOCS_BASIC_AUTH_SECRET_ID = module.api_docs_basic_auth_secret.secret_name
-  }
+  })
 
   attach_policy_statements = true
   policy_statements = {
     docs_auth_secret_read = {
       effect    = "Allow"
       actions   = ["secretsmanager:GetSecretValue"]
-      resources = [module.api_docs_basic_auth_secret.secret_arn]
+      resources = concat([module.api_docs_basic_auth_secret.secret_arn], aws_secretsmanager_secret.api_docs_entra[*].arn)
     }
   }
 
