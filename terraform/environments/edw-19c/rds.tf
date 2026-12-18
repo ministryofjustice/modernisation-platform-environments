@@ -8,9 +8,6 @@
 locals {
   # Keep EDW available in non-live for integration testing, including DEV.
   enable_edw_rds = contains(["development", "preproduction"], local.environment)
-
-  # RDS S3 role/bucket used by Data Pump export/import (rdsadmin.rdsadmin_s3_tasks) on DEV and PREPROD.
-  enable_rds_s3_access = contains(["development", "preproduction"], local.environment)
 }
 
 resource "random_password" "rds_password_new" {
@@ -230,16 +227,4 @@ resource "aws_db_instance" "edw_rds_instance" {
     create = "60m"
     delete = "2h"
   }
-}
-
-##################################################################################################################
-### EDW RDS INSTANCE Role Association - Preproduction environment
-##################################################################################################################
-
-resource "aws_db_instance_role_association" "edw_rds_instance_role_association" {
-  count = local.enable_rds_s3_access ? 1 : 0
-
-  db_instance_identifier = aws_db_instance.edw_rds_instance[0].identifier
-  role_arn               = aws_iam_role.rds_s3_access_role[0].arn
-  feature_name           = "S3_INTEGRATION"
 }
