@@ -118,7 +118,8 @@ module "data_claims_dms" {
   db                         = "data-claims"
   slack_webhook_secret_id    = aws_secretsmanager_secret.slack_webhook_dms.id
   output_key_prefix          = "data_claims"
-  output_bucket              = module.data_lake_buckets["raw"].bucket.id
+  # output_bucket              = module.data_lake_buckets["raw"].bucket.id
+  output_bucket              = "laa-data-factory-raw-${data.aws_caller_identity.current.account_id}-eu-west-2-an"
   output_bucket_kms_key_arn  = aws_kms_key.data_lake_kms_key.arn
   validation_sqs_kms_key_arn = aws_kms_key.data_lake_kms_key.arn
 

@@ -1,6 +1,6 @@
 locals {
   name      = "laa-data-factory"
-  databases = ["aws-athena-query-results", "raw", "processedraw", "staging", "intermediate", "datamarts", "derived", "pda-raw"]
+  databases = ["aws-athena-query-results", "raw", "processedraw", "pda-raw", "stg_data_claims", "stg_provider_details_api", "controlled_claims_int", "controlled_claims_datamarts", "controlled_claims_derived", "sabc_raw", "sabc_processedraw", "stg_sabc", "sabc_int", "sabc_datamarts", "sabc_derived"]
   environments = {
     development = {
       lakeformation_admins = [
@@ -188,7 +188,8 @@ module "data_lake_buckets" {
   log_buckets              = local.access_log_destination
   log_prefix               = "${each.key}/"
 
-  bucket_prefix       = each.key == "aws-athena-query-results" ? "aws-athena-query-results" : "${local.name}-${each.key}"
+  bucket_prefix       = each.key == "aws-athena-query-results" ? each.key : (contains(["raw", "processedraw"], each.key) ? "${local.name}-${each.key}" : replace(each.key, "_", "-"))
+
   bucket_namespace    = "account-regional"
   versioning_enabled  = false
   ownership_controls  = "BucketOwnerEnforced"
