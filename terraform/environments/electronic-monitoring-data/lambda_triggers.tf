@@ -1288,7 +1288,7 @@ module "count_files_eventbridge" {
         input = jsonencode({
           "job"     : "cron-by-rate",
           "supplier": each.value.supplier
-          "feed": each.value.feeds
+          "feed": each.value.feed
         })
       }
     ]
