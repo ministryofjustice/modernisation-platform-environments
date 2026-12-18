@@ -116,7 +116,7 @@ resource "aws_kms_key" "pwm_mail_manager" {
 }
 
 resource "aws_secretsmanager_secret" "pwm_smtp" {
-  name = "/${var.env_name}/pwm/ses-smtp"
+  name = "/${var.env_name}/pwm/mail-manager-smtp"
 }
 
 resource "aws_secretsmanager_secret_version" "pwm_smtp" {
