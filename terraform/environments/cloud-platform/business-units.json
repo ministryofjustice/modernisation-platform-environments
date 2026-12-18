@@ -10,6 +10,13 @@
         "live": true,
         "nonlive": true
       },
+      "alloy_pilot": {
+        "nonlive": {
+          "pod_logs": false,
+          "pod_metrics": false,
+          "access_verification": ""
+        }
+      },
       "grafana_enabled": {
         "live": true,
         "nonlive": true

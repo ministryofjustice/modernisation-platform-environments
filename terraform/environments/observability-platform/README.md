@@ -41,6 +41,9 @@ If rotation fails, follow
 | `grafana-cloud-sso.tf` | GitHub SSO, tenant teams and folders, and platform team query access. |
 | `grafana-cloud-data-sources.tf` | GitHub and per-account AWS data sources. |
 | `grafana-cloud-cloudwatch.tf` | Pilot CloudWatch role for the Observability Platform account. |
+| `grafana-cloud-cp3-ingest.tf` | Production write policy, encrypted secret and [automatic first issuance](docs/grafana-cloud/overview.md#octo-alloy-first-issuance) for the [OCTO non-live Alloy pilot](../cloud-platform/README.md#octo-non-live-grafana-alloy-pilot). |
+| `grafana-cloud-cp3-access.tf` | Production Loki and customer Mimir permissions, GitHub team sync and label-based access control (LBAC) on `cp3-logs` and `cp3-metrics`. Review [source dependencies](docs/grafana-cloud/overview.md#before-approving-production-access-changes) before approval. |
+| `grafana-cloud-cp3-readers.tf` | Automatic first reader connections after permissions and LBAC checks. Follow the [pre-collection checks](docs/grafana-cloud/overview.md#pre-collection-access-checks) before enabling either signal. |
 | `grafana-cloud-git-sync.tf` | Git Sync of dashboards. |
 | `grafana-cloud-pdc-*.tf` | Private Data Source Connect networks, token rotation and the rotator Lambda. |
 
@@ -65,6 +68,7 @@ Documentation:
   - `delete-contact-point.sh`: removes an AMG contact point from the
     notification policy tree, then deletes it.
   - `bootstrap-pdc-secret.py`: the PDC first-token bootstrap.
+  - `bootstrap-cp3-grafana.py`: first issuance only for the OCTO Alloy writer and the production Loki and Mimir readers.
   - `check-pdc-readiness.sh`: read-only PDC readiness checks.
 
 Identity Centre groups are resolved by display name using `ListGroups`, as the
@@ -89,3 +93,16 @@ done
 
 The same workflow plans both environments on pull requests and applies them
 from `main`.
+
+### Local CP3 bootstrap and access checks
+
+Before changing a bootstrap or CP3 Grafana access, run these checks locally
+from `terraform/environments/observability-platform`. They do not run in CI.
+Initialise the provider cache once; the tests run offline using disposable
+Terraform roots, mock providers and synthetic credentials.
+
+```bash
+terraform init -backend=false
+python3 -u tests/run_cp3_ingest_tests.py
+python3 -u tests/run_cp3_access_tests.py
+```
