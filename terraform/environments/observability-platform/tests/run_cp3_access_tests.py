@@ -15,7 +15,8 @@ OP = "observability-platform"
 READERS = {ENGINEERS: 11, APPLICATION: 12}
 TEAMS = READERS | {OP: 13}
 ADMIN = {"builtInRole": "Admin", "permission": "Admin"}
-QUERY = [{"teamId": team, "permission": "Query", "isManaged": True, "isInherited": False} for team in READERS.values()]
+QUERY = [{"teamId": team, "permission": "Query", "isManaged": True, "isInherited": False, "isServiceAccount": False}
+         for team in READERS.values()]
 LOGS = "cp3-logs"
 METRICS = "cp3-metrics"
 USAGE = "grafanacloud-usage"
@@ -40,18 +41,18 @@ CLUSTERS = sorted(json.loads((ROOT.parent / "cloud-platform/accounts.json").read
     "cloud-platform-development", "cloud-platform-preproduction", "cloud-platform-nonlive", "cloud-platform-live",
 ])
 LOG_RULES = {
-    f"uid-{ENGINEERS}": ['{cluster=~"' + "|".join(CLUSTERS) + '",namespace=~".+",namespace!="grafana-alloy",is_alloy="false"}'],
-    f"uid-{APPLICATION}": ['{cluster="container-platform-octo-nonlive",namespace="jake-hello-world-dev",is_alloy="false"}'],
-    f"uid-{OP}": ['{cluster=~".+"}'],
+    f"uid-{ENGINEERS}": ['{ cluster=~"' + "|".join(CLUSTERS) + '",namespace=~".+",namespace!="grafana-alloy",is_alloy="false" }'],
+    f"uid-{APPLICATION}": ['{ cluster="container-platform-octo-nonlive",namespace="jake-hello-world-dev",is_alloy="false" }'],
+    f"uid-{OP}": ['{ cluster=~".+" }'],
 }
 METRIC_RULES = {
-    f"uid-{ENGINEERS}": ['{cluster=~"' + "|".join(CLUSTERS) + '",' + matcher + '}' for matcher in (
+    f"uid-{ENGINEERS}": ['{ cluster=~"' + "|".join(CLUSTERS) + '",' + matcher + ' }' for matcher in (
         'namespace=~".+",namespace!="grafana-alloy"',
         'namespace="",__name__="kube_node_status_condition",node=~".+"',
         'namespace="",__name__="kube_persistentvolume_status_phase",persistentvolume=~".+"',
     )],
-    f"uid-{APPLICATION}": ['{cluster="container-platform-octo-nonlive",namespace="jake-hello-world-dev"}'],
-    f"uid-{OP}": ['{__name__=~".+"}'],
+    f"uid-{APPLICATION}": ['{ cluster="container-platform-octo-nonlive",namespace="jake-hello-world-dev" }'],
+    f"uid-{OP}": ['{ __name__=~".+" }'],
 }
 RULES = {LOGS: LOG_RULES, METRICS: METRIC_RULES}
 EXPECTED_RUNS = {
@@ -61,6 +62,8 @@ EXPECTED_RUNS = {
     "ml_customer_alias", "ml_wrong_endpoint", "ml_wrong_stack", "ml_wrong_name", "ml_changed_flag",
     "missing_metric_rule", "changed_metric_rule", "metrics_disconnected", "prom_viewer", "other_prom",
     "metrics_inherited", "metrics_extra_team",
+    "missing_team", "duplicate_team", "unknown_app", "app_actions_added", "app_actions_removed", "app_permission",
+    "app_login", "app_role", "managed_app", "inherited_app", "fixed_role", "duplicate_app",
 }
 
 
@@ -105,25 +108,49 @@ locals {
 
 
 def lbac_response(grants):
-    # Grafana pads the inside of each selector's braces on read-back.
-    rules = [
-        {"teamUid": uid, "rules": ["{ " + selector[1:-1] + " }" for selector in selectors]}
-        for uid, selectors in grants.items()
-    ]
+    rules = [{"teamUid": uid, "rules": selectors} for uid, selectors in grants.items()]
+    # Also exercise compact read-back and the alternative spelling of teamUid.
+    rules[0]["rules"] = ["{" + selector[1:-1].strip() + "}" for selector in rules[0]["rules"]]
     rules[0]["teamUId"] = rules[0].pop("teamUid")
     return {"rules": rules}
 
 
+def app_grant(app, *extra_actions, permission="Query"):
+    return {
+        "isServiceAccount": True, "isManaged": False, "isInherited": False,
+        "roleName": f"extsvc:{app}:permissions", "userLogin": f"sa-1-extsvc-{app}",
+        "permission": permission, "actions": ["datasources:read", "datasources:query", *extra_actions],
+    }
+
+
 def scenarios():
+    ml = app_grant("grafana-ml-app", "datasources:write", "datasources:delete", permission="Edit")
+    admin = [
+        ADMIN, ml,
+        app_grant("grafana-asserts-app"),
+        app_grant("grafana-agento11y-app"),
+        app_grant("grafana-slo-app", "datasources:write"),
+        app_grant("grafana-llm-app", "datasources:write"),
+        app_grant("grafana-assistant-app", "datasources:write", "datasources.permissions:read", "datasources.permissions:write"),
+        app_grant("synthetic-monitoring-datasource"),
+        app_grant("grafana-sigil-app", "datasources:read"),  # Repeated actions count once.
+        app_grant("grafana-irm-app", "datasources.caching:read"),
+    ]
+    readers = [*admin, *QUERY]
+
+    def changed_ml(**changes):
+        return [grant | changes if grant is ml else grant for grant in readers]
+
     responses = {
         "gc_cp3_inventory[0]": INVENTORY,
         **{f'gc_cp3_prometheus["{uid}"]': value for uid, value in PROM.items()},
-        **{f'gc_cp3_access["{uid}"]': [ADMIN] for uid in ("grafanacloud-logs", "other-logs", CUSTOMER, "other-prom")},
+        **{f'gc_cp3_access["{uid}"]': admin for uid in ("grafanacloud-logs", "other-logs", "other-prom")},
+        f'gc_cp3_access["{CUSTOMER}"]': [*admin, app_grant("grafana-knowledgegraph-datasource")],
     }
     for source_uid, grants in RULES.items():
         responses[f'gc_cp3_rules["{source_uid}"]'] = lbac_response(grants)
         responses[f'gc_cp3_connected["{source_uid}"]'] = {"secureJsonFields": {"basicAuthPassword": True}}
-        responses[f'gc_cp3_access["{source_uid}"]'] = [ADMIN, *QUERY]
+        responses[f'gc_cp3_access["{source_uid}"]'] = readers
     source = """
 mock_provider "grafana" { alias = "stack" }
 mock_provider "grafana" { alias = "cloud" }
@@ -175,9 +202,9 @@ run "production" {}
     source += 'run "reconcile" {\n  command = plan\n' + override("gc_cp3_inventory[0]", connected) + '}\n'
     source += 'run "ml_customer_alias" {\n  command = plan\n'
     source += override('gc_cp3_prometheus["grafanacloud-ml-metrics"]', PROM[ML] | {"basicAuthUser": "456"}) + '}\n'
-    viewer = [ADMIN, {"builtInRole": "Viewer", "permission": "Query"}]
-    inherited = [ADMIN, *QUERY, {"isInherited": True, "permission": "Query"}]
-    unexpected = [ADMIN, *QUERY, QUERY[0] | {"teamId": 42}]
+    viewer = [*admin, {"builtInRole": "Viewer", "permission": "Query"}]
+    inherited = [*readers, {"isInherited": True, "permission": "Query"}]
+    unexpected = [*readers, QUERY[0] | {"teamId": 42}]
     unrelated = "https://other.example.invalid/api/prom"
     engineer_rules = METRIC_RULES[f"uid-{ENGINEERS}"].copy()
     engineer_rules[1] = engineer_rules[1].replace('namespace=""', 'namespace=" "')
@@ -187,9 +214,21 @@ run "production" {}
         ("missing_team_rule", 'gc_cp3_rules["cp3-logs"]', {"rules": []}),
         ("disconnected_after_update", 'gc_cp3_connected["cp3-logs"]', {"secureJsonFields": {}}),
         ("viewer", 'gc_cp3_access["grafanacloud-logs"]', viewer),
-        ("other_source", 'gc_cp3_access["other-logs"]', [ADMIN, *QUERY]),
+        ("other_source", 'gc_cp3_access["other-logs"]', readers),
         ("inherited", 'gc_cp3_access["cp3-logs"]', inherited),
         ("extra_team", 'gc_cp3_access["cp3-logs"]', unexpected),
+        ("missing_team", 'gc_cp3_access["cp3-logs"]', [*admin, QUERY[0]]),
+        ("duplicate_team", 'gc_cp3_access["cp3-logs"]', [*readers, QUERY[0]]),
+        ("unknown_app", 'gc_cp3_access["other-prom"]', [*admin, app_grant("unreviewed-app")]),
+        ("app_actions_added", 'gc_cp3_access["cp3-logs"]', changed_ml(actions=[*ml["actions"], "datasources.permissions:write"])),
+        ("app_actions_removed", 'gc_cp3_access["cp3-logs"]', changed_ml(actions=ml["actions"][:-1])),
+        ("app_permission", 'gc_cp3_access["cp3-logs"]', changed_ml(permission="Query")),
+        ("app_login", 'gc_cp3_access["cp3-logs"]', changed_ml(userLogin="sa-1-extsvc-grafana-slo-app")),
+        ("app_role", 'gc_cp3_access["cp3-logs"]', changed_ml(roleName="extsvc:grafana-ml-app:other")),
+        ("managed_app", 'gc_cp3_access["cp3-logs"]', changed_ml(isManaged=True)),
+        ("inherited_app", 'gc_cp3_access["cp3-logs"]', changed_ml(isInherited=True)),
+        ("fixed_role", 'gc_cp3_access["cp3-logs"]', changed_ml(isServiceAccount=False)),
+        ("duplicate_app", 'gc_cp3_access["cp3-metrics"]', [*readers, ml]),
         ("missing_mimir", "gc_cp3_inventory[0]", [s for s in INVENTORY if s["uid"] != CUSTOMER]),
         ("missing_usage", "gc_cp3_inventory[0]", [s for s in INVENTORY if s["uid"] != USAGE]),
         ("usage_points_to_customer", 'gc_cp3_prometheus["grafanacloud-usage"]', PROM[USAGE] | {"basicAuthUser": "456"}),
@@ -204,7 +243,7 @@ run "production" {}
         ("changed_metric_rule", 'gc_cp3_rules["cp3-metrics"]', lbac_response(changed_metrics)),
         ("metrics_disconnected", 'gc_cp3_connected["cp3-metrics"]', {"secureJsonFields": {}}),
         ("prom_viewer", 'gc_cp3_access["grafanacloud-prom"]', viewer),
-        ("other_prom", 'gc_cp3_access["other-prom"]', [ADMIN, *QUERY]),
+        ("other_prom", 'gc_cp3_access["other-prom"]', readers),
         ("metrics_inherited", 'gc_cp3_access["cp3-metrics"]', inherited),
         ("metrics_extra_team", 'gc_cp3_access["cp3-metrics"]', unexpected),
     ]:
@@ -269,7 +308,7 @@ def check_visibility(rules, uid):
                 return re.fullmatch(value, actual) is not None
             return (value == actual) == (operator == "=")
 
-        return any(all(matches(item) for item in selector[1:-1].split(","))
+        return any(all(matches(item) for item in selector[1:-1].strip().split(","))
                    for team in teams for selector in rules[f"uid-{team}"])
 
     for cluster in CLUSTERS:

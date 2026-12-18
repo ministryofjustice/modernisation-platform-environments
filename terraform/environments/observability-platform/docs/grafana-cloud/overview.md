@@ -159,8 +159,8 @@ The repository is not a complete inventory of hosted resources.
 
 | Source | Treatment and dependency |
 | --- | --- |
-| Cloud-provisioned Loki and any other Loki UID except `cp3-logs` | Admin-only. Existing non-Admin queries against these UIDs lose access. |
-| `grafanacloud-prom` and any customer Mimir aliases except `cp3-metrics` | Admin-only. The authenticated `prometheus_user_id` identifies customer sources regardless of URL. The read-only default uses a London internal NLB rather than the public `prometheus_remote_endpoint`. Record URLs as evidence, not as customer identity. Plan addresses enumerate protected UIDs. |
+| Cloud-provisioned Loki and any other Loki UID except `cp3-logs` | Admin-only for users. Existing non-Admin users lose access to these UIDs. |
+| `grafanacloud-prom` and any customer Mimir aliases except `cp3-metrics` | Admin-only for users. The authenticated `prometheus_user_id` identifies customer sources regardless of URL. The read-only default uses a London internal NLB rather than the public `prometheus_remote_endpoint`. Record URLs as evidence, not as customer identity. Plan addresses enumerate protected UIDs. |
 | `grafanacloud-usage` | Separate Cloud usage metrics. The [PDC rotator](pdc-token-rotation.md#manual-credentials-after-apply) needs its existing Query grant for `grafanacloud_grafana_pdc_connected_agents`. Do not manage its permissions here. Require the read-only Cloud UID and name, Grafana Cloud HTTPS endpoint, basic auth and a distinct numeric tenant. |
 | `grafanacloud-ml-metrics` | The editable (`readOnly=false`) forecasting proxy uses the regional `/machine-learning/predict` endpoint and stack ID, not the customer Mimir tenant. Preserve grants only for the verified UID, name, flag, proxy, endpoint and identity. A confirmed customer alias is restricted even with this UID. |
 | `<account>-amp` and Amazon Managed Grafana | The `grafana-amazonprometheus-datasource` plugin uses AWS workspaces, not customer Mimir. AMG dashboards are on a separate stack. Both are unchanged. |
@@ -170,6 +170,14 @@ the source details, not a name alone. A missing, ambiguous or differently
 formatted usage tenant, a repointed PDC source or an unknown non-customer backend
 requires review, not a blanket exception. Confirm the PDC service account
 can still query usage and that the usage source cannot return CP3 canaries.
+
+**Grafana-managed apps bypass team LBAC.** Ten app service accounts have
+fixed roles that can query CP3 and Admin-only sources without team filtering.
+ML has Edit access and Assistant can change data source permissions.
+Before collection, OP must review any use of CP3 data by ML, SLO, Asserts,
+Assistant/LLM, IRM or other apps. Terraform checks each app's role, login,
+permission and actions. A new, changed or duplicate app grant stops the
+apply until reviewed.
 
 **No forecast or outlier jobs over CP3 metrics without OP review.**
 [Grafana forecasts](https://grafana.com/docs/grafana-cloud/ai-tools/machine-learning/forecasting/query-and-alerting/)
@@ -210,7 +218,7 @@ Their only explicit
 Query grants are the two non-Admin reader teams, **after** checking the exact
 LBAC rules: a user with Query but no matching team rule could read everything.
 Grafana unions the rules of a user's teams, even for Admins. The synced OP
-team has `{cluster=~".+"}` for collector logs and `{__name__=~".+"}` for
+team has `{ cluster=~".+" }` for collector logs and `{ __name__=~".+" }` for
 all named metrics even when an Admin is also an engineer. Use the Admin-only
 fallback for logs without `cluster`. Non-Admin log grants require
 `is_alloy="false"`. Engineers' namespaced metrics require a non-empty namespace
@@ -233,7 +241,8 @@ API compatibility and restrictions on read-only sources in production.
 OP must verify every Loki and Prometheus UID, permissions, team membership,
 both sets of rules and all three credential metadata checks above. Include
 default and newly added sources; resolve any unexpected direct, inherited
-or wildcard grants. Check that no other non-Admin route can query these logs.
+or wildcard grants. Check for non-Admin access beyond the two reader teams
+and reviewed Grafana app accounts.
 
 1. Using an OP-controlled, approved test sender and write path, publish only
    non-sensitive canary lines and synthetic metric samples, never pod data.

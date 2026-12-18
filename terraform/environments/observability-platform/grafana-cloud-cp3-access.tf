@@ -23,9 +23,9 @@ locals {
       user  = tostring(grafana_cloud_stack.observability_platform.logs_user_id)
       scope = "logs:read"
       rules = {
-        cloud-platform-engineers        = ["{${local.gc_cp3_engineering},namespace=~\".+\",namespace!=\"grafana-alloy\",is_alloy=\"false\"}"]
-        test-webops                     = ["{${local.gc_cp3_application},is_alloy=\"false\"}"]
-        (local.gc_platform_github_team) = ["{cluster=~\".+\"}"]
+        cloud-platform-engineers        = ["{ ${local.gc_cp3_engineering},namespace=~\".+\",namespace!=\"grafana-alloy\",is_alloy=\"false\" }"]
+        test-webops                     = ["{ ${local.gc_cp3_application},is_alloy=\"false\" }"]
+        (local.gc_platform_github_team) = ["{ cluster=~\".+\" }"]
       }
     }
     cp3-metrics = {
@@ -36,12 +36,12 @@ locals {
       rules = {
         # An exclusion alone admits any series without a namespace, including malformed pod metrics.
         cloud-platform-engineers = [
-          "{${local.gc_cp3_engineering},namespace=~\".+\",namespace!=\"grafana-alloy\"}",
-          "{${local.gc_cp3_engineering},namespace=\"\",__name__=\"kube_node_status_condition\",node=~\".+\"}",
-          "{${local.gc_cp3_engineering},namespace=\"\",__name__=\"kube_persistentvolume_status_phase\",persistentvolume=~\".+\"}",
+          "{ ${local.gc_cp3_engineering},namespace=~\".+\",namespace!=\"grafana-alloy\" }",
+          "{ ${local.gc_cp3_engineering},namespace=\"\",__name__=\"kube_node_status_condition\",node=~\".+\" }",
+          "{ ${local.gc_cp3_engineering},namespace=\"\",__name__=\"kube_persistentvolume_status_phase\",persistentvolume=~\".+\" }",
         ]
-        test-webops                     = ["{${local.gc_cp3_application}}"]
-        (local.gc_platform_github_team) = ["{__name__=~\".+\"}"]
+        test-webops                     = ["{ ${local.gc_cp3_application} }"]
+        (local.gc_platform_github_team) = ["{ __name__=~\".+\" }"]
       }
     }
   } : {}
@@ -264,6 +264,39 @@ resource "grafana_data_source_permission" "cp3_query" {
   depends_on = [data.http.gc_cp3_rules]
 }
 
+locals {
+  # Grafana Cloud apps have fixed roles outside the provider's managed grants and team LBAC.
+  gc_cp3_app_query = { permission = "Query", actions = ["datasources:query", "datasources:read"] }
+  gc_cp3_app_write = { permission = "Query", actions = concat(local.gc_cp3_app_query.actions, ["datasources:write"]) }
+  gc_cp3_app_roles = {
+    for app, grant in {
+      grafana-agento11y-app             = local.gc_cp3_app_query
+      grafana-asserts-app               = local.gc_cp3_app_query
+      grafana-knowledgegraph-datasource = local.gc_cp3_app_query
+      grafana-sigil-app                 = local.gc_cp3_app_query
+      synthetic-monitoring-datasource   = local.gc_cp3_app_query
+      grafana-llm-app                   = local.gc_cp3_app_write
+      grafana-slo-app                   = local.gc_cp3_app_write
+      grafana-assistant-app = {
+        permission = "Query"
+        actions    = concat(local.gc_cp3_app_write.actions, ["datasources.permissions:read", "datasources.permissions:write"])
+      }
+      grafana-irm-app = {
+        permission = "Query"
+        actions    = concat(local.gc_cp3_app_query.actions, ["datasources.caching:read"])
+      }
+      grafana-ml-app = {
+        permission = "Edit"
+        actions    = concat(local.gc_cp3_app_write.actions, ["datasources:delete"])
+      }
+      } : "extsvc:${app}:permissions" => {
+      userLogin  = "sa-1-extsvc-${app}"
+      permission = grant.permission
+      actions    = toset(grant.actions)
+    }
+  }
+}
+
 # The provider ignores fixed and inherited grants. Reject unexpected effective readers too.
 data "http" "gc_cp3_access" {
   for_each = merge(local.gc_cp3_admin_sources, { for uid, source in local.gc_cp3_sources : uid => source.type })
@@ -274,12 +307,25 @@ data "http" "gc_cp3_access" {
 
   lifecycle {
     postcondition {
-      condition = self.status_code == 200 && sort([
-        for grant in jsondecode(self.response_body) :
-        try(grant.isManaged && !grant.isInherited && grant.permission == "Query" ? tostring(grant.teamId) : "unexpected", "unexpected")
-        if try(grant.builtInRole, "") != "Admin"
-      ]) == sort([for team in local.gc_cp3_readers : tostring(team.team_id) if contains(keys(local.gc_cp3_sources), each.key)])
-      error_message = "Unexpected access on ${each.key}. Resolve inherited or custom roles before enabling collection."
+      condition = self.status_code == 200 && try(
+        sort([
+          for grant in jsondecode(self.response_body) :
+          grant.isManaged == true && grant.isInherited == false && grant.permission == "Query" ? tostring(grant.teamId) : "unexpected"
+          if try(grant.builtInRole, "") != "Admin" && try(grant.isServiceAccount, false) != true
+        ]) == sort([for team in local.gc_cp3_readers : tostring(team.team_id) if contains(keys(local.gc_cp3_sources), each.key)]) &&
+        # Apps can be absent. Keying by role rejects duplicates; an unknown role fails the lookup.
+        alltrue(values({
+          for grant in jsondecode(self.response_body) : grant.roleName => (
+            grant.isManaged == false && grant.isInherited == false && {
+              userLogin  = grant.userLogin
+              permission = grant.permission
+              actions    = toset(grant.actions)
+            } == local.gc_cp3_app_roles[grant.roleName]
+          ) if try(grant.builtInRole, "") != "Admin" && try(grant.isServiceAccount, false) == true
+        })),
+        false
+      )
+      error_message = "Unexpected access on ${each.key}. Review team grants, inherited roles and Grafana app permissions before enabling collection."
     }
   }
 }
