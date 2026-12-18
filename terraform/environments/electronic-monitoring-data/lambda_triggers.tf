@@ -1279,6 +1279,7 @@ module "count_files_eventbridge" {
       schedule_expression = "cron(0 6 * * ? *)"
     }
   }
+  role_name = "${each.value.supplier}${each.value.feed}EventbridgeRole"
 
   targets = {
     crons = [

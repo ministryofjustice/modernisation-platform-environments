@@ -4970,7 +4970,7 @@ module "count_daily_files_iam_role" {
         "sts:AssumeRole",
       ]
       principals = [{
-        type = "Service"
+        type = "Service",
         identifiers = ["lambda.amazonaws.com"]
     }]
     }
