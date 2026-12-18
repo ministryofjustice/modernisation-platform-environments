@@ -4,8 +4,8 @@ locals {
   resources = {
     for pair in setproduct(toset(var.extra_arns), var.data_bucket_lf_resources) :
     "${pair[0]}-${pair[1]}" => {
-        arn       = pair[0]
-        resources = pair[1]
+      arn       = pair[0]
+      resources = pair[1]
     }
   }
 }
@@ -55,19 +55,19 @@ resource "aws_lakeformation_permissions" "de_s3_bucket_permissions" {
   permissions = ["DATA_LOCATION_ACCESS"]
   principal   = each.value.arn
   data_location {
-    arn =   each.value.resource
+    arn = each.value.resource
   }
 }
 
 resource "aws_lakeformation_permissions" "s3_bucket_permissions" {
-  for_each = var.data_bucket_lf_resources
+  for_each  = var.data_bucket_lf_resources
   principal = var.role_arn
 
   permissions                   = ["DATA_LOCATION_ACCESS"]
   permissions_with_grant_option = ["DATA_LOCATION_ACCESS"]
 
   data_location {
-    arn =   each.value
+    arn = each.value
   }
 }
 
