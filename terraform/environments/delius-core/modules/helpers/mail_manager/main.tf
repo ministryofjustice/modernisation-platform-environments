@@ -35,7 +35,7 @@ resource "random_password" "pwm_smtp" {
 }
 
 resource "aws_secretsmanager_secret" "pwm_mail_manager_auth" {
-  name       = "/${var.env_name}/pwm/mail-manager-auth"
+  name       = "/${var.env_name}/pwm/mail-manager-password"
   kms_key_id = aws_kms_key.pwm_mail_manager.arn
 }
 
