@@ -12,6 +12,9 @@ locals {
   gc_cp3_engineering = "cluster=~\"${join("|", local.gc_cp3_clusters)}\""
   gc_cp3_application = "cluster=\"container-platform-octo-nonlive\",namespace=\"jake-hello-world-dev\""
 
+  # Grafana pads the inside of the outer braces. Capture the braces, not the padding.
+  gc_cp3_selector_padding = "/(^\\{)\\s+|\\s+(\\}$)/"
+
   # Team rules also constrain Admins. OR the OP grant with any other memberships.
   gc_cp3_sources = local.gc_cp3_enabled ? {
     cp3-logs = {
@@ -229,10 +232,16 @@ data "http" "gc_cp3_rules" {
 
   lifecycle {
     postcondition {
-      condition = self.status_code == 200 && jsonencode({
+      condition = self.status_code == 200 && {
         # Grafana's LBAC API documents both spellings of the team UID.
-        for rule in jsondecode(self.response_body).rules : try(rule.teamUid, rule.teamUId) => rule.rules
-      }) == grafana_data_source_config_lbac_rules.cp3[each.key].rules
+        for rule in jsondecode(self.response_body).rules : try(rule.teamUid, rule.teamUId) => [
+          for selector in tolist(rule.rules) : replace(selector, local.gc_cp3_selector_padding, "$1$2")
+        ]
+        } == {
+        for uid, rules in jsondecode(grafana_data_source_config_lbac_rules.cp3[each.key].rules) : uid => [
+          for selector in rules : replace(selector, local.gc_cp3_selector_padding, "$1$2")
+        ]
+      }
       error_message = "Unexpected team LBAC rules for ${each.key}. Do not grant Query."
     }
   }
