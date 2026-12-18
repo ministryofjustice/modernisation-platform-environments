@@ -410,7 +410,7 @@ data "aws_iam_policy_document" "reporting_app_assume" {
       variable = "aws:PrincipalArn"
       values   = [
         for role_name in each.value.irsa_role_names :
-        "arn:aws:iam::${local.cloud_platform_account_id}:role/${role_name}"
+          "arn:aws:iam::${local.cloud_platform_account_id}:role/${role_name}"
       ]
     }
   }
