@@ -38,9 +38,9 @@ module "pwm" {
 
     },
     {
-      ip_protocol                  = "tcp"
-      port                         = 587
-      referenced_security_group_id = "0.0.0.0/0"
+      ip_protocol = "tcp"
+      port        = 587
+      cidr_ipv4   = "0.0.0.0/0"
     }
   ]
 
