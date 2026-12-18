@@ -59,7 +59,8 @@ EXPECTED_RUNS = {
     "viewer", "other_source", "inherited", "extra_team", "production_plan", "reconcile", "missing_mimir", "missing_usage",
     "usage_points_to_customer", "missing_usage_identity", "unclassified_source", "different_tenant",
     "ml_customer_alias", "ml_wrong_endpoint", "ml_wrong_stack", "ml_wrong_name", "ml_changed_flag",
-    "missing_metric_rule", "metrics_disconnected", "prom_viewer", "other_prom", "metrics_inherited", "metrics_extra_team",
+    "missing_metric_rule", "changed_metric_rule", "metrics_disconnected", "prom_viewer", "other_prom",
+    "metrics_inherited", "metrics_extra_team",
 }
 
 
@@ -103,6 +104,16 @@ locals {
     (directory / "versions.tf").write_text((ROOT / "versions.tf").read_text())
 
 
+def lbac_response(grants):
+    # Grafana pads the inside of each selector's braces on read-back.
+    rules = [
+        {"teamUid": uid, "rules": ["{ " + selector[1:-1] + " }" for selector in selectors]}
+        for uid, selectors in grants.items()
+    ]
+    rules[0]["teamUId"] = rules[0].pop("teamUid")
+    return {"rules": rules}
+
+
 def scenarios():
     responses = {
         "gc_cp3_inventory[0]": INVENTORY,
@@ -110,9 +121,7 @@ def scenarios():
         **{f'gc_cp3_access["{uid}"]': [ADMIN] for uid in ("grafanacloud-logs", "other-logs", CUSTOMER, "other-prom")},
     }
     for source_uid, grants in RULES.items():
-        rules = [{"teamUid": uid, "rules": selectors} for uid, selectors in grants.items()]
-        rules[0]["teamUId"] = rules[0].pop("teamUid")
-        responses[f'gc_cp3_rules["{source_uid}"]'] = {"rules": rules}
+        responses[f'gc_cp3_rules["{source_uid}"]'] = lbac_response(grants)
         responses[f'gc_cp3_connected["{source_uid}"]'] = {"secureJsonFields": {"basicAuthPassword": True}}
         responses[f'gc_cp3_access["{source_uid}"]'] = [ADMIN, *QUERY]
     source = """
@@ -170,6 +179,9 @@ run "production" {}
     inherited = [ADMIN, *QUERY, {"isInherited": True, "permission": "Query"}]
     unexpected = [ADMIN, *QUERY, QUERY[0] | {"teamId": 42}]
     unrelated = "https://other.example.invalid/api/prom"
+    engineer_rules = METRIC_RULES[f"uid-{ENGINEERS}"].copy()
+    engineer_rules[1] = engineer_rules[1].replace('namespace=""', 'namespace=" "')
+    changed_metrics = METRIC_RULES | {f"uid-{ENGINEERS}": engineer_rules}
     for name, target, value in [
         ("missing_cloud_source", "gc_cp3_inventory[0]", INVENTORY[1:]),
         ("missing_team_rule", 'gc_cp3_rules["cp3-logs"]', {"rules": []}),
@@ -188,7 +200,8 @@ run "production" {}
         ("ml_changed_flag", 'gc_cp3_prometheus["grafanacloud-ml-metrics"]', PROM[ML] | {"readOnly": True}),
         ("ml_wrong_endpoint", 'gc_cp3_prometheus["grafanacloud-ml-metrics"]', PROM[ML] | {"url": MIMIR_INTERNAL}),
         ("unclassified_source", 'gc_cp3_prometheus["other-prom"]', PROM["other-prom"] | {"url": unrelated, "basicAuthUser": "789"}),
-        ("missing_metric_rule", 'gc_cp3_rules["cp3-metrics"]', {"rules": [{"teamUid": f"uid-{OP}", "rules": ['{__name__=~".+"}']}]}),
+        ("missing_metric_rule", 'gc_cp3_rules["cp3-metrics"]', lbac_response({f"uid-{OP}": METRIC_RULES[f"uid-{OP}"]})),
+        ("changed_metric_rule", 'gc_cp3_rules["cp3-metrics"]', lbac_response(changed_metrics)),
         ("metrics_disconnected", 'gc_cp3_connected["cp3-metrics"]', {"secureJsonFields": {}}),
         ("prom_viewer", 'gc_cp3_access["grafanacloud-prom"]', viewer),
         ("other_prom", 'gc_cp3_access["other-prom"]', [ADMIN, *QUERY]),
