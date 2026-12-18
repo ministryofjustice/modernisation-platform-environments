@@ -390,6 +390,47 @@ class EmitterWorkerTests(unittest.TestCase):
         self.assertEqual(response, {"batchItemFailures": [{"itemIdentifier": "msg-1"}]})
         self.assertEqual(logs, [{"outcome": "deferred", "remainingRecords": 1}])
 
+    def test_completion_timeout_still_logs_emitted_before_retry_deduplicates(self):
+        class CommitThenTimeoutTable(FakeTable):
+            def update_item(self, Key, UpdateExpression, ExpressionAttributeNames, ExpressionAttributeValues):
+                super().update_item(Key, UpdateExpression, ExpressionAttributeNames, ExpressionAttributeValues)
+                raise TimeoutError("DynamoDB response timed out after commit")
+
+        store = Store(CommitThenTimeoutTable())
+        record = sqs_record(file_routed_event(route="investigation", scan_status="UNSUPPORTED"), message_id="msg-1")
+        logs = []
+
+        first = process_batch([record], CONFIG, store, self._publish, clock=lambda: 1_000, log=logs.append)
+        self.assertEqual(first, {"batchItemFailures": [{"itemIdentifier": "msg-1"}]})
+        self.assertEqual(
+            logs,
+            [
+                {"outcome": "emitted", "reasonCode": "UNSUPPORTED_SCAN_RESULT"},
+                {"outcome": "failed"},
+            ],
+        )
+
+        retry_logs = []
+        retry = process_batch([record], CONFIG, store, self._publish, clock=lambda: 1_360, log=retry_logs.append)
+        self.assertEqual(retry, {"batchItemFailures": []})
+        self.assertEqual(retry_logs, [{"outcome": "duplicate", "reasonCode": "UNSUPPORTED_SCAN_RESULT"}])
+        self.assertEqual(len(self.published), 1)
+
+    def test_in_progress_lease_defers_without_logging_failure(self):
+        record = sqs_record(file_routed_event(route="investigation", scan_status="FAILED"), message_id="msg-1")
+
+        def failing_publish(_bus, _detail):
+            raise RuntimeError("EventBridge unavailable")
+
+        with self.assertRaises(RuntimeError):
+            process(record, CONFIG, self.store, failing_publish, clock=lambda: 1_000)
+
+        logs = []
+        response = process_batch([record], CONFIG, self.store, self._publish, clock=lambda: 1_060, log=logs.append)
+        self.assertEqual(response, {"batchItemFailures": [{"itemIdentifier": "msg-1"}]})
+        self.assertEqual(logs, [{"outcome": "deferred", "reason": "in_progress"}])
+        self.assertEqual(self.published, [])
+
 
 class HandlerTests(unittest.TestCase):
     def _load_handler(self):

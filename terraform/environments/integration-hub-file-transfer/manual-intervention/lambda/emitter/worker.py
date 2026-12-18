@@ -32,6 +32,10 @@ class DeadlineExceeded(RuntimeError):
     pass
 
 
+class EmissionInProgress(RuntimeError):
+    pass
+
+
 def _ensure_time_remaining(remaining_time_ms, reserve_ms, operation):
     if remaining_time_ms is not None and remaining_time_ms() <= reserve_ms:
         raise DeadlineExceeded(f"Insufficient remaining time before {operation}")
@@ -167,7 +171,7 @@ def idempotency_record_key(idempotency_key):
     return f"emit#{digest}"
 
 
-def process(record, config, store, publish, clock=time.time, remaining_time_ms=None):
+def process(record, config, store, publish, clock=time.time, remaining_time_ms=None, log=None):
     now = int(clock())
     event = parse_record(record, config)
     detail = build_manual_intervention_detail(
@@ -175,19 +179,30 @@ def process(record, config, store, publish, clock=time.time, remaining_time_ms=N
         required_at=datetime.fromtimestamp(now, tz=timezone.utc),
     )
     if detail is None:
-        return {"outcome": "ignored"}
+        result = {"outcome": "ignored"}
+        if log is not None:
+            log(result)
+        return result
 
     key = idempotency_record_key(detail["metadata"]["idempotencyKey"])
     _ensure_time_remaining(remaining_time_ms, AWS_CALL_DEADLINE_RESERVE_MS, "dynamodb.claim")
     if not store.claim(key, now, remaining_time_ms=remaining_time_ms):
-        return {"outcome": "duplicate", "reasonCode": detail["data"]["reasonCode"]}
+        result = {"outcome": "duplicate", "reasonCode": detail["data"]["reasonCode"]}
+        if log is not None:
+            log(result)
+        return result
 
     # Leave the lease on failure so SQS retries can safely re-attempt publication.
     _ensure_time_remaining(remaining_time_ms, AWS_CALL_DEADLINE_RESERVE_MS, "events.put_events")
     publish(config["event_bus_name"], detail)
+    result = {"outcome": "emitted", "reasonCode": detail["data"]["reasonCode"]}
+    # Log successful publication before the completion write so a timed-out
+    # DynamoDB response that still committed EMITTED cannot hide the alarm signal.
+    if log is not None:
+        log(result)
     _ensure_time_remaining(remaining_time_ms, AWS_CALL_DEADLINE_RESERVE_MS, "dynamodb.complete")
     store.complete(key)
-    return {"outcome": "emitted", "reasonCode": detail["data"]["reasonCode"]}
+    return result
 
 
 def process_batch(records, config, store, publish, *, clock=time.time, remaining_time_ms=None, log=None):
@@ -201,20 +216,23 @@ def process_batch(records, config, store, publish, *, clock=time.time, remaining
                 failures.append({"itemIdentifier": remaining["messageId"]})
             break
         try:
-            result = process(
+            process(
                 record,
                 config,
                 store,
                 publish,
                 clock=clock,
                 remaining_time_ms=remaining_time_ms,
+                log=emit_log,
             )
-            emit_log(result)
         except DeadlineExceeded:
             emit_log({"outcome": "deferred", "remainingRecords": len(records) - index})
             for remaining in records[index:]:
                 failures.append({"itemIdentifier": remaining["messageId"]})
             break
+        except EmissionInProgress:
+            emit_log({"outcome": "deferred", "reason": "in_progress"})
+            failures.append({"itemIdentifier": record["messageId"]})
         except Exception:
             # Avoid logging file metadata, object keys, or SDK exception details.
             emit_log({"outcome": "failed"})
@@ -248,7 +266,7 @@ class Store:
             item = self.table.get_item(Key={"id": key}, ConsistentRead=True).get("Item", {})
             if item.get("status") == "EMITTED":
                 return False
-            raise RuntimeError("Emission already in progress") from None
+            raise EmissionInProgress("Emission already in progress") from None
 
     def complete(self, key):
         self.table.update_item(
