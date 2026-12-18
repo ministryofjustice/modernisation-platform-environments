@@ -630,6 +630,9 @@
     }
   },
   "cw_log_groups": {
+    "cwagent-clamav-logs": {
+      "retention_days": 90
+    },
     "cwagent-var-log-messages": {
       "retention_days": 30
     },
