@@ -12,6 +12,12 @@ locals {
   gc_cp3_engineering = "cluster=~\"${join("|", local.gc_cp3_clusters)}\""
   gc_cp3_application = "cluster=\"container-platform-octo-nonlive\",namespace=\"jake-hello-world-dev\""
 
+  # Alloy stamps is_alloy on every log line and metric. Series without it, such
+  # as data written before the marker, are visible to OP only. Engineers also
+  # see namespace-less node, kubelet, API server and cluster-scoped data.
+  gc_cp3_engineering_rule = "{ ${local.gc_cp3_engineering},namespace!=\"grafana-alloy\",is_alloy=\"false\" }"
+  gc_cp3_application_rule = "{ ${local.gc_cp3_application},is_alloy=\"false\" }"
+
   # Grafana pads the inside of the outer braces. Capture the braces, not the padding.
   gc_cp3_selector_padding = "/(^\\{)\\s+|\\s+(\\}$)/"
 
@@ -23,8 +29,8 @@ locals {
       user  = tostring(grafana_cloud_stack.observability_platform.logs_user_id)
       scope = "logs:read"
       rules = {
-        cloud-platform-engineers        = ["{ ${local.gc_cp3_engineering},namespace=~\".+\",namespace!=\"grafana-alloy\",is_alloy=\"false\" }"]
-        test-webops                     = ["{ ${local.gc_cp3_application},is_alloy=\"false\" }"]
+        cloud-platform-engineers        = [local.gc_cp3_engineering_rule]
+        test-webops                     = [local.gc_cp3_application_rule]
         (local.gc_platform_github_team) = ["{ cluster=~\".+\" }"]
       }
     }
@@ -34,13 +40,8 @@ locals {
       user  = local.gc_cp3_mimir_user
       scope = "metrics:read"
       rules = {
-        # An exclusion alone admits any series without a namespace, including malformed pod metrics.
-        cloud-platform-engineers = [
-          "{ ${local.gc_cp3_engineering},namespace=~\".+\",namespace!=\"grafana-alloy\" }",
-          "{ ${local.gc_cp3_engineering},namespace=\"\",__name__=\"kube_node_status_condition\",node=~\".+\" }",
-          "{ ${local.gc_cp3_engineering},namespace=\"\",__name__=\"kube_persistentvolume_status_phase\",persistentvolume=~\".+\" }",
-        ]
-        test-webops                     = ["{ ${local.gc_cp3_application} }"]
+        cloud-platform-engineers        = [local.gc_cp3_engineering_rule]
+        test-webops                     = [local.gc_cp3_application_rule]
         (local.gc_platform_github_team) = ["{ __name__=~\".+\" }"]
       }
     }
