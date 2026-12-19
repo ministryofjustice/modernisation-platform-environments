@@ -1,4 +1,9 @@
-discovery.kubernetes "pilot" {
+// Access labels are applied only by the final trusted stages. Remove any copies
+// supplied by a scrape target, an exporter or an application first.
+// cluster, namespace, is_alloy, business_unit, product, environment,
+// is_production, owner and service_name are never taken from workload data.
+
+discovery.kubernetes "pods" {
   role = "pod"
 
   attach_metadata {
@@ -7,7 +12,7 @@ discovery.kubernetes "pilot" {
 }
 
 discovery.relabel "workload" {
-  targets = discovery.kubernetes.pilot.targets
+  targets = discovery.kubernetes.pods.targets
 
   rule {
     source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_name", "__meta_kubernetes_pod_uid", "__meta_kubernetes_pod_container_name"]
@@ -15,12 +20,12 @@ discovery.relabel "workload" {
     action        = "keep"
   }
   rule {
-    target_label = "cluster"
-    replacement  = "${cluster}"
-  }
-  rule {
     source_labels = ["__meta_kubernetes_namespace"]
     target_label  = "namespace"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label  = "pod"
   }
   // The service name is for display, never authorisation. Prefer app when present.
 %{ for source in ["pod_name", "pod_controller_name", "pod_label_app_kubernetes_io_name", "pod_label_app"] ~}
@@ -39,92 +44,17 @@ discovery.relabel "workload" {
 %{ endfor ~}
 %{ if logs ~}
   rule {
-    source_labels = ["__meta_kubernetes_pod_name"]
-    target_label  = "pod"
-  }
-  rule {
     source_labels = ["__meta_kubernetes_pod_container_name"]
     target_label  = "container"
   }
-  // Classify the entire dedicated namespace, including the credential init container.
+  // Context for Loki structured metadata, not index labels.
+%{ for label, source in { node = "pod_node_name", controller_kind = "pod_controller_kind", controller = "pod_controller_name" } ~}
   rule {
-    target_label = "is_alloy"
-    replacement  = "false"
+    source_labels = ["__meta_kubernetes_${source}"]
+    target_label  = "${label}"
   }
-  rule {
-    source_labels = ["__meta_kubernetes_namespace"]
-    regex         = "${alloy_namespace}"
-    target_label  = "is_alloy"
-    replacement   = "true"
-  }
+%{ endfor ~}
 %{ endif ~}
-}
-%{ if logs ~}
-
-loki.source.kubernetes "pilot" {
-  targets    = discovery.relabel.workload.output
-  forward_to = [loki.process.pod_logs.receiver]
-}
-
-loki.process "pod_logs" {
-  stage.label_keep {
-    values = ["cluster", "namespace", "pod", "container", "is_alloy", "business_unit", "product", "environment", "is_production", "owner", "service_name"]
-  }
-  forward_to = [loki.write.production.receiver]
-}
-
-local.file "logs_user" {
-  filename = "/run/grafana/logs"
-}
-
-loki.write "production" {
-  endpoint {
-    url = "https://loki-prod-035-cortex-gw.eu-west-2.vpce.grafana.net/loki/api/v1/push"
-    basic_auth {
-      username      = local.file.logs_user.content
-      password_file = "/run/grafana/token"
-    }
-  }
-}
-%{ endif ~}
-%{ if metrics ~}
-
-// No target namespace: keep the workload namespace from KSM, not "monitoring".
-prometheus.scrape "kube_state_metrics" {
-  targets         = [{"__address__" = "kube-state-metrics.monitoring.svc:8080"}]
-  scrape_interval = "60s"
-  forward_to      = [
-    prometheus.relabel.pods.receiver,
-    prometheus.relabel.namespaced.receiver,
-    prometheus.relabel.cluster_scoped.receiver,
-  ]
-}
-
-prometheus.relabel "pods" {
-  rule {
-    source_labels = ["__name__", "resource", "reason"]
-    regex = "kube_pod_(status_(phase|ready)|(init_)?container_status_(ready|restarts_total));;|" +
-      "kube_pod_(init_)?container_status_waiting_reason;;(CrashLoopBackOff|ImagePullBackOff)|" +
-      "kube_pod_(init_)?container_resource_(requests|limits);(cpu|memory);"
-    action = "keep"
-  }
-  // Discard any supplied access labels before joining to the discovered pod.
-  rule {
-    action = "labelkeep"
-    regex  = "__name__|namespace|pod|uid|container|phase|condition|reason|resource|unit"
-  }
-  forward_to = [prometheus.enrich.workload.receiver]
-}
-
-prometheus.enrich "workload" {
-  targets = discovery.relabel.workload.output
-  target_to_metric_match = {
-    "__meta_kubernetes_namespace" = "namespace",
-    "__meta_kubernetes_pod_name"  = "pod",
-    "__meta_kubernetes_pod_uid"   = "uid",
-  }
-  labels_to_copy = ["cluster", "namespace", "business_unit", "product", "environment", "is_production", "owner", "service_name"]
-  forward_to     = [prometheus.relabel.matched.receiver]
 }
 
 // Pod discovery misses empty namespaces (for example, a scaled-to-zero Deployment).
@@ -148,10 +78,6 @@ discovery.relabel "namespaces" {
     regex         = ".+"
     action        = "keep"
   }
-  rule {
-    target_label = "cluster"
-    replacement  = "${cluster}"
-  }
 %{ for label, key in { business_unit = "bu", product = "product", environment = "environment", is_production = "is-production", owner = "owner" } ~}
   rule {
     source_labels = ["container-platform/${key}"]
@@ -159,55 +85,388 @@ discovery.relabel "namespaces" {
   }
 %{ endfor ~}
 }
+%{ if logs ~}
 
-prometheus.relabel "namespaced" {
-  rule {
-    source_labels = ["__name__"]
-    regex         = "kube_deployment_(spec_replicas|status_replicas_(available|unavailable|ready|updated))|kube_job_(complete|failed)|kube_persistentvolumeclaim_status_phase"
-    action        = "keep"
-  }
-  rule {
-    action = "labelkeep"
-    regex  = "__name__|namespace|deployment|job_name|persistentvolumeclaim|condition|phase"
-  }
-  forward_to = [prometheus.enrich.namespaces.receiver]
+loki.source.kubernetes "pods" {
+  targets    = discovery.relabel.workload.output
+  forward_to = [loki.process.pod_logs.receiver]
 }
 
-prometheus.enrich "namespaces" {
-  targets                = discovery.relabel.namespaces.output
-  target_to_metric_match = { "kubernetes.io/metadata.name" = "namespace" }
-  labels_to_copy         = ["cluster", "business_unit", "product", "environment", "is_production", "owner"]
-  forward_to             = [prometheus.relabel.matched.receiver]
+loki.process "pod_logs" {
+  stage.structured_metadata {
+    values = { node = "", controller_kind = "", controller = "" }
+  }
+  stage.label_keep {
+    values = ["namespace", "pod", "container", "business_unit", "product", "environment", "is_production", "owner", "service_name"]
+  }
+  forward_to = [loki.relabel.trusted.receiver]
 }
 
-// Nodes and PVs have no tenant. Never attach the scrape namespace or a claim's labels.
-prometheus.relabel "cluster_scoped" {
-  rule {
-    source_labels = ["__name__"]
-    regex         = "kube_node_status_condition|kube_persistentvolume_status_phase"
-    action        = "keep"
+// The namespace label is the involved object's namespace. Kubernetes requires
+// it to match the Event's own namespace only for Events without an action
+// (legacy events). Anyone who can create events.k8s.io Events in one namespace
+// could name another, so treat those as namespace-less and keep the claim as
+// untrusted structured metadata.
+loki.source.kubernetes_events "cluster" {
+  job_name   = "kubernetes-events"
+  log_format = "json"
+  forward_to = [loki.process.events.receiver]
+}
+
+loki.process "events" {
+  stage.json {
+    expressions = { event_action = "action" }
   }
-  rule {
-    action = "labelkeep"
-    regex  = "__name__|node|persistentvolume|condition|status|phase"
+  stage.labels {
+    values = { event_action = "" }
   }
+  stage.match {
+    selector = "{event_action=~\".+\", namespace=~\".+\"}"
+
+    stage.structured_metadata {
+      values = { object_namespace = "namespace" }
+    }
+    stage.label_drop {
+      values = ["namespace"]
+    }
+  }
+  stage.static_labels {
+    values = { service_name = "kubernetes-events" }
+  }
+  stage.label_keep {
+    values = ["namespace", "job", "service_name"]
+  }
+  forward_to = [loki.enrich.namespaces.receiver]
+}
+
+loki.enrich "namespaces" {
+  targets             = discovery.relabel.namespaces.output
+  target_to_log_match = { "kubernetes.io/metadata.name" = "namespace" }
+  labels_to_copy      = ["business_unit", "product", "environment", "is_production", "owner"]
+  forward_to          = [loki.relabel.trusted.receiver]
+}
+
+// Final stage for every log line.
+loki.relabel "trusted" {
   rule {
     target_label = "cluster"
     replacement  = "${cluster}"
   }
-  forward_to = [prometheus.remote_write.production.receiver]
+  // Classify the entire dedicated namespace, including the credential init container.
+  rule {
+    target_label = "is_alloy"
+    replacement  = "false"
+  }
+  rule {
+    source_labels = ["namespace"]
+    regex         = "${alloy_namespace}"
+    target_label  = "is_alloy"
+    replacement   = "true"
+  }
+  forward_to = [loki.write.production.receiver]
 }
 
-prometheus.relabel "matched" {
-  // prometheus.enrich passes unmatched samples through unchanged.
+local.file "logs_user" {
+  filename = "/run/grafana/logs"
+}
+
+loki.write "production" {
+  endpoint {
+    url = "https://loki-prod-035-cortex-gw.eu-west-2.vpce.grafana.net/loki/api/v1/push"
+    basic_auth {
+      username      = local.file.logs_user.content
+      password_file = "/run/grafana/token"
+    }
+  }
+}
+%{ endif ~}
+%{ if metrics ~}
+
+// No target namespace: keep the workload namespace from KSM, not "monitoring".
+prometheus.scrape "kube_state_metrics" {
+  targets         = [{"__address__" = "kube-state-metrics.monitoring.svc:8080"}]
+  job_name        = "kube-state-metrics"
+  scrape_interval = "60s"
+  forward_to      = [prometheus.relabel.kube_state_metrics.receiver]
+}
+
+// Object labels and annotations are workload-controlled.
+prometheus.relabel "kube_state_metrics" {
   rule {
-    source_labels = ["cluster"]
-    regex         = "${cluster}"
+    action = "labeldrop"
+    regex  = "label_.+|annotation_.+|instance"
+  }
+  forward_to = [prometheus.relabel.sanitise.receiver]
+}
+
+// node-exporter is scraped once, on its pod, as namespace-less node data.
+discovery.relabel "node_exporter" {
+  targets = discovery.kubernetes.pods.targets
+
+  rule {
+    source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_container_port_number", "__meta_kubernetes_pod_phase"]
+    regex         = "monitoring;prometheus-node-exporter;9100;Running"
     action        = "keep"
   }
   rule {
+    source_labels = ["__meta_kubernetes_pod_node_name"]
+    target_label  = "node"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_node_name"]
+    target_label  = "instance"
+  }
+  // Node data: never the exporter pod's namespace.
+  rule {
+    action = "labelkeep"
+    regex  = "__.+|node|instance"
+  }
+}
+
+prometheus.scrape "node_exporter" {
+  targets         = discovery.relabel.node_exporter.output
+  job_name        = "node-exporter"
+  scrape_interval = "60s"
+  forward_to      = [prometheus.relabel.sanitise.receiver]
+}
+
+// Scrape each kubelet directly as nodes/metrics, never through nodes/proxy.
+// The kubelet serving certificate is verified against the cluster CA.
+discovery.kubernetes "nodes" {
+  role = "node"
+}
+
+discovery.relabel "nodes" {
+  targets = discovery.kubernetes.nodes.targets
+
+  rule {
+    source_labels = ["__meta_kubernetes_node_name"]
+    target_label  = "node"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_node_name"]
+    target_label  = "instance"
+  }
+}
+%{ for job, path in { kubelet = "/metrics", cadvisor = "/metrics/cadvisor", kubelet_resource = "/metrics/resource", kubelet_probes = "/metrics/probes" } ~}
+
+prometheus.scrape "${job}" {
+  targets           = discovery.relabel.nodes.output
+  job_name          = "${replace(job, "_", "-")}"
+  metrics_path      = "${path}"
+  scheme            = "https"
+  bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+  scrape_interval   = "60s"
+  tls_config {
+    ca_file = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+  }
+  forward_to = [prometheus.relabel.sanitise.receiver]
+}
+%{ endfor ~}
+
+discovery.kubernetes "endpointslices" {
+  role = "endpointslice"
+}
+
+// Each API server endpoint, verified against the cluster CA by service name.
+discovery.relabel "apiserver" {
+  targets = discovery.kubernetes.endpointslices.targets
+
+  rule {
+    source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_service_name", "__meta_kubernetes_endpointslice_port_name"]
+    regex         = "default;kubernetes;https"
+    action        = "keep"
+  }
+}
+
+prometheus.scrape "apiserver" {
+  targets           = discovery.relabel.apiserver.output
+  job_name          = "apiserver"
+  scheme            = "https"
+  bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+  scrape_interval   = "60s"
+  tls_config {
+    ca_file     = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+    server_name = "kubernetes.default.svc"
+  }
+  forward_to = [prometheus.relabel.sanitise.receiver]
+}
+
+// Application and add-on metrics from prometheus.io/scrape annotations.
+// The target sets namespace and pod, so honor_labels=false renames any
+// application copies to exported_*. Dedicated jobs cover the exporters and Alloy.
+discovery.relabel "annotated_pods" {
+  targets = discovery.kubernetes.pods.targets
+
+  rule {
+    source_labels = ["__meta_kubernetes_pod_annotation_prometheus_io_scrape", "__meta_kubernetes_pod_phase", "__meta_kubernetes_pod_container_init"]
+    regex         = "true;Running;false"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+    regex         = "${alloy_namespace};.*|monitoring;(kube-state-metrics|prometheus-node-exporter)"
+    action        = "drop"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_annotation_prometheus_io_path"]
+    regex         = "(.+)"
+    target_label  = "__metrics_path__"
+  }
+  rule {
+    source_labels = ["__address__", "__meta_kubernetes_pod_annotation_prometheus_io_port"]
+    regex         = "(.+?)(?::\\d+)?;(\\d+)"
+    replacement   = "$1:$2"
+    target_label  = "__address__"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    target_label  = "namespace"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label  = "pod"
+  }
+  rule {
+    source_labels = ["namespace", "pod"]
+    regex         = "[^;]+;[^;]+"
+    action        = "keep"
+  }
+}
+
+prometheus.scrape "annotated_pods" {
+  targets         = discovery.relabel.annotated_pods.output
+  job_name        = "kubernetes-pods"
+  scrape_interval = "60s"
+  forward_to      = [prometheus.relabel.sanitise.receiver]
+}
+
+// Skip endpoints whose pods are annotated: the pod job already scrapes them.
+discovery.relabel "annotated_services" {
+  targets = discovery.kubernetes.endpointslices.targets
+
+  rule {
+    source_labels = ["__meta_kubernetes_service_annotation_prometheus_io_scrape", "__meta_kubernetes_endpointslice_endpoint_conditions_ready"]
+    regex         = "true;true"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_annotation_prometheus_io_scrape"]
+    regex         = "true"
+    action        = "drop"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_service_label_app_kubernetes_io_name"]
+    regex         = "${alloy_namespace};.*|monitoring;(kube-state-metrics|prometheus-node-exporter)"
+    action        = "drop"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_service_annotation_prometheus_io_path"]
+    regex         = "(.+)"
+    target_label  = "__metrics_path__"
+  }
+  rule {
+    source_labels = ["__address__", "__meta_kubernetes_service_annotation_prometheus_io_port"]
+    regex         = "(.+?)(?::\\d+)?;(\\d+)"
+    replacement   = "$1:$2"
+    target_label  = "__address__"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    target_label  = "namespace"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_service_name"]
+    target_label  = "service"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label  = "pod"
+  }
+  rule {
+    source_labels = ["namespace", "service"]
+    regex         = "[^;]+;[^;]+"
+    action        = "keep"
+  }
+}
+
+prometheus.scrape "annotated_services" {
+  targets         = discovery.relabel.annotated_services.output
+  job_name        = "kubernetes-service-endpoints"
+  scrape_interval = "60s"
+  forward_to      = [prometheus.relabel.sanitise.receiver]
+}
+
+// The namespace that remains is the target's, or trusted platform output from
+// KSM, the kubelet or cAdvisor. Discard every other supplied access label.
+prometheus.relabel "sanitise" {
+  rule {
     action = "labeldrop"
-    regex  = "uid"
+    regex  = "(exported_)*(cluster|is_alloy|business_unit|product|environment|is_production|owner|service_name)|(exported_)+namespace"
+  }
+  forward_to = [prometheus.enrich.pods.receiver]
+}
+
+// Display only. Series whose pod has gone are kept without a service name.
+prometheus.enrich "pods" {
+  targets = discovery.relabel.workload.output
+  target_to_metric_match = {
+    "__meta_kubernetes_namespace" = "namespace",
+    "__meta_kubernetes_pod_name"  = "pod",
+  }
+  labels_to_copy = ["service_name"]
+  forward_to     = [prometheus.enrich.namespaces.receiver]
+}
+
+// Unmatched and namespace-less series pass through without tenant labels.
+prometheus.enrich "namespaces" {
+  targets                = discovery.relabel.namespaces.output
+  target_to_metric_match = { "kubernetes.io/metadata.name" = "namespace" }
+  labels_to_copy         = ["business_unit", "product", "environment", "is_production", "owner"]
+  forward_to             = [prometheus.relabel.trusted.receiver]
+}
+
+prometheus.exporter.self "alloy" {}
+
+prometheus.scrape "alloy" {
+  targets         = prometheus.exporter.self.alloy.targets
+  job_name        = "alloy"
+  scrape_interval = "60s"
+  forward_to      = [prometheus.relabel.alloy.receiver]
+}
+
+// Alloy's own telemetry belongs to its namespace and is visible to OP only.
+prometheus.relabel "alloy" {
+  rule {
+    action = "labeldrop"
+    regex  = "(exported_)*(cluster|namespace|is_alloy|business_unit|product|environment|is_production|owner|service_name)"
+  }
+  rule {
+    target_label = "namespace"
+    replacement  = "${alloy_namespace}"
+  }
+  rule {
+    target_label = "service_name"
+    replacement  = "alloy"
+  }
+  forward_to = [prometheus.relabel.trusted.receiver]
+}
+
+// Final stage for every metric.
+prometheus.relabel "trusted" {
+  rule {
+    target_label = "cluster"
+    replacement  = "${cluster}"
+  }
+  rule {
+    target_label = "is_alloy"
+    replacement  = "false"
+  }
+  rule {
+    source_labels = ["namespace"]
+    regex         = "${alloy_namespace}"
+    target_label  = "is_alloy"
+    replacement   = "true"
   }
   forward_to = [prometheus.remote_write.production.receiver]
 }

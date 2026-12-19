@@ -24,6 +24,9 @@ variable "enable_cloudwatch_observability" { default = false }
 locals {
   environment_management = { account_ids = { observability-platform-production = "000000000001" } }
 }
+output "alloy_values" {
+  value = try(yamldecode(helm_release.alloy[0].values[0]), null)
+}
 resource "helm_release" "kube_state_metrics" {
   count = 0
   name  = "test"
@@ -43,6 +46,25 @@ run "pilot" {
     subprocess.run(["terraform", "init", "-backend=false", f"-plugin-dir={ROOT}/.terraform/providers"],
                    cwd=cluster, env=env, stdout=subprocess.DEVNULL, check=True)
     return cluster, env
+
+
+def check_rbac(values, flags):
+    """Least privilege: nodes/metrics and /metrics, never nodes/proxy or Secrets."""
+    rbac = values["rbac"]
+    rules = rbac["clusterRules"] + rbac["rules"]
+    resources = {r for rule in rules for r in rule.get("resources", [])}
+    assert not resources & {"nodes/proxy", "secrets", "services/proxy", "pods/exec"} and "*" not in str(rules), rules
+    expected = {"namespaces", "pods"}
+    if flags["pod_metrics"]:
+        expected |= {"nodes", "nodes/metrics", "services", "endpointslices"}
+        assert {"nonResourceURLs": ["/metrics"], "verbs": ["get"]} in rbac["clusterRules"], rules
+    else:
+        assert not any("nonResourceURLs" in rule for rule in rules), rules
+    if flags["pod_logs"]:
+        expected |= {"pods/log", "events"}
+    assert resources == expected, (resources, expected)
+    assert all(set(rule["verbs"]) <= {"get", "list", "watch"} for rule in rules), rules
+    assert values["alloy"]["stabilityLevel"] == "public-preview"
 
 
 def check(directory):
@@ -69,10 +91,12 @@ def check(directory):
         planned, = [e["test_plan"] for e in events if e["type"] == "test_plan"]
         changes = planned.get("resource_changes", [])
         assert len(changes) == additions and all(c["change"]["actions"] == ["create"] for c in changes), changes
+        if additions:
+            check_rbac(planned["output_changes"]["alloy_values"]["after"], flags)
 
     for workspace in workspaces:
         plan(workspace, additions=6 if workspace == OCTO else 0)
-    print(f"Committed configuration: 6 creates in {OCTO}, 0 changes in {len(workspaces) - 1} other workspaces")
+    print(f"Committed configuration: 6 creates with least-privilege RBAC in {OCTO}, 0 changes in {len(workspaces) - 1} other workspaces")
     flags.update(pod_logs=False, pod_metrics=False, access_verification="")
     plan(OCTO)
     print("OCTO both off: 0 changes")
@@ -85,7 +109,7 @@ def check(directory):
             plan(OCTO, blocked=True)
         flags["access_verification"] = EVIDENCE
         plan(OCTO, additions=6)
-        print(f"OCTO logs={logs} metrics={metrics}: missing/empty/whitespace/malformed blocked; valid link: 6 creates")
+        print(f"OCTO logs={logs} metrics={metrics}: missing/empty/whitespace/malformed blocked; valid link: 6 creates with least-privilege RBAC")
     for workspace in workspaces:
         if workspace != OCTO:
             plan(workspace)
