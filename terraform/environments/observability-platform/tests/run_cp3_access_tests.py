@@ -40,20 +40,13 @@ PROM = {s["uid"]: s | dict(name=s["uid"], access="proxy", basicAuth=True, basicA
 CLUSTERS = sorted(json.loads((ROOT.parent / "cloud-platform/accounts.json").read_text())["accounts"] + [
     "cloud-platform-development", "cloud-platform-preproduction", "cloud-platform-nonlive", "cloud-platform-live",
 ])
-LOG_RULES = {
-    f"uid-{ENGINEERS}": ['{ cluster=~"' + "|".join(CLUSTERS) + '",namespace=~".+",namespace!="grafana-alloy",is_alloy="false" }'],
+# Alloy stamps cluster and is_alloy on every log line and metric. Both sources share the team rules.
+TEAM_RULES = {
+    f"uid-{ENGINEERS}": ['{ cluster=~"' + "|".join(CLUSTERS) + '",namespace!="grafana-alloy",is_alloy="false" }'],
     f"uid-{APPLICATION}": ['{ cluster="container-platform-octo-nonlive",namespace="jake-hello-world-dev",is_alloy="false" }'],
-    f"uid-{OP}": ['{ cluster=~".+" }'],
 }
-METRIC_RULES = {
-    f"uid-{ENGINEERS}": ['{ cluster=~"' + "|".join(CLUSTERS) + '",' + matcher + ' }' for matcher in (
-        'namespace=~".+",namespace!="grafana-alloy"',
-        'namespace="",__name__="kube_node_status_condition",node=~".+"',
-        'namespace="",__name__="kube_persistentvolume_status_phase",persistentvolume=~".+"',
-    )],
-    f"uid-{APPLICATION}": ['{ cluster="container-platform-octo-nonlive",namespace="jake-hello-world-dev" }'],
-    f"uid-{OP}": ['{ __name__=~".+" }'],
-}
+LOG_RULES = TEAM_RULES | {f"uid-{OP}": ['{ cluster=~".+" }']}
+METRIC_RULES = TEAM_RULES | {f"uid-{OP}": ['{ __name__=~".+" }']}
 RULES = {LOGS: LOG_RULES, METRICS: METRIC_RULES}
 EXPECTED_RUNS = {
     "development", "production", "missing_cloud_source", "missing_team_rule", "disconnected_after_update",
@@ -206,9 +199,8 @@ run "production" {}
     inherited = [*readers, {"isInherited": True, "permission": "Query"}]
     unexpected = [*readers, QUERY[0] | {"teamId": 42}]
     unrelated = "https://other.example.invalid/api/prom"
-    engineer_rules = METRIC_RULES[f"uid-{ENGINEERS}"].copy()
-    engineer_rules[1] = engineer_rules[1].replace('namespace=""', 'namespace=" "')
-    changed_metrics = METRIC_RULES | {f"uid-{ENGINEERS}": engineer_rules}
+    # Dropping the marker would expose unmarked and pre-change series.
+    changed_metrics = METRIC_RULES | {f"uid-{ENGINEERS}": [METRIC_RULES[f"uid-{ENGINEERS}"][0].replace(',is_alloy="false"', "")]}
     for name, target, value in [
         ("missing_cloud_source", "gc_cp3_inventory[0]", INVENTORY[1:]),
         ("missing_team_rule", 'gc_cp3_rules["cp3-logs"]', {"rules": []}),
@@ -311,28 +303,48 @@ def check_visibility(rules, uid):
         return any(all(matches(item) for item in selector[1:-1].strip().split(","))
                    for team in teams for selector in rules[f"uid-{team}"])
 
+    def check(labels, engineers, application):
+        assert visible([ENGINEERS], labels) == engineers, (uid, labels)
+        assert visible([APPLICATION], labels) == application, (uid, labels)
+        assert visible([ENGINEERS, APPLICATION], labels) == (engineers or application), (uid, labels)
+        op = ("__name__" if uid == METRICS else "cluster") in labels
+        assert visible([OP], labels) == op and visible([OP, ENGINEERS], labels) == (op or engineers), (uid, labels)
+
+    octo = "container-platform-octo-nonlive"
+    name = {"__name__": "kube_pod_status_ready"} if uid == METRICS else {}
     for cluster in CLUSTERS:
-        for namespace in ("jake-hello-world-dev", "jake-hello-world-staging", "kube-system", "monitoring", "grafana-alloy"):
-            alloy = namespace == "grafana-alloy"
-            labels = dict(cluster=cluster, namespace=namespace)
-            if uid == LOGS:
-                assert not visible([ENGINEERS, APPLICATION], labels)
-                labels["is_alloy"] = str(alloy).lower()
-            else:
-                labels["__name__"] = "kube_pod_status_ready"
-            assert visible([ENGINEERS], labels) == (not alloy)
-            assert visible([APPLICATION], labels) == (cluster == "container-platform-octo-nonlive" and namespace == "jake-hello-world-dev")
-            assert visible([OP, ENGINEERS], labels)
-            assert not visible([ENGINEERS, APPLICATION], labels | {"cluster": "unrelated"})
-        if uid == METRICS:
-            for metric, key in [("kube_node_status_condition", "node"), ("kube_persistentvolume_status_phase", "persistentvolume")]:
-                labels = {"cluster": cluster, "__name__": metric, key: "example"}
-                assert visible([ENGINEERS], labels) and not visible([APPLICATION], labels)
-                assert not visible([ENGINEERS], labels | {"namespace": "grafana-alloy"})
-                assert not visible([ENGINEERS], labels | {"cluster": "unrelated"})
-                assert not visible([ENGINEERS], {"cluster": cluster, "__name__": metric})
-            assert not visible([ENGINEERS, APPLICATION], {"cluster": cluster, "__name__": "kube_pod_status_ready", "node": "spoof"})
-            assert visible([OP, ENGINEERS], {"__name__": "unrelated_metric"})
+        for namespace in ("jake-hello-world-dev", "jake-hello-world-staging", "kube-system", "monitoring", "default"):
+            labels = name | dict(cluster=cluster, namespace=namespace, is_alloy="false")
+            check(labels, True, cluster == octo and namespace == "jake-hello-world-dev")
+            # Unmarked series, such as metrics written before the marker, and spoofed markers.
+            for marker in ({"is_alloy": "true"}, {"is_alloy": ""}, {"is_alloy": "spoof"}):
+                check(labels | marker, False, False)
+            check(labels | {"cluster": "unrelated"}, False, False)
+        # Alloy's own namespace, telemetry and events are OP only, however they are marked.
+        for marker in ("true", "false"):
+            check(name | dict(cluster=cluster, namespace="grafana-alloy", is_alloy=marker), False, False)
+        check(name | dict(cluster=cluster, is_alloy="true"), False, False)
+        # Namespace-less node, kubelet, API server, cluster-scoped KSM and events: engineers only.
+        for series in ({"__name__": "kube_node_status_condition", "node": "example"},
+                       {"__name__": "apiserver_request_total"},
+                       {"__name__": "machine_cpu_cores", "node": "example"},
+                       {"__name__": "kube_storageclass_info"},
+                       {"job": "kubernetes-events"}):
+            labels = series | dict(cluster=cluster, is_alloy="false")
+            check(labels, True, False)
+            check({k: v for k, v in labels.items() if k != "is_alloy"}, False, False)
+        # A forged involved namespace on an event is moved out of the namespace label.
+        check(dict(cluster=cluster, is_alloy="false", object_namespace="jake-hello-world-dev"), True, False)
+    # The application team sees its own containers, volumes, KSM, events and app metrics, nothing else on its cluster.
+    for series in ({"__name__": "container_cpu_usage_seconds_total", "pod": "web"},
+                   {"__name__": "kubelet_volume_stats_used_bytes", "persistentvolumeclaim": "data"},
+                   {"__name__": "app_requests_total", "exported_namespace": "kube-system"},
+                   {"job": "kubernetes-events"}):
+        labels = series | dict(cluster=octo, namespace="jake-hello-world-dev", is_alloy="false")
+        check(labels, True, True)
+        check(labels | {"namespace": "jake-hello-world-staging"}, True, False)
+    assert visible([OP, ENGINEERS], {"__name__": "unrelated_metric"}) == (uid == METRICS)
+    assert not visible([ENGINEERS, APPLICATION], {"__name__": "unrelated_metric"})
 
 
 def main():

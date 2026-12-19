@@ -220,11 +220,22 @@ LBAC rules: a user with Query but no matching team rule could read everything.
 Grafana unions the rules of a user's teams, even for Admins. The synced OP
 team has `{ cluster=~".+" }` for collector logs and `{ __name__=~".+" }` for
 all named metrics even when an Admin is also an engineer. Use the Admin-only
-fallback for logs without `cluster`. Non-Admin log grants require
-`is_alloy="false"`. Engineers' namespaced metrics require a non-empty namespace
-other than `grafana-alloy`. Two additional grants admit only namespace-less
-`kube_node_status_condition` with a node and `kube_persistentvolume_status_phase`
-with a PV. A missing namespace alone must not admit pod or application metrics.
+fallback for logs without `cluster`. Both non-Admin teams use the same rule on
+`cp3-logs` and `cp3-metrics`, and both require `is_alloy="false"`:
+
+| Team | Rule |
+| --- | --- |
+| `cloud-platform-engineers` | `{ cluster=~"<12 CP clusters>",namespace!="grafana-alloy",is_alloy="false" }` |
+| `test-webops` | `{ cluster="container-platform-octo-nonlive",namespace="jake-hello-world-dev",is_alloy="false" }` |
+
+Alloy stamps `cluster` and `is_alloy` on every log line and metric in its final
+stage and removes supplied copies, so the marker is what admits namespace-less
+node, kubelet, API server, cluster-scoped KSM and event data to engineers.
+`test-webops` sees only its namespace: its containers' cAdvisor and probe
+metrics, PVC volume stats, KSM, events and application metrics. Metrics
+collected before the marker was introduced lack `is_alloy` and are visible to
+OP only. The OP and CP roots apply independently: if these rules apply before
+Alloy stamps the marker, non-OP access fails closed until it does.
 Only trusted collectors should be able to write these labels.
 
 [Grafana Cloud team LBAC](https://grafana.com/docs/grafana/latest/administration/data-source-management/teamlbac/)
@@ -252,12 +263,12 @@ and reviewed Grafana app accounts.
    For each of the 12 configured Cloud Platform and Container Platform cluster
    names, send `namespace` examples `jake-hello-world-dev`,
    `jake-hello-world-staging`, `kube-system`, `monitoring` (`is_alloy="false"`)
-   and `grafana-alloy` (`is_alloy="true"`). The marker applies to logs only.
+   and `grafana-alloy` (`is_alloy="true"`), on both logs and metrics.
    Include a missing marker, an unrelated cluster and `grafana-alloy`
    incorrectly marked false. For metrics include synthetic pod readiness
-   for those namespaces and namespace-less node condition and PV phase
-   with object names, no tenant labels. Include a pod missing its namespace,
-   a node missing its name and an unrelated cluster as negative controls.
+   for those namespaces, and namespace-less node, API server and PV samples
+   with `is_alloy="false"` and no tenant labels. Include namespace-less
+   samples missing the marker and an unrelated cluster as negative controls.
    Use test-only object names and agree a window that avoids affecting alerts.
 2. Establish the full positive set as OP first. With fresh sign-ins and
    independently verified memberships, use Explore on `cp3-logs` with
@@ -270,8 +281,8 @@ and reviewed Grafana app accounts.
 
 | Test identity | Expected on `cp3-logs` and `cp3-metrics` | All other Loki and customer Mimir sources |
 | --- | --- | --- |
-| `test-webops` only | Only `jake-hello-world-dev` on `container-platform-octo-nonlive`; no staging, system, monitoring, Alloy, cluster-scoped metrics or other cluster | No Query |
-| `cloud-platform-engineers` only | Application, Kubernetes and monitoring on all configured CP clusters, live and non-live, including node and PV metrics; no Alloy, unmarked logs, malformed metrics or unrelated controls | No Query |
+| `test-webops` only | Only `jake-hello-world-dev` on `container-platform-octo-nonlive` marked `is_alloy="false"`; no staging, system, monitoring, Alloy, namespace-less node, API server or PV data, unmarked data or other cluster | No Query |
+| `cloud-platform-engineers` only | Application, Kubernetes and monitoring on all configured CP clusters, live and non-live, including namespace-less node, API server and PV data marked `is_alloy="false"`; no Alloy, unmarked data or unrelated controls | No Query |
 | OP Admin, then OP Admin also in `cloud-platform-engineers` | All canaries including Alloy and controls for both identities | Unrestricted, including the default source |
 | Unrelated Viewer, Editor or ungranted team | No Query | No Query |
 

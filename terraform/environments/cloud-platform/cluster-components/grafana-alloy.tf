@@ -110,9 +110,21 @@ resource "helm_release" "alloy" {
     service        = { enabled = false }
     serviceAccount = { name = local.alloy_name }
     networkPolicy  = { enabled = true, policyTypes = ["Ingress"], ingress = [], egress = [] }
-    # Override both chart defaults: discovery needs neither node nor Secret access.
+    # Override both chart defaults. No Secret access and no nodes/proxy, which
+    # can be abused to run commands in pods through the kubelet. The kubelet
+    # authorises direct /metrics/* requests as the nodes/metrics subresource.
     rbac = {
-      clusterRules = [{ apiGroups = [""], resources = ["namespaces"], verbs = ["list", "watch"] }]
+      clusterRules = concat(
+        [{ apiGroups = [""], resources = ["namespaces"], verbs = ["list", "watch"] }],
+        local.alloy_metrics ? [
+          { apiGroups = [""], resources = ["nodes"], verbs = ["get", "list", "watch"] },
+          { apiGroups = [""], resources = ["nodes/metrics"], verbs = ["get"] },
+          { apiGroups = [""], resources = ["services"], verbs = ["list", "watch"] },
+          { apiGroups = ["discovery.k8s.io"], resources = ["endpointslices"], verbs = ["list", "watch"] },
+          { nonResourceURLs = ["/metrics"], verbs = ["get"] }
+        ] : [],
+        local.alloy_logs ? [{ apiGroups = [""], resources = ["events"], verbs = ["list", "watch"] }] : []
+      )
       rules = concat(
         [{ apiGroups = [""], resources = ["pods"], verbs = ["list", "watch"] }],
         local.alloy_logs ? [{ apiGroups = [""], resources = ["pods", "pods/log"], verbs = ["get"] }] : []
@@ -168,9 +180,10 @@ resource "helm_release" "alloy" {
     alloy = {
       enableReporting = false
       securityContext = local.alloy_security_context
-      # prometheus.enrich joins KSM samples to trusted Kubernetes discovery metadata.
-      stabilityLevel = local.alloy_metrics ? "public-preview" : "generally-available"
-      resources      = { requests = { cpu = "50m", memory = "128Mi" }, limits = { memory = "512Mi" } }
+      # prometheus.enrich and loki.enrich join samples and events to trusted namespace metadata.
+      stabilityLevel = "public-preview"
+      # Sized for kubelet, cAdvisor, API server, node-exporter, KSM and application scrapes.
+      resources = { requests = { cpu = "250m", memory = "512Mi" }, limits = { memory = "2Gi" } }
       mounts = {
         extra = [
           { name = "credentials", mountPath = "/run/grafana", readOnly = true },
