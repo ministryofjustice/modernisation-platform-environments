@@ -1,0 +1,299 @@
+// Trusted stages, appended by Terraform to the k8s-monitoring chart's feature
+// configuration. The chart's own destinations are discarded. Every chart
+// feature forwards here instead, and only these stages add access labels:
+// cluster, k8s_cluster_name, is_alloy, business_unit, product, environment,
+// is_production and owner are never taken from workload or application data.
+
+// Pod discovery misses empty namespaces (for example, a scaled-to-zero Deployment).
+// Join on Kubernetes' immutable namespace name label.
+remote.http "namespaces" {
+  url = "https://kubernetes.default.svc/api/v1/namespaces"
+  client {
+    bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+    follow_redirects  = false
+    tls_config {
+      ca_file = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+    }
+  }
+}
+
+discovery.relabel "namespaces" {
+  targets = json_path(remote.http.namespaces.content, ".items[*].metadata.labels")
+
+  rule {
+    source_labels = ["kubernetes.io/metadata.name"]
+    regex         = ".+"
+    action        = "keep"
+  }
+%{ for label, key in { business_unit = "bu", product = "product", environment = "environment", is_production = "is-production", owner = "owner" } ~}
+  rule {
+    source_labels = ["container-platform/${key}"]
+    target_label  = "${label}"
+  }
+%{ endfor ~}
+}
+%{ if metrics ~}
+
+// The namespace that remains is the scrape target's, or trusted platform output
+// from KSM, the kubelet or cAdvisor. Discard every other supplied access label.
+prometheus.relabel "sanitise" {
+  rule {
+    action = "labeldrop"
+    regex  = "(exported_)*(cluster|k8s_cluster_name|is_alloy|business_unit|product|environment|is_production|owner|service_name)|(exported_)+namespace"
+  }
+  forward_to = [prometheus.enrich.namespaces.receiver]
+}
+
+// Unmatched and namespace-less series pass through without tenant labels.
+prometheus.enrich "namespaces" {
+  targets                = discovery.relabel.namespaces.output
+  target_to_metric_match = { "kubernetes.io/metadata.name" = "namespace" }
+  labels_to_copy         = ["business_unit", "product", "environment", "is_production", "owner"]
+  forward_to             = [prometheus.relabel.trusted.receiver]
+}
+
+// Alloy's own telemetry, including the chart's self-reporting, is visible to OP only.
+prometheus.relabel "alloy" {
+  rule {
+    action = "labeldrop"
+    regex  = "(exported_)*(cluster|k8s_cluster_name|namespace|is_alloy|business_unit|product|environment|is_production|owner|service_name)"
+  }
+  rule {
+    target_label = "namespace"
+    replacement  = "${alloy_namespace}"
+  }
+  forward_to = [prometheus.relabel.trusted.receiver]
+}
+
+// Final stage for every metric.
+prometheus.relabel "trusted" {
+%{ for label in ["cluster", "k8s_cluster_name"] ~}
+  rule {
+    target_label = "${label}"
+    replacement  = "${cluster}"
+  }
+%{ endfor ~}
+  rule {
+    target_label = "is_alloy"
+    replacement  = "false"
+  }
+  rule {
+    source_labels = ["namespace"]
+    regex         = "${alloy_namespace}"
+    target_label  = "is_alloy"
+    replacement   = "true"
+  }
+  forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+local.file "metrics_user" {
+  filename = "/run/grafana/metrics"
+}
+
+prometheus.remote_write "grafana_cloud" {
+  endpoint {
+    url            = "${metrics_url}"
+    send_exemplars = false
+    metadata_config {
+      send = false
+    }
+    basic_auth {
+      username      = local.file.metrics_user.content
+      password_file = "/run/grafana/token"
+    }
+  }
+}
+%{ endif ~}
+%{ if logs ~}
+
+loki.process "sanitise" {
+  stage.label_drop {
+    values = ["cluster", "k8s_cluster_name", "is_alloy", "business_unit", "product", "environment", "is_production", "owner"]
+  }
+  forward_to = [loki.enrich.namespaces.receiver]
+}
+
+loki.enrich "namespaces" {
+  targets             = discovery.relabel.namespaces.output
+  target_to_log_match = { "kubernetes.io/metadata.name" = "namespace" }
+  labels_to_copy      = ["business_unit", "product", "environment", "is_production", "owner"]
+  forward_to          = [loki.relabel.trusted.receiver]
+}
+
+// Final stage for every log line. The entire dedicated namespace, including
+// the credential init container, is Alloy's.
+loki.relabel "trusted" {
+%{ for label in ["cluster", "k8s_cluster_name"] ~}
+  rule {
+    target_label = "${label}"
+    replacement  = "${cluster}"
+  }
+%{ endfor ~}
+  rule {
+    target_label = "is_alloy"
+    replacement  = "false"
+  }
+  rule {
+    source_labels = ["namespace"]
+    regex         = "${alloy_namespace}"
+    target_label  = "is_alloy"
+    replacement   = "true"
+  }
+  forward_to = [loki.write.grafana_cloud.receiver]
+}
+
+local.file "logs_user" {
+  filename = "/run/grafana/logs"
+}
+
+loki.write "grafana_cloud" {
+  endpoint {
+    url = "${logs_url}"
+    basic_auth {
+      username      = local.file.logs_user.content
+      password_file = "/run/grafana/token"
+    }
+  }
+}
+%{ endif ~}
+%{ if otlp ~}
+
+// In-cluster OTLP push. The chart's applicationObservability feature is not
+// used: k8sattributes keeps client-supplied k8s.* attributes and the feature
+// associates pods by client-supplied resource attributes. Here the sending
+// pod is identified only from the connection's source IP, and anything that
+// cannot be matched to a pod is dropped.
+otelcol.receiver.otlp "apps" {
+  grpc {
+    endpoint         = "0.0.0.0:4317"
+    include_metadata = false
+  }
+  http {
+    endpoint         = "0.0.0.0:4318"
+    include_metadata = false
+  }
+  output {
+%{ if metrics ~}
+    metrics = [otelcol.processor.transform.strip.input]
+%{ endif ~}
+%{ if logs ~}
+    logs = [otelcol.processor.transform.strip.input]
+%{ endif ~}
+  }
+}
+
+// Remove every client-supplied Kubernetes, Loki hint and access attribute
+// before the pod lookup, which never overwrites existing attributes.
+otelcol.processor.transform "strip" {
+  error_mode = "ignore"
+%{ for signal, record in { metric = "datapoint", log = "log" } ~}
+  ${signal}_statements {
+    context    = "resource"
+    statements = ["delete_matching_keys(attributes, \"${otlp_strip}\")"]
+  }
+  ${signal}_statements {
+    context    = "${record}"
+    statements = ["delete_matching_keys(attributes, \"${otlp_strip}\")"]
+  }
+%{ endfor ~}
+  output {
+%{ if metrics ~}
+    metrics = [otelcol.processor.k8sattributes.apps.input]
+%{ endif ~}
+%{ if logs ~}
+    logs = [otelcol.processor.k8sattributes.apps.input]
+%{ endif ~}
+  }
+}
+
+otelcol.processor.k8sattributes "apps" {
+  extract {
+    metadata = ["k8s.namespace.name", "k8s.pod.name", "k8s.pod.uid", "k8s.node.name", "k8s.deployment.name", "k8s.statefulset.name", "k8s.daemonset.name", "k8s.cronjob.name", "k8s.job.name"]
+  }
+  pod_association {
+    source {
+      from = "connection"
+    }
+  }
+  output {
+%{ if metrics ~}
+    metrics = [otelcol.processor.filter.unmatched.input]
+%{ endif ~}
+%{ if logs ~}
+    logs = [otelcol.processor.filter.unmatched.input]
+%{ endif ~}
+  }
+}
+
+// Fail closed: drop telemetry from any sender that is not a known pod.
+otelcol.processor.filter "unmatched" {
+  error_mode = "ignore"
+%{ if metrics ~}
+  metrics {
+    metric = ["resource.attributes[\"k8s.namespace.name\"] == nil or resource.attributes[\"k8s.pod.name\"] == nil"]
+  }
+%{ endif ~}
+%{ if logs ~}
+  logs {
+    log_record = ["resource.attributes[\"k8s.namespace.name\"] == nil or resource.attributes[\"k8s.pod.name\"] == nil"]
+  }
+%{ endif ~}
+  output {
+%{ if metrics ~}
+    metrics = [otelcol.processor.transform.label.input]
+%{ endif ~}
+%{ if logs ~}
+    logs = [otelcol.processor.transform.label.input]
+%{ endif ~}
+  }
+}
+
+otelcol.processor.transform "label" {
+  error_mode = "ignore"
+  metric_statements {
+    context = "datapoint"
+    statements = [
+      "set(attributes[\"namespace\"], resource.attributes[\"k8s.namespace.name\"])",
+      "set(attributes[\"pod\"], resource.attributes[\"k8s.pod.name\"])",
+    ]
+  }
+  log_statements {
+    context = "resource"
+    statements = [
+      "set(attributes[\"namespace\"], attributes[\"k8s.namespace.name\"])",
+      "set(attributes[\"loki.resource.labels\"], \"namespace\")",
+    ]
+  }
+  output {
+%{ if metrics ~}
+    metrics = [otelcol.processor.batch.apps.input]
+%{ endif ~}
+%{ if logs ~}
+    logs = [otelcol.processor.batch.apps.input]
+%{ endif ~}
+  }
+}
+
+otelcol.processor.batch "apps" {
+  output {
+%{ if metrics ~}
+    metrics = [otelcol.exporter.prometheus.apps.input]
+%{ endif ~}
+%{ if logs ~}
+    logs = [otelcol.exporter.loki.apps.input]
+%{ endif ~}
+  }
+}
+%{ if metrics ~}
+
+otelcol.exporter.prometheus "apps" {
+  forward_to = [prometheus.relabel.sanitise.receiver]
+}
+%{ endif ~}
+%{ if logs ~}
+
+otelcol.exporter.loki "apps" {
+  forward_to = [loki.process.sanitise.receiver]
+}
+%{ endif ~}
+%{ endif ~}

@@ -1,8 +1,14 @@
-"""Exercise the OCTO collector with real Alloy, local inputs and echo receivers only."""
+"""Run every planned Alloy collector with real Alloy against local endpoints and echo sinks only.
+
+The configurations are taken from a plan of this root: the real k8s-monitoring
+render, the reviewed edits and the trusted stages. Only discovery, the log
+reader, credentials, endpoint addresses and intervals are substituted.
+"""
 
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import re
 import socket
@@ -11,71 +17,49 @@ import subprocess
 import tempfile
 from threading import Thread
 import time
-from urllib.parse import parse_qs, urlparse
+from urllib.request import Request, urlopen
 
+from run_alloy_plan_tests import Planner
 
-TEMPLATE = Path(__file__).resolve().parents[1] / "templates/grafana-alloy.alloy.tftpl"
 CLUSTER = "container-platform-octo-nonlive"
 ALLOY_NAMESPACE = "grafana-alloy"
 TOKEN = "synthetic-service-account-token"
 NODE = "worker"
-PODS = {
-    "example-dev": ("web", ["app", "sidecar"]),
-    "kube-system": ("dns", ["dns"]),
-    "monitoring": ("exporter", ["node-exporter"]),
-    ALLOY_NAMESPACE: ("collector", ["load-credential", "alloy"]),
-}
-SERVICE_NAMES = {"example-dev": "example", "monitoring": "prometheus-node-exporter"}
 TENANT = dict(business_unit="octo", product="sample", environment="test", is_production="false", owner="team")
-ACCESS = ["cluster", "namespace", "is_alloy", *TENANT, "service_name"]
+ACCESS = ["cluster", "k8s_cluster_name", "namespace", "is_alloy", *TENANT]
+STAMP = {"cluster": CLUSTER, "k8s_cluster_name": CLUSTER}
+SPOOF = dict.fromkeys([*TENANT, "cluster", "k8s_cluster_name", "service_name", "is_alloy"], "spoof")
 LINE = '{"message":"ordinary log","cluster":"other","namespace":"spoof","owner":"spoof","is_alloy":"false"}'
 EMPTY_NAMESPACE = "scaled-to-zero"
 TENANT_LABELS = {
     "container-platform/bu": "octo", "container-platform/product": "sample", "container-platform/environment": "test",
     "container-platform/is-production": "false", "container-platform/owner": "team",
 }
-NAMESPACES = {"items": [
-    {"metadata": {"labels": {"kubernetes.io/metadata.name": name, "cluster": "spoof", "owner": "spoof"} | TENANT_LABELS}}
+NAMESPACES = {"kind": "NamespaceList", "apiVersion": "v1", "metadata": {"resourceVersion": "1"}, "items": [
+    {"metadata": {"name": name, "labels": {"kubernetes.io/metadata.name": name, "cluster": "spoof", "owner": "spoof"} | TENANT_LABELS}}
     for name in (EMPTY_NAMESPACE, "example-dev")
 ] + [
-    {"metadata": {"labels": {"kubernetes.io/metadata.name": name, "owner": "spoof"}}}
+    {"metadata": {"name": name, "labels": {"kubernetes.io/metadata.name": name, "owner": "spoof"}}}
     for name in ("monitoring", "kube-system", ALLOY_NAMESPACE, "default")
 ]}
-SPOOF = dict.fromkeys([*TENANT, "cluster", "service_name", "is_alloy"], "spoof")
-# Every scrape also yields these per-target series. They are checked through `up`.
 SCRAPE_SERIES = {"up", "scrape_duration_seconds", "scrape_samples_scraped", "scrape_series_added",
                  "scrape_samples_post_metric_relabeling"}
+JOBS = {
+    "kubelet": "integrations/kubernetes/kubelet", "cadvisor": "integrations/kubernetes/cadvisor",
+    "resources": "integrations/kubernetes/resources", "probes": "integrations/kubernetes/probes",
+    "ksm": "integrations/kubernetes/kube-state-metrics", "apiserver": "integrations/kubernetes/kube-apiserver",
+    "node_exporter": "integrations/node_exporter", "alloy": "integrations/alloy",
+    "telemetry": "integrations/kubernetes/kubernetes_monitoring_telemetry", "events": "integrations/kubernetes/eventhandler",
+}
 
 
 def tenant(namespace):
     return TENANT if namespace in ("example-dev", EMPTY_NAMESPACE) else {}
 
 
-def ksm():
-    """Yield KSM name, object labels and expected labels. Every family is kept."""
-    job = {"job": "kube-state-metrics"}
-    for ns, (pod, _) in PODS.items():
-        identity = dict(namespace=ns, pod=pod, uid="id", phase="Running")
-        yield "kube_pod_status_phase", identity, identity | job | tenant(ns) | {"service_name": SERVICE_NAMES.get(ns, pod)}
-    gone = dict(namespace="example-dev", pod="gone", uid="old", phase="Failed")
-    yield "kube_pod_status_phase", gone, gone | job | TENANT
-    container = dict(namespace="example-dev", pod="web", uid="id", container="app", reason="Error")
-    yield "kube_pod_container_status_terminated_reason", container, container | job | TENANT | {"service_name": "example"}
-    for labels, extra in [
-        (dict(namespace=EMPTY_NAMESPACE, deployment="web"), TENANT),
-        (dict(namespace="deleted", job_name="stale", condition="true"), {}),
-        (dict(node=NODE, resource="cpu", unit="core"), {}),
-        (dict(persistentvolume="vol"), {}),
-        (dict(storageclass="gp3", provisioner="ebs.csi.eks.amazonaws.com"), {}),
-    ]:
-        name = {"deployment": "kube_deployment_spec_replicas", "job_name": "kube_job_complete",
-                "node": "kube_node_status_capacity", "persistentvolume": "kube_persistentvolume_capacity_bytes",
-                "storageclass": "kube_storageclass_info"}[next(k for k in labels if k != "namespace")]
-        yield name, labels, labels | job | extra
-    # Workload-controlled object labels and annotations never reach Mimir.
-    pod = dict(namespace="example-dev", pod="web", uid="id")
-    yield "kube_pod_labels", pod | {"label_namespace": "spoof"}, pod | job | TENANT | {"service_name": "example"}
-    yield "kube_namespace_annotations", {"namespace": EMPTY_NAMESPACE, "annotation_owner": "spoof"}, {"namespace": EMPTY_NAMESPACE} | job | TENANT
+def trusted(labels):
+    """The labels the final stages add: cluster, the Alloy marker and namespace metadata."""
+    return labels | STAMP | tenant(labels.get("namespace")) | {"is_alloy": str(labels.get("namespace") == ALLOY_NAMESPACE).lower()}
 
 
 def exposition(samples):
@@ -86,72 +70,82 @@ def exposition(samples):
     return "".join(lines)
 
 
-def kubelet(node):
-    """Kubelet, cAdvisor, resource and probe endpoints on one TLS port, keyed by path."""
-    target = {"node": NODE, "instance": NODE}
-    pods = [
-        ("container_cpu_usage_seconds_total", dict(namespace="example-dev", pod="web", container="app"),
-         TENANT | {"service_name": "example"}),
-        ("container_memory_working_set_bytes", dict(namespace=ALLOY_NAMESPACE, pod="collector", container="alloy"),
-         {"service_name": "collector"}),
-        ("container_cpu_usage_seconds_total", dict(namespace="gone", pod="old", container="x"), {}),
-        ("machine_cpu_cores", {}, {}),
-    ]
+def ksm():
+    """KSM series and their expected labels. Every family is kept; object labels and annotations are not."""
+    for labels in [
+        dict(namespace="example-dev", pod="web", uid="id", phase="Running"),
+        dict(namespace="example-dev", pod="gone", uid="old", phase="Failed"),
+        dict(namespace=ALLOY_NAMESPACE, pod="collector", uid="id", phase="Running"),
+    ]:
+        yield "kube_pod_status_phase", labels, labels
+    for name, labels in [
+        ("kube_deployment_spec_replicas", dict(namespace=EMPTY_NAMESPACE, deployment="web")),
+        ("kube_job_complete", dict(namespace="deleted", job_name="stale", condition="true")),
+        ("kube_node_status_capacity", dict(node=NODE, resource="cpu", unit="core")),
+        ("kube_persistentvolume_capacity_bytes", dict(persistentvolume="vol")),
+        ("kube_storageclass_info", dict(storageclass="gp3", provisioner="ebs.csi.eks.amazonaws.com")),
+    ]:
+        yield name, labels, labels
+    pod = dict(namespace="example-dev", pod="web", uid="id")
+    yield "kube_pod_labels", pod | {"label_namespace": "spoof"}, pod
+    yield "kube_namespace_annotations", {"namespace": EMPTY_NAMESPACE, "annotation_owner": "spoof"}, {"namespace": EMPTY_NAMESPACE}
+
+
+def kubelet():
+    """Kubelet endpoints keyed by path, and expected series by job."""
     endpoints = {
-        "/metrics": [
-            ("kubelet_running_pods", {}, {}),
-            ("kubelet_volume_stats_used_bytes", dict(namespace="example-dev", persistentvolumeclaim="data"), TENANT),
-            ("kubelet_node_name", {"node": "spoof"}, {"exported_node": "spoof"}),
-        ],
-        "/metrics/cadvisor": pods,
-        "/metrics/resource": [("node_cpu_usage_seconds_total", {}, {})],
-        "/metrics/probes": [("prober_probe_total", dict(namespace="example-dev", pod="web", container="app",
-                                                       probe_type="Readiness", result="successful"),
-                             TENANT | {"service_name": "example"})],
+        "/metrics": ("kubelet", [("kubelet_running_pods", {}),
+                                 ("kubelet_volume_stats_used_bytes", dict(namespace="example-dev", persistentvolumeclaim="data"))]),
+        "/metrics/cadvisor": ("cadvisor", [
+            ("container_cpu_usage_seconds_total", dict(namespace="example-dev", pod="web", container="app")),
+            ("container_memory_working_set_bytes", dict(namespace=ALLOY_NAMESPACE, pod="collector", container="alloy")),
+            ("container_cpu_usage_seconds_total", dict(namespace="gone", pod="old", container="x")),
+            ("container_memory_working_set_bytes", dict(namespace="example-dev", pod="web", container="")),
+            ("machine_cpu_cores", {})]),
+        "/metrics/resource": ("resources", [("node_cpu_usage_seconds_total", {})]),
+        "/metrics/probes": ("probes", [("prober_probe_total", dict(namespace="example-dev", pod="web", container="app",
+                                                                   probe_type="Readiness", result="successful"))]),
     }
-    jobs = {"/metrics": "kubelet", "/metrics/cadvisor": "cadvisor", "/metrics/resource": "kubelet-resource",
-            "/metrics/probes": "kubelet-probes"}
-    routes = {path: exposition((n, SPOOF | l) for n, l, _ in samples)
-              for path, samples in endpoints.items()}
-    expected = {(n, frozenset(({k: v for k, v in l.items() if k != "node"} | extra | target | {"job": jobs[path]}).items()))
-                for path, samples in endpoints.items() for n, l, extra in samples}
-    return routes, expected
+    routes = {path: exposition((n, SPOOF | {"node": "spoof"} | l) for n, l in samples) for path, (_, samples) in endpoints.items()}
+    return routes, endpoints
 
 
 class Server:
     """A local endpoint that records requests. TLS servers require the service account token."""
 
     def __init__(self, routes, context=None, auth=False):
-        self.routes, self.requests = routes, []
+        self.routes, self.requests, self.posts = routes, [], []
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
             def do_GET(self):
-                url = urlparse(self.path)
-                outer.requests.append((url.path, self.headers.get("Authorization")))
+                path, _, query = self.path.partition("?")
+                outer.requests.append((path, self.headers.get("Authorization")))
                 if auth and self.headers.get("Authorization") != f"Bearer {TOKEN}":
-                    self.send_response(401)
-                    self.end_headers()
-                    return
-                body = outer.routes.get(url.path)
+                    return self.reply(401, b"")
+                body = outer.routes.get(path)
                 if callable(body):
-                    body = body(parse_qs(url.query))
+                    body = body(dict(part.split("=", 1) for part in query.split("&") if "=" in part))
                 if body is None:
-                    self.send_response(404)
-                    self.end_headers()
-                    return
+                    return self.reply(404, b"")
                 if isinstance(body, list):  # A Kubernetes watch: stream events, then hold the stream open.
                     self.send_response(200)
                     self.send_header("Content-Type", "application/json")
+                    self.send_header("Transfer-Encoding", "chunked")
                     self.end_headers()
                     for event in body:
-                        self.wfile.write(json.dumps(event).encode() + b"\n")
+                        data = json.dumps(event).encode() + b"\n"
+                        self.wfile.write(b"%x\r\n%s\r\n" % (len(data), data))
                         self.wfile.flush()
-                    time.sleep(30)
+                    time.sleep(60)
                     return
                 kind = "text/plain; version=0.0.4" if isinstance(body, str) else "application/json"
-                payload = body.encode() if isinstance(body, str) else json.dumps(body).encode()
-                self.send_response(200)
+                self.reply(200, body.encode() if isinstance(body, str) else json.dumps(body).encode(), kind)
+
+            def reply(self, status, payload, kind="text/plain"):
+                self.send_response(status)
                 self.send_header("Content-Type", kind)
                 self.send_header("Content-Length", str(len(payload)))
                 self.end_headers()
@@ -162,15 +156,14 @@ class Server:
 
         class Quiet(ThreadingHTTPServer):
             def handle_error(self, *_):
-                pass  # Rejected TLS handshakes are expected.
+                pass  # Rejected TLS handshakes and closed watches are expected.
 
         self.server = Quiet(("127.0.0.1", 0), Handler)
         self.server.daemon_threads = True
         if context:
             self.server.socket = context.wrap_socket(self.server.socket, server_side=True, do_handshake_on_connect=False)
         self.address = f"127.0.0.1:{self.server.server_port}"
-        self.thread = Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
+        Thread(target=self.server.serve_forever, daemon=True).start()
 
     def close(self):
         self.server.shutdown()
@@ -184,12 +177,12 @@ def certificates(directory):
 
     run("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.crt", "-days", "1",
         "-subj", "/CN=kubernetes", "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign")
-    (directory / "san.ext").write_text("subjectAltName=IP:127.0.0.1,DNS:kubernetes.default.svc\n")
+    (directory / "san.ext").write_text("subjectAltName=IP:127.0.0.1,DNS:kubernetes\n")
     run("req", "-newkey", "rsa:2048", "-nodes", "-keyout", "server.key", "-out", "server.csr", "-subj", "/CN=worker")
     run("x509", "-req", "-in", "server.csr", "-CA", "ca.crt", "-CAkey", "ca.key", "-CAcreateserial",
         "-out", "server.crt", "-days", "1", "-extfile", "san.ext")
     run("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "rogue.key", "-out", "rogue.crt", "-days", "1",
-        "-subj", "/CN=rogue", "-addext", "subjectAltName=IP:127.0.0.1,DNS:kubernetes.default.svc")
+        "-subj", "/CN=rogue", "-addext", "subjectAltName=IP:127.0.0.1,DNS:kubernetes")
     contexts = []
     for name in ("server", "rogue"):
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -198,27 +191,30 @@ def certificates(directory):
     return contexts
 
 
-def watch(query, items):
+def watch(kind, items):
     """List, or watch with client-go's streaming initial list, ending in a bookmark."""
-    if query.get("watch") != ["true"]:
-        return {"kind": "EventList", "apiVersion": "v1", "metadata": {"resourceVersion": "1"}, "items": items}
-    if query.get("sendInitialEvents") != ["true"]:
-        return []
-    bookmark = {"kind": "Event", "apiVersion": "v1", "metadata": {
-        "resourceVersion": "1", "annotations": {"k8s.io/initial-events-end": "true"}}}
-    return [{"type": "ADDED", "object": item} for item in items] + [{"type": "BOOKMARK", "object": bookmark}]
+    def respond(query):
+        if query.get("watch") != "true":
+            return {"kind": kind, "apiVersion": "v1", "metadata": {"resourceVersion": "1"}, "items": items}
+        if query.get("sendInitialEvents") != "true":
+            return []
+        bookmark = {"kind": kind.removesuffix("List"), "apiVersion": "v1", "metadata": {
+            "resourceVersion": "1", "annotations": {"k8s.io/initial-events-end": "true"}}}
+        return [{"type": "ADDED", "object": item} for item in items] + [{"type": "BOOKMARK", "object": bookmark}]
+    return respond
 
 
-def events():
+def kube_api(pod_ip):
+    """Kubernetes API for events, namespaces and the OTLP receiver's pod lookup."""
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     micro = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
     def event(name, namespace, involved, **extra):
-        return {"metadata": {"name": name, "namespace": namespace, "resourceVersion": "1"},
+        return {"kind": "Event", "apiVersion": "v1", "metadata": {"name": name, "namespace": namespace, "resourceVersion": "1"},
                 "involvedObject": involved, "reason": "Test", "type": "Normal", "lastTimestamp": now,
-                "message": '{"namespace":"spoof","cluster":"spoof","is_alloy":"false"}'} | extra
+                "message": 'cluster=spoof namespace=spoof is_alloy=false'} | extra
 
-    items = [
+    events = [
         event("pod", "example-dev", {"kind": "Pod", "namespace": "example-dev", "name": "web"}),
         event("node", "default", {"kind": "Node", "name": NODE}),
         event("alloy", ALLOY_NAMESPACE, {"kind": "Pod", "namespace": ALLOY_NAMESPACE, "name": "collector"}),
@@ -226,141 +222,95 @@ def events():
         event("forged", "example-dev", {"kind": "Pod", "namespace": "kube-system", "name": "dns"},
               action="Spoof", eventTime=micro, reportingComponent="spoof", reportingInstance="spoof"),
     ]
-    common = {"cluster": CLUSTER, "job": "kubernetes-events", "service_name": "kubernetes-events"}
-    expected = {
-        "pod": (common | {"namespace": "example-dev", "is_alloy": "false"} | TENANT, {}),
-        "node": (common | {"is_alloy": "false"}, {}),
-        "alloy": (common | {"namespace": ALLOY_NAMESPACE, "is_alloy": "true"}, {}),
-        "forged": (common | {"is_alloy": "false"}, {"object_namespace": "kube-system"}),
-    }
-    resources = {"kind": "APIResourceList", "groupVersion": "v1", "resources": [
-        {"name": "events", "singularName": "event", "namespaced": True, "kind": "Event", "verbs": ["get", "list", "watch"]},
-    ]}
-    routes = {
+    pods = [{"kind": "Pod", "apiVersion": "v1", "metadata": {
+        "name": "web", "namespace": "example-dev", "uid": "id", "resourceVersion": "1",
+        "ownerReferences": [{"apiVersion": "apps/v1", "kind": "ReplicaSet", "name": "web-7d9f", "uid": "rs", "controller": True}]},
+        "spec": {"nodeName": NODE}, "status": {"podIP": pod_ip, "phase": "Running"}}]
+    replicasets = [{"kind": "ReplicaSet", "apiVersion": "apps/v1", "metadata": {
+        "name": "web-7d9f", "namespace": "example-dev", "uid": "rs", "resourceVersion": "1",
+        "ownerReferences": [{"apiVersion": "apps/v1", "kind": "Deployment", "name": "web", "uid": "d", "controller": True}]}}]
+    return {
         "/api": {"kind": "APIVersions", "versions": ["v1"],
                  "serverAddressByClientCIDRs": [{"clientCIDR": "0.0.0.0/0", "serverAddress": "127.0.0.1"}]},
         "/apis": {"kind": "APIGroupList", "apiVersion": "v1", "groups": []},
-        "/api/v1": resources,
-        "/api/v1/events": lambda query: watch(query, [item | {"kind": "Event", "apiVersion": "v1"} for item in items]),
-        "/api/v1/namespaces": NAMESPACES,
+        "/api/v1": {"kind": "APIResourceList", "groupVersion": "v1", "resources": [
+            {"name": "events", "singularName": "event", "namespaced": True, "kind": "Event", "verbs": ["get", "list", "watch"]}]},
+        "/api/v1/events": watch("EventList", events),
+        "/api/v1/namespaces": lambda query: watch("NamespaceList", NAMESPACES["items"])(query),
+        "/api/v1/pods": watch("PodList", pods),
+        "/apis/apps/v1/replicasets": watch("ReplicaSetList", replicasets),
     }
-    return routes, expected
-
-
-def target(directory, namespace, pod, container, app):
-    path = directory / f"{namespace}-{pod}-{container}.log"
-    path.write_text(LINE + "\n")
-    metadata = {
-        "namespace": namespace, "pod_name": pod, "pod_uid": "id", "pod_node_name": NODE, "pod_phase": "Running",
-        "pod_container_name": container, "pod_container_init": "false",
-        "pod_label_container_platform_owner": "spoof", "pod_label_is_alloy": "false", "pod_label_namespace": "spoof",
-    }
-    # Exporters and Alloy are annotated too, but only their dedicated jobs scrape them.
-    if namespace in ("example-dev", "monitoring", ALLOY_NAMESPACE):
-        metadata["pod_annotation_prometheus_io_scrape"] = "true"
-    address = "127.0.0.1:9000"
-    if namespace == "example-dev":
-        metadata.update(pod_label_app="example", pod_controller_kind="ReplicaSet", pod_controller_name="web-rs",
-                        pod_annotation_prometheus_io_port=app.split(":")[1], pod_annotation_prometheus_io_path="/custom",
-                        **{f"namespace_label_container_platform_{k}": v for k, v in
-                           dict(bu="octo", product="sample", environment="test", is_production="false", owner="team").items()})
-    if namespace == "monitoring":
-        metadata.update(pod_label_app_kubernetes_io_name="prometheus-node-exporter", pod_container_port_number="9100")
-        address = app.replace(app.split(":")[1], str(app_ports["node_exporter"]))
-    fields = {f"__meta_kubernetes_{k}": v for k, v in metadata.items()}
-    fields.update(__address__=address, __path__=str(path), cluster="spoof", owner="spoof", namespace="spoof", is_alloy="spoof")
-    return fields
-
-
-app_ports = {}
-
-
-def endpointslices(app, apiserver):
-    def slice(namespace, service, address, **meta):
-        fields = {"__address__": address, "__meta_kubernetes_namespace": namespace,
-                  "__meta_kubernetes_service_name": service, "__meta_kubernetes_endpointslice_endpoint_conditions_ready": "true"}
-        return fields | {f"__meta_kubernetes_{k}": v for k, v in meta.items()}
-
-    annotated = dict(service_annotation_prometheus_io_scrape="true", service_annotation_prometheus_io_port=app.split(":")[1],
-                     service_annotation_prometheus_io_path="/svc")
-    return [
-        slice("example-dev", "api", "127.0.0.1:8080", pod_name="api-0", **annotated),
-        slice("example-dev", "web", "127.0.0.1:8080", pod_name="web", pod_annotation_prometheus_io_scrape="true", **annotated),
-        slice("example-dev", "terminating", "127.0.0.1:8080", endpointslice_endpoint_conditions_ready="false", **annotated),
-        slice("monitoring", "kube-state-metrics", "127.0.0.1:8080", service_label_app_kubernetes_io_name="kube-state-metrics", **annotated),
-        slice(ALLOY_NAMESPACE, "alloy", "127.0.0.1:8080", **annotated),
-        slice("default", "kubernetes", apiserver, endpointslice_port_name="https"),
-    ]
 
 
 def alloy_list(targets):
     return "[" + ",".join("{" + ", ".join(f"{json.dumps(k)} = {json.dumps(v)}" for k, v in t.items()) + "}" for t in targets) + "]"
 
 
-def render(directory, logs, metrics):
-    inputs = {"cluster": CLUSTER, "alloy_namespace": ALLOY_NAMESPACE, "metrics": metrics, "logs": logs}
-    expression = f'jsonencode(templatefile("{TEMPLATE}", jsondecode({json.dumps(json.dumps(inputs))})))'
-    result = subprocess.check_output(["terraform", "console"], input=expression + "\n", cwd=directory, text=True)
-    config = json.loads(json.loads(result))
-    path = directory / "test.alloy"
-    path.write_text(config)
-    # Both signals use public-preview enrichment. Check the gate rejects them at GA.
-    subprocess.run(["alloy", "validate", "--stability.level=public-preview", path], check=True)
-    gated = subprocess.run(["alloy", "validate", "--stability.level=generally-available", path], capture_output=True, text=True)
-    assert gated.returncode and "public-preview" in gated.stderr, gated.stderr
-    assert ('loki.source.kubernetes "' in config) == logs
-    assert ('loki.source.kubernetes_events "' in config) == logs
-    assert config.count('prometheus.scrape "') == 10 * metrics
-    assert "https://kubernetes.default.svc/api/v1/namespaces" in config
-    assert "insecure_skip_verify" not in config and "/api/v1/nodes" not in config
-    return config
+def meta(address, **fields):
+    return {"__address__": address} | {f"__meta_kubernetes_{k}": v for k, v in fields.items()}
 
 
-def run(directory, servers):
-    render(directory, logs=True, metrics=False)
-    render(directory, logs=False, metrics=True)
-    config = render(directory, logs=True, metrics=True)
-    path = directory / "test.alloy"
-    (directory / "token").write_text(TOKEN)
+def pod(address, namespace, name, container, port_name="", port="", **extra):
+    return meta(address, namespace=namespace, pod_name=name, pod_uid="id", pod_node_name=NODE, pod_phase="Running",
+                pod_ready="true", pod_container_name=container, pod_container_init="false",
+                pod_container_port_name=port_name, pod_container_port_number=port, **extra)
 
-    # Substitute only discovery, the log reader, credentials and endpoints. Keep the actual pipeline rules.
-    pods = [target(directory, ns, pod, c, servers["app"].address) for ns, (pod, containers) in PODS.items() for c in containers]
-    pods.append(target(directory, "", "missing-namespace", "app", servers["app"].address))
-    nodes = [{"__address__": servers["kubelet"].address, "__meta_kubernetes_node_name": NODE},
-             {"__address__": servers["rogue"].address, "__meta_kubernetes_node_name": "rogue"}]
-    config = re.sub(r'discovery\.kubernetes "\w+" \{.*?\n\}\n', "", config, flags=re.S)
-    for block in ('local.file "\\w+"', 'loki.write "production"', 'prometheus.remote_write "production"'):
-        config = re.sub(block + r' \{.*?\n\}\n', "", config, flags=re.S)
-    config = config.replace("discovery.kubernetes.pods.targets", alloy_list(pods))
-    config = config.replace("discovery.kubernetes.nodes.targets", alloy_list(nodes))
-    config = config.replace("discovery.kubernetes.endpointslices.targets",
-                            alloy_list(endpointslices(servers["app"].address, servers["apiserver"].address)))
-    config = config.replace('loki.source.kubernetes "', 'loki.source.file "')
-    config = config.replace('job_name   = "kubernetes-events"',
-                            f'job_name   = "kubernetes-events"\n  client {{\n    api_server = "http://{servers["kube"].address}"\n  }}')
-    config = config.replace("kube-state-metrics.monitoring.svc:8080", servers["ksm"].address)
-    config = config.replace("https://kubernetes.default.svc/api/v1/namespaces", f'http://{servers["kube"].address}/api/v1/namespaces')
-    config = config.replace("/var/run/secrets/kubernetes.io/serviceaccount/token", str(directory / "token"))
-    config = config.replace("/var/run/secrets/kubernetes.io/serviceaccount/ca.crt", str(directory / "ca.crt"))
-    config, scrapes = re.subn(r'scrape_interval( *)= "60s"', r'scrape_interval\1= "1s"\n  scrape_timeout\1 = "1s"', config)
-    assert scrapes == 10, scrapes
-    config = config.replace("loki.write.", "loki.echo.").replace("prometheus.remote_write.", "prometheus.echo.")
-    assert "https://" not in config and "kubernetes.default.svc:" not in config and "/var/run" not in config
-    path.write_text(config + '\nlogging { format = "json" }\nloki.echo "production" {}\nprometheus.echo "production" {}\n')
+
+def free_port():
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
-        address = f"127.0.0.1:{listener.getsockname()[1]}"
-    with subprocess.Popen(["alloy", "run", "--disable-reporting", f"--server.http.listen-addr={address}",
-                           f"--storage.path={directory / 'data'}", "--stability.level=public-preview", path],
-                          cwd=directory, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as process:
-        try:
-            # The Prometheus scrape manager reloads targets on a five-second interval.
-            output, _ = process.communicate(timeout=20)
-        except subprocess.TimeoutExpired:
-            process.terminate()
-            output, _ = process.communicate(timeout=10)
-    assert process.returncode == 0, output
-    return [json.loads(line) for line in output.splitlines() if line.startswith("{")]
+        return listener.getsockname()[1]
+
+
+class Collector:
+    """One Alloy process running a substituted copy of a planned configuration."""
+
+    def __init__(self, directory, name, config, discovery, env=None, extra=""):
+        self.name, self.port = name, free_port()
+        self.address = f"127.0.0.1:{self.port}"
+        self.directory = directory / name
+        self.directory.mkdir()
+        for component, targets in discovery.items():
+            block = re.compile(rf'\n *discovery\.kubernetes "{component}" \{{.*?// discovery\.kubernetes "{component}"\n', re.S)
+            config, found = block.subn("\n", config)
+            assert found == 1, (name, component)
+            targets = targets(self) if callable(targets) else targets
+            config = config.replace(f"discovery.kubernetes.{component}.targets", alloy_list(targets))
+        self.config = config + extra
+        self.env = (env or {})
+
+    def substitute(self, servers, directory):
+        config = self.config
+        for block in ('local.file "\\w+"', 'loki.write "grafana_cloud"', 'prometheus.remote_write "grafana_cloud"'):
+            config = re.sub(block + r' \{.*?\n\}\n', "", config, flags=re.S)
+        config = config.replace("https://kubernetes.default.svc/api/v1/namespaces", f'http://{servers["kube"].address}/api/v1/namespaces')
+        config = config.replace("/var/run/secrets/kubernetes.io/serviceaccount/token", str(directory / "token"))
+        config = config.replace("/var/run/secrets/kubernetes.io/serviceaccount/ca.crt", str(directory / "ca.crt"))
+        config = config.replace('"60s"', '"1s"').replace('"10s"', '"1s"')
+        config = config.replace('  scrape_interval = "1s"\n  clustering {', '  scrape_interval = "1s"\n  scrape_timeout = "1s"\n  clustering {')
+        config = config.replace("loki.write.grafana_cloud.", "loki.echo.sink.").replace(
+            "prometheus.remote_write.grafana_cloud.", "prometheus.echo.sink.")
+        code = "\n".join(line for line in config.splitlines() if not line.strip().startswith("//"))
+        assert "https://" not in code and "/var/run" not in code, self.name
+        path = self.directory / "config.alloy"
+        path.write_text(config + '\nlogging { format = "json" }\nloki.echo "sink" {}\nprometheus.echo "sink" {}\n')
+        self.process = subprocess.Popen(
+            ["alloy", "run", "--disable-reporting", f"--server.http.listen-addr={self.address}",
+             f"--storage.path={self.directory / 'data'}", "--stability.level=public-preview", path],
+            cwd=self.directory, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            env=os.environ | {"K8S_NODE_NAME": NODE, "HOSTNAME": NODE} | self.env)
+
+    def stop(self):
+        self.process.terminate()
+        output, _ = self.process.communicate(timeout=20)
+        assert self.process.returncode in (0, -15), output[-4000:]
+        records = [json.loads(line) for line in output.splitlines() if line.startswith("{")]
+        errors = [r for r in records if r.get("level") == "error" and "rogue" not in json.dumps(r)]
+        self.logs = [r for r in records if r["msg"] == "received log entry"]
+        self.metrics = [parse(line) for r in records if r["msg"] == "received metrics"
+                        for line in r["metrics"].splitlines() if line and not line.startswith("#")]
+        self.errors = errors
+        return self
 
 
 def parse(line):
@@ -369,117 +319,329 @@ def parse(line):
     return name, labels, rest.rsplit("}", 1)[1].split()[0]
 
 
+def labelset(value):
+    return dict(re.findall(r'(\w+)="([^"]*)"', value))
+
+
+def structured(entry):
+    return json.loads(entry.get("structured_metadata") or "{}")
+
+
+def otlp(port, path, body):
+    request = Request(f"http://127.0.0.1:{port}{path}", data=json.dumps(body).encode(),
+                      headers={"Content-Type": "application/json"})
+    with urlopen(request, timeout=5) as response:
+        assert response.status == 200
+
+
+def otlp_payloads():
+    spoof = [{"key": k, "value": {"stringValue": v}} for k, v in {
+        "k8s.namespace.name": "kube-system", "k8s.pod.name": "dns", "k8s.pod.ip": "10.0.0.1", "k8s.pod.uid": "x",
+        "cluster": "spoof", "namespace": "spoof", "is_alloy": "true", "owner": "spoof",
+        "loki.resource.labels": "cluster, owner", "service.name": "checkout"}.items()]
+    now = str(time.time_ns())
+    metrics = {"resourceMetrics": [{"resource": {"attributes": spoof}, "scopeMetrics": [{"metrics": [{
+        "name": "app_otlp_requests", "sum": {"aggregationTemporality": 2, "isMonotonic": True, "dataPoints": [{
+            "asInt": "3", "timeUnixNano": now, "startTimeUnixNano": now,
+            "attributes": [{"key": k, "value": {"stringValue": v}} for k, v in
+                           {"namespace": "spoof", "cluster": "spoof", "business_unit": "spoof", "route": "/"}.items()]}]}}]}]}]}
+    logs = {"resourceLogs": [{"resource": {"attributes": spoof}, "scopeLogs": [{"logRecords": [{
+        "timeUnixNano": now, "body": {"stringValue": "otlp log"}, "severityText": "INFO",
+        "attributes": [{"key": "loki.attribute.labels", "value": {"stringValue": "owner"}},
+                       {"key": "owner", "value": {"stringValue": "spoof"}}]}]}]}]}
+    return metrics, logs
+
+
+def build(directory, configs, servers):
+    app = servers["app"].address
+    kube = servers["kube"].address
+    log_dir = directory / "logs"
+    log_dir.mkdir()
+
+    def log_target(namespace, name, container, **extra):
+        path = log_dir / f"{namespace}-{name}-{container}.log"
+        path.write_text(LINE + "\n")
+        fields = pod("127.0.0.1:1", namespace, name, container, pod_container_id="containerd://abc", **extra)
+        # Pod annotations try to set index labels and replace the namespace.
+        fields.update({f"__meta_kubernetes_pod_annotation_resource_opentelemetry_io_{k}": "spoof" for k in ("namespace", "cluster", "owner", "team")})
+        return fields | {"__path__": str(path)}
+
+    log_pods = [
+        log_target("example-dev", "web", "app", pod_label_app_kubernetes_io_name="example",
+                   pod_controller_kind="ReplicaSet", pod_controller_name="web-7d9f"),
+        log_target("kube-system", "dns", "dns"),
+        log_target(ALLOY_NAMESPACE, "collector", "alloy", pod_label_app_kubernetes_io_name="alloy"),
+    ]
+    events = configs["alloy-events"].replace(
+        'job_name   = "integrations/kubernetes/eventhandler"',
+        f'job_name   = "integrations/kubernetes/eventhandler"\n    client {{\n      api_server = "http://{kube}"\n    }}')
+    assert events != configs["alloy-events"]
+
+    def node_config(kubelet_address):
+        config = configs["alloy-node"]
+        config, found = re.subn(r'loki\.source\.kubernetes "pod_logs" \{\n    targets = (.*?)\n    clustering \{\n      enabled = true\n    \}\n',
+                                r'loki.source.file "pod_logs" {\n    targets = \1\n', config)
+        assert found == 1
+        config = config.replace("loki.process.pod_logs.receiver]\n  } // loki.source.kubernetes", "loki.process.pod_logs.receiver]\n  } // loki.source.file")
+        return config, {
+            "nodes": [meta(kubelet_address, node_name=NODE), meta(servers["other"].address, node_name="other")],
+            "node_exporter": [pod(servers["node_exporter"].address, "monitoring", "node-exporter-x", "node-exporter", "metrics", "9100",
+                                  pod_label_app_kubernetes_io_name="prometheus-node-exporter")],
+            "pods": log_pods,
+        }
+
+    release = directory / "release-info"
+    release.mkdir()
+    for key, value in servers["release_info"].items():
+        (release / key).write_text(value)
+    cluster = configs["alloy-cluster"].replace('directory = "/etc/release-info"', f'directory = "{release}"')
+    annotated = dict(pod_annotation_prometheus_io_scrape="true")
+    receiver_ports = {}
+
+    def receiver(name, pod_ip):
+        config = configs["alloy-receiver"]
+        ports = receiver_ports[name] = (free_port(), free_port())
+        config = config.replace('endpoint         = "0.0.0.0:4317"', f'endpoint         = "127.0.0.1:{ports[0]}"')
+        config = config.replace('endpoint         = "0.0.0.0:4318"', f'endpoint         = "127.0.0.1:{ports[1]}"')
+        config = config.replace('otelcol.processor.k8sattributes "apps" {\n', 'otelcol.processor.k8sattributes "apps" {\n  auth_type = "kubeConfig"\n')
+        kubeconfig = directory / f"{name}.kubeconfig"
+        api = Server(kube_api(pod_ip))
+        servers[f"{name}-api"] = api
+        kubeconfig.write_text(json.dumps({"apiVersion": "v1", "kind": "Config", "current-context": "test",
+            "clusters": [{"name": "test", "cluster": {"server": f"http://{api.address}"}}],
+            "users": [{"name": "test", "user": {"token": TOKEN}}],
+            "contexts": [{"name": "test", "context": {"cluster": "test", "user": "test"}}]}))
+        return Collector(directory, name, config, {}, env={"KUBECONFIG": str(kubeconfig)})
+
+    collectors = [
+        Collector(directory, "node", *node_config(servers["kubelet"].address)),
+        Collector(directory, "node-rogue", *node_config(servers["rogue"].address)),
+        Collector(directory, "cluster", cluster, {
+            "pods": [
+                pod(app, "example-dev", "web", "app", "metrics", "8080", pod_label_app="example", **annotated,
+                    pod_annotation_prometheus_io_path="/custom"),
+                pod(app, "example-dev", "web", "app", "http", "8081", pod_label_app="example", **annotated,
+                    pod_annotation_prometheus_io_path="/custom"),
+                pod(app, "example-dev", "ported", "app", "http", "1", pod_label_app="ported", **annotated,
+                    pod_annotation_prometheus_io_port=app.split(":")[1], pod_annotation_prometheus_io_path="/ported"),
+                pod(app, "example-dev", "ported", "sidecar", "admin", "2", pod_label_app="ported", **annotated,
+                    pod_annotation_prometheus_io_port=app.split(":")[1], pod_annotation_prometheus_io_path="/ported"),
+                pod(app, "example-dev", "unnamed", "app", "http", "8080", **annotated, pod_annotation_prometheus_io_path="/never"),
+                pod(app, "example-dev", "plain", "app", "metrics", "8080", pod_annotation_prometheus_io_path="/never"),
+                pod(app, "monitoring", "ksm-x", "kube-state-metrics", "metrics", "8080",
+                    pod_label_app_kubernetes_io_name="kube-state-metrics", **annotated, pod_annotation_prometheus_io_path="/never"),
+            ],
+            "services": [
+                meta(app, namespace="example-dev", service_name="api", service_port_name="http", service_port_number=app.split(":")[1],
+                     service_annotation_prometheus_io_scrape="true", service_annotation_prometheus_io_path="/svc"),
+                meta(app, namespace="monitoring", service_name="kube-state-metrics", service_port_name="http", service_port_number="8080",
+                     service_label_app_kubernetes_io_name="kube-state-metrics", service_annotation_prometheus_io_scrape="true",
+                     service_annotation_prometheus_io_path="/never"),
+            ],
+            "apiserver": [meta(servers["apiserver"].address, namespace="default", service_name="kubernetes", endpointslice_port_name="https")],
+            "kube_state_metrics": [pod(servers["ksm"].address, "monitoring", "ksm-x", "kube-state-metrics", "http", "8080",
+                                       pod_label_app_kubernetes_io_name="kube-state-metrics")],
+            "alloy_pods": lambda self: [pod(self.address, ALLOY_NAMESPACE, "alloy-cluster-0", "alloy", "http-metrics", str(self.port),
+                                            pod_controller_kind="StatefulSet", pod_controller_name="alloy-cluster")],
+        }),
+        Collector(directory, "events", events, {}),
+        receiver("receiver", "127.0.0.1"),
+        receiver("receiver-unmatched", "10.0.0.9"),
+    ]
+    return collectors, receiver_ports
+
+
+def run(directory, configs, servers):
+    (directory / "token").write_text(TOKEN)
+    collectors, receiver_ports = build(directory, configs, servers)
+    for collector in collectors:
+        collector.substitute(servers, directory)
+    metrics, logs = otlp_payloads()
+    deadline = time.time() + 20
+    while time.time() < deadline:
+        time.sleep(2)
+        for _, http in receiver_ports.values():
+            try:
+                otlp(http, "/v1/metrics", metrics)
+                otlp(http, "/v1/logs", logs)
+            except OSError:
+                pass
+    return {collector.name: collector.stop() for collector in collectors}
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
-        trusted, rogue = certificates(directory)
-        kubelet_routes, kubelet_expected = kubelet(NODE)
-        app_spoof = {"cluster": "spoof", "namespace": "spoof", "pod": "spoof", "is_alloy": "true",
-                     "exported_namespace": "spoof", "exported_cluster": "spoof", "node": "spoof"} | SPOOF
-        event_routes, expected_events = events()
+        (directory / "plan").mkdir()
+        planner = Planner(directory / "plan")
+        configs = planner.octo()
+        release_info = planner.outputs["alloy_release_info"]
+        static_checks(directory, configs)
+        trusted_ctx, rogue = certificates(directory)
+        routes, endpoints = kubelet()
+        app_spoof = {"namespace": "spoof", "pod": "spoof", "exported_namespace": "spoof", "exported_cluster": "spoof"} | SPOOF
         servers = {
             "ksm": Server({"/metrics": exposition((n, SPOOF | i) for n, i, _ in ksm())}),
             "node_exporter": Server({"/metrics": exposition([("node_load1", SPOOF)])}),
             "app": Server({"/custom": exposition([("app_requests_total", app_spoof | {"path": "/"})]),
+                           "/ported": exposition([("ported_requests_total", {"namespace": "spoof"})]),
                            "/svc": exposition([("svc_requests_total", {"namespace": "spoof", "service": "spoof"} | SPOOF)])}),
-            "kubelet": Server(kubelet_routes, trusted, auth=True),
-            "rogue": Server(kubelet_routes, rogue, auth=True),
+            "kubelet": Server(routes, trusted_ctx, auth=True),
+            "other": Server(routes, trusted_ctx, auth=True),
+            "rogue": Server(routes, rogue, auth=True),
             "apiserver": Server({"/metrics": exposition([("apiserver_request_total", {"verb": "GET", "code": "200"} | SPOOF)])},
-                                trusted, auth=True),
-            "kube": Server(event_routes),
+                                trusted_ctx, auth=True),
+            "kube": Server(kube_api("127.0.0.1")),
         }
-        app_ports["node_exporter"] = servers["node_exporter"].server.server_port
+        servers["release_info"] = release_info
         try:
-            output = run(directory, servers)
+            results = run(directory, configs, servers)
         finally:
             for server in servers.values():
-                server.close()
+                if isinstance(server, Server):
+                    server.close()
+        check(results, servers, endpoints)
 
-    logs = [e for e in output if e["msg"] == "received log entry"]
-    lines = [line for e in output if e["msg"] == "received metrics"
-             for line in e["metrics"].splitlines() if line and not line.startswith("#")]
-    assert lines, output[-20:]
 
-    # Kubelet and API server: direct TLS verified against the cluster CA with the token, never via proxy.
-    assert not servers["rogue"].requests, servers["rogue"].requests
-    for name in ("kubelet", "apiserver"):
-        assert servers[name].requests and all(auth == f"Bearer {TOKEN}" for _, auth in servers[name].requests)
-    assert {p for p, _ in servers["kubelet"].requests} == set(kubelet_routes)
-    assert not any("proxy" in p for s in servers.values() for p, _ in s.requests)
+def static_checks(directory, configs):
+    """Properties the substituted runs cannot show: discovery scope and the stability gate."""
+    for name, config in configs.items():
+        path = directory / f"{name}.alloy"
+        path.write_text(config)
+        subprocess.run(["alloy", "validate", "--stability.level=public-preview", path], check=True)
+        gated = subprocess.run(["alloy", "validate", "--stability.level=generally-available", path], capture_output=True, text=True)
+        assert gated.returncode and "public-preview" in gated.stderr, (name, gated.stderr)
+    node, cluster = configs["alloy-node"], configs["alloy-cluster"]
+    assert 'field = "spec.nodeName=" + sys.env("K8S_NODE_NAME")' in node
+    assert node.count('regex         = sys.env("K8S_NODE_NAME")') == 5
+    assert 'namespaces = ["grafana-alloy"]\n    label_selectors = ["app.kubernetes.io/name=alloy"]' in cluster
+    autodiscovery = cluster.split('declare "annotation_autodiscovery"')[1].split('} // declare "annotation_autodiscovery"')[0]
+    assert "bearer_token_file" not in autodiscovery and "honor_labels = false" in autodiscovery
+    assert cluster.count('regex = "grafana-alloy"\n      action = "drop"') == 2
+    assert configs["alloy-receiver"].count('from = "connection"') == 1 and "resource_attribute" not in configs["alloy-receiver"]
+    print(f"Planned configurations: {', '.join(sorted(configs))} validate at public-preview and are rejected at GA; "
+          "node-local discovery, Alloy namespace and token checks passed.")
 
-    pod_logs = [e for e in logs if 'job="kubernetes-events"' not in e["labels"]]
-    assert len(pod_logs) == sum(len(c) for _, c in PODS.values()), pod_logs
-    assert all(e["entry"] == LINE for e in pod_logs), pod_logs
 
-    def labelset(value):
-        return frozenset(dict(re.findall(r'(\w+)="([^"]*)"', value)).items())
+def series(collector, ignore=SCRAPE_SERIES):
+    return {(n, frozenset(l.items())) for n, l, _ in collector.metrics if n not in ignore}
 
-    expected_logs = set()
-    for ns, (pod, containers) in PODS.items():
-        common = dict(cluster=CLUSTER, namespace=ns, pod=pod, service_name=SERVICE_NAMES.get(ns, pod)) | (TENANT if ns == "example-dev" else {})
-        for container in containers:
-            expected_logs.add(frozenset(dict(common, container=container, is_alloy=str(ns == ALLOY_NAMESPACE).lower()).items()))
-    assert {labelset(e["labels"]) for e in pod_logs} == expected_logs, pod_logs
-    def structured(entry):
-        return json.loads(entry.get("structured_metadata") or "{}")
 
-    for e in pod_logs:
-        context = {"node": NODE} | ({"controller_kind": "ReplicaSet", "controller": "web-rs"} if 'pod="web"' in e["labels"] else {})
-        assert structured(e) == context, e
+def compare(actual, expected, what):
+    assert actual == expected, {"what": what, "missing": expected - actual, "unexpected": actual - expected}
 
-    kube_events = [e for e in logs if 'job="kubernetes-events"' in e["labels"]]
-    seen = {}
-    for e in kube_events:
-        entry = json.loads(e["entry"])
-        seen[{"web": "pod", NODE: "node", "collector": "alloy", "dns": "forged"}[entry["name"]]] = e
-    assert set(seen) == set(expected_events), kube_events
-    for key, (labels, metadata) in expected_events.items():
-        assert labelset(seen[key]["labels"]) == frozenset(labels.items()), (key, seen[key])
-        assert structured(seen[key]) == metadata, (key, seen[key])
 
-    samples = [parse(line) for line in lines]
-    # Every metric carries the trusted cluster and the Alloy marker.
-    for name, labels, _ in samples:
-        assert labels.get("cluster") == CLUSTER, (name, labels)
-        assert labels.get("is_alloy") == str(labels.get("namespace") == ALLOY_NAMESPACE).lower(), (name, labels)
-        assert not any(v == "spoof" for k, v in labels.items() if k in ACCESS), (name, labels)
-    alloy = [(n, l) for n, l, _ in samples if l["job"] == "integrations/self"]
-    assert len({n for n, _ in alloy}) > 50 and any(n.startswith("alloy_") for n, _ in alloy)
-    assert all(l["namespace"] == ALLOY_NAMESPACE and l["is_alloy"] == "true" and l["service_name"] == "alloy"
-               and not set(TENANT) & set(l) for _, l in alloy)
+def check(results, servers, endpoints):
+    # Every metric and log line carries the trusted cluster, the Alloy marker and namespace metadata only.
+    for name, collector in results.items():
+        assert not collector.errors or name == "node-rogue", (name, collector.errors[:5])
+        entries = [labelset(e["labels"]) for e in collector.logs] + [l for _, l, _ in collector.metrics]
+        for labels in entries:
+            access = {k: v for k, v in labels.items() if k in ACCESS and k != "namespace"}
+            namespace = labels.get("namespace")
+            assert access == STAMP | tenant(namespace) | {"is_alloy": str(namespace == ALLOY_NAMESPACE).lower()}, (name, labels)
+            assert "spoof" not in labels.values() or all(k.startswith("exported_") for k, v in labels.items() if v == "spoof"), (name, labels)
 
-    stamp = {"cluster": CLUSTER}
+    node, cluster = results["node"], results["cluster"]
+    instance = servers["kubelet"].address
+    target = {"node": NODE, "instance": instance, "source": "kubernetes"}
 
-    def marked(labels):
-        return labels | stamp | {"is_alloy": str(labels.get("namespace") == ALLOY_NAMESPACE).lower()}
+    # Kubelet, cAdvisor, resource and probe endpoints: direct TLS verified against the cluster CA with the
+    # token, only for this node, never via nodes/proxy. A certificate the CA did not sign gets no token.
+    assert {p for p, _ in servers["kubelet"].requests} == set(endpoints), servers["kubelet"].requests
+    assert all(auth == f"Bearer {TOKEN}" for _, auth in servers["kubelet"].requests + servers["apiserver"].requests)
+    assert servers["apiserver"].requests and not servers["other"].requests and not servers["rogue"].requests
+    assert not any("proxy" in p for s in servers.values() if isinstance(s, Server) for p, _ in s.requests)
+    rogue_up = {l["job"]: v for n, l, v in results["node-rogue"].metrics if n == "up" and l["instance"] == servers["rogue"].address}
+    assert rogue_up == {JOBS[j]: "0" for j in ("kubelet", "cadvisor", "resources", "probes")}, rogue_up
 
-    app = servers["app"].address
-    expected = {(n, frozenset(marked(l).items())) for n, _, l in ksm()} | {
-        (n, frozenset(marked(dict(l)).items())) for n, l in kubelet_expected} | {
-        ("node_load1", frozenset(marked({"job": "node-exporter", "node": NODE, "instance": NODE}).items())),
-        ("apiserver_request_total", frozenset(marked({"job": "apiserver", "instance": servers["apiserver"].address,
-                                                      "verb": "GET", "code": "200"}).items())),
-        ("app_requests_total", frozenset(marked({"job": "kubernetes-pods", "instance": app, "namespace": "example-dev",
-                                                 "pod": "web", "service_name": "example", "path": "/",
-                                                 "exported_pod": "spoof", "node": "spoof"} | TENANT).items())),
-        ("svc_requests_total", frozenset(marked({"job": "kubernetes-service-endpoints", "instance": app,
-                                                 "namespace": "example-dev", "service": "api", "pod": "api-0",
-                                                 "exported_service": "spoof"} | TENANT).items())),
+    expected = {(n, frozenset(trusted({k: v for k, v in l.items() if v} | target | {"exported_node": "spoof", "job": JOBS[job]}).items()))
+                for _, (job, samples) in endpoints.items() for n, l in samples}
+    expected.add(("node_load1", frozenset(trusted({
+        "job": JOBS["node_exporter"], "instance": NODE, "namespace": "monitoring", "pod": "node-exporter-x",
+        "container": "node-exporter", "app": "prometheus-node-exporter", "workload": "/", "source": "kubernetes"}).items())))
+    compare(series(node), expected, "node metrics")
+    assert {l["job"] for n, l, v in node.metrics if n == "up" and v == "1"} == {
+        JOBS[j] for j in ("kubelet", "cadvisor", "resources", "probes", "node_exporter")}
+
+    # Pod logs: unchanged lines, a fixed set of index labels from pod metadata, extra context as structured metadata.
+    expected_logs = {
+        ("example-dev", "web", "app"): {"app_kubernetes_io_name": "example", "service_name": "example"},
+        ("kube-system", "dns", "dns"): {"service_name": "dns"},
+        (ALLOY_NAMESPACE, "collector", "alloy"): {"app_kubernetes_io_name": "alloy", "service_name": "alloy"},
     }
-    actual = {(n, frozenset(l.items())) for n, l, _ in samples if n not in SCRAPE_SERIES and l["job"] != "integrations/self"}
-    assert actual == expected, {"missing": expected - actual, "unexpected": actual - expected}
+    assert len(node.logs) == len(expected_logs) and all(e["entry"] == LINE for e in node.logs), node.logs
+    for e in node.logs:
+        metadata = structured(e)
+        key = (labelset(e["labels"])["namespace"], metadata["pod"], labelset(e["labels"])["container"])
+        ns, pod_name, container = key
+        assert labelset(e["labels"]) == trusted({"namespace": ns, "container": container, "job": f"{ns}/{container}",
+                                                  "service_namespace": ns} | expected_logs[key]), e
+        context = {"controller_kind": "ReplicaSet", "controller": "web-7d9f"} if pod_name == "web" else {}
+        assert metadata == {"node": NODE, "pod": pod_name, "service_instance_id": f"{ns}.{pod_name}.{container}"} | context, e
 
-    up = {(l["job"], l.get("instance")): v for n, l, v in samples if n == "up"}
-    jobs = {"kube-state-metrics", "node-exporter", "kubelet", "cadvisor", "kubelet-resource", "kubelet-probes",
-            "apiserver", "kubernetes-pods", "kubernetes-service-endpoints", "integrations/self"}
-    assert {job for job, _ in up} == jobs, up
-    assert all(v == "1" for (job, instance), v in up.items() if instance != "rogue"), up
-    assert all(up[(job, "rogue")] == "0" for job in ("kubelet", "cadvisor", "kubelet-resource", "kubelet-probes")), up
-    print("Pod logs reached the sink unchanged with trusted labels and structured metadata.")
-    print(f"Kubernetes events: {len(seen)} cases; legacy namespaced, node, Alloy and forged involved namespace verified.")
-    print(f"{len({n for n, _ in actual})} metric families from KSM, kubelet, cAdvisor, resource, probes, node-exporter, "
-          "API server and annotated pods and services: exact label sets verified.")
-    print(f"Untrusted kubelet certificate rejected before the token was sent; {len(alloy)} Alloy self-metric samples marked is_alloy=\"true\".")
+    # KSM, API server, annotated pods and services, Alloy and the chart's self-reporting.
+    app = servers["app"].address
+    ksm_target = {"job": JOBS["ksm"], "instance": servers["ksm"].address, "source": "kubernetes"}
+    expected = {(n, frozenset(trusted(l | ksm_target).items())) for n, _, l in ksm()} | {
+        ("apiserver_request_total", frozenset(trusted({
+            "job": JOBS["apiserver"], "instance": servers["apiserver"].address, "namespace": "default", "service": "kubernetes",
+            "source": "kubernetes", "verb": "GET", "code": "200"}).items())),
+        # The metrics port of an annotated pod; honor_labels=false renames application copies.
+        ("app_requests_total", frozenset(trusted({
+            "job": "example", "instance": app, "namespace": "example-dev", "pod": "web", "container": "app", "path": "/",
+            "exported_pod": "spoof"}).items())),
+        # An annotated port is scraped once per pod, whichever containers declare ports.
+        ("ported_requests_total", frozenset(trusted({"job": "ported", "instance": app, "namespace": "example-dev", "pod": "ported"}).items())),
+        ("svc_requests_total", frozenset(trusted({
+            "job": "api", "instance": app, "namespace": "example-dev", "service": "api", "exported_service": "spoof"}).items())),
+    }
+    actual = {s for s in series(cluster) if dict(s[1])["job"] not in (JOBS["alloy"], JOBS["telemetry"])}
+    compare(actual, expected, "cluster metrics")
+    assert {p for p, _ in servers["app"].requests} == {"/custom", "/ported", "/svc"}, servers["app"].requests
+    assert all(auth is None for _, auth in servers["app"].requests + servers["ksm"].requests), "token sent to an application"
+    assert len({l["instance"] + l["pod"] for n, l, _ in cluster.metrics if n == "up" and l["job"] == "ported"}) == 1
+    alloy = [(n, l) for n, l, _ in cluster.metrics if l["job"] in (JOBS["alloy"], JOBS["telemetry"])]
+    assert len({n for n, _ in alloy}) > 50 and "alloy_build_info" in {n for n, _ in alloy}
+    assert "grafana_kubernetes_monitoring_build_info" in {n for n, _ in alloy}
+    assert all(l["namespace"] == ALLOY_NAMESPACE and l["is_alloy"] == "true" for _, l in alloy)
+
+    # Kubernetes events. events.k8s.io Events with an action may name another namespace: never trusted.
+    common = {"job": JOBS["events"], "service_name": JOBS["events"], "source": "kubernetes-events", "level": "Info",
+              "reason": "Test", "instance": "cluster_events.feature/loki.source.kubernetes_events.cluster_events"}
+    expected_events = {
+        "web": (trusted(common | {"namespace": "example-dev"}), {"name": "web"}),
+        NODE: (trusted(common), {"name": NODE, "node": NODE}),
+        "collector": (trusted(common | {"namespace": ALLOY_NAMESPACE}), {"name": "collector"}),
+        "dns": (trusted(common), {"name": "dns", "object_namespace": "kube-system"}),
+    }
+    events = {structured(e)["name"]: e for e in results["events"].logs}
+    assert len(results["events"].logs) == 4 and set(events) == set(expected_events), results["events"].logs
+    for name, (labels, metadata) in expected_events.items():
+        assert labelset(events[name]["labels"]) == labels and structured(events[name]) == metadata, events[name]
+
+    # OTLP: the namespace and pod come only from the sender's connection; unmatched senders are dropped.
+    receiver = results["receiver"]
+    otlp_series = series(receiver, ignore=set())
+    compare(otlp_series, {
+        ("app_otlp_requests_total", frozenset(trusted({"job": "checkout", "namespace": "example-dev", "pod": "web", "route": "/"}).items())),
+        ("target_info", frozenset(trusted({"job": "checkout", "k8s_namespace_name": "example-dev", "k8s_pod_name": "web",
+                                           "k8s_pod_uid": "id", "k8s_node_name": NODE}).items())),
+    }, "OTLP metrics")
+    assert receiver.logs and all(labelset(e["labels"]) == trusted({"exporter": "OTLP", "job": "checkout", "namespace": "example-dev"})
+                                 for e in receiver.logs), receiver.logs
+    assert all("spoof" not in e["entry"] and "kube-system" not in e["entry"] for e in receiver.logs), receiver.logs
+    unmatched = results["receiver-unmatched"]
+    assert not unmatched.logs and not unmatched.metrics, (unmatched.logs, unmatched.metrics)
+    assert any(p == "/api/v1/pods" for p, _ in servers["receiver-unmatched-api"].requests)
+
+    print(f"Node collector: {len(series(node))} series from kubelet, cAdvisor, resource, probes and node-exporter for its own node only; "
+          "a certificate the cluster CA did not sign got no token.")
+    print(f"Pod logs: {len(node.logs)} lines unchanged; annotations could not add labels or replace the namespace.")
+    print(f"Cluster collector: {len(actual)} KSM, API server and annotated pod and service series with exact labels; "
+          f"no token sent to applications; {len({n for n, _ in alloy})} Alloy and self-reporting families marked is_alloy=\"true\".")
+    print(f"Kubernetes events: {len(events)} cases; legacy namespaced, node, Alloy and forged involved namespace verified.")
+    print(f"OTLP: {len(receiver.logs)} log records and {len(otlp_series)} series attributed by connection; unmatched sender dropped.")
 
 
 if __name__ == "__main__":

@@ -69,8 +69,8 @@ Modernisation Platform
 
 ### OCTO non-live Grafana Alloy pilot
 
-The standalone Alloy Deployment is independent of ADOT, AMP and Fluent Bit.
-Both switches in [`business_units.octo.alloy_pilot.nonlive`](business-units.json)
+Alloy runs independently of ADOT, AMP and Fluent Bit. Both switches in
+[`business_units.octo.alloy_pilot.nonlive`](business-units.json)
 are enabled only for `container-platform-octo-nonlive`. Record the
 [pilot access checks](https://github.com/ministryofjustice/observability-platform/issues/367)
 before merging the activation change.
@@ -81,86 +81,159 @@ holds test data. Obtain
 **before introducing any live data**, regardless of the Grafana Cloud stack.
 
 Mimir and Loki receive at least what ADOT sends to AMP and Fluent Bit sends to
-OpenSearch for this cluster, plus Kubernetes events, probe results, Alloy
-telemetry and structured pod context.
+OpenSearch for this cluster, plus Kubernetes events, probe results, Envoy
+Gateway metrics, in-cluster OTLP, Alloy telemetry and structured pod context.
 
-- `pod_logs`:
-  - **Original, unredacted lines** from containers across all namespaces via
-    the Kubernetes pod log API, including application, system, monitoring,
-    nginx-ingress controller and Alloy pods. Pod `node`, `controller_kind` and
-    `controller` are Loki structured metadata, not index labels.
-  - Kubernetes events (`job="kubernetes-events"`, JSON lines) for all namespaces.
-  - Not host files, journald, managed control-plane or Auto Mode component
-    logs: Gatekeeper and the restricted pod security standard forbid host
-    mounts and `hostNetwork`. The API server audit log is in CloudWatch and
-    Auto Mode component logs are vended to CloudWatch and S3. Fluent Bit's
-    `kube-apiserver-audit.log` and `ipamd.log` tail inputs find no such files
-    on Auto Mode nodes. Node logs are a possible follow-up.
-- `pod_metrics`, each scraped every 60 seconds:
+#### How it is built
+
+The collection logic comes from Grafana's
+[Kubernetes Monitoring Helm chart](https://github.com/grafana/k8s-monitoring-helm)
+(`k8s-monitoring` 4.6.4), so the data carries the chart's standard job labels
+and works with Grafana Cloud's Kubernetes Monitoring app. Terraform renders the
+chart with `data "helm_template"` and keeps only the generated Alloy
+configuration (`grafana-alloy.tf`):
+
+- **alloy-operator is not deployed.** Its default ClusterRole can create,
+  change and delete Secrets, ConfigMaps and workloads cluster-wide and holds
+  RBAC `bind` and `escalate`, which is effectively cluster-admin. Each
+  collector runs from the plain `grafana/alloy` chart (1.17.0, Alloy v1.23.0)
+  with its own least-privilege ClusterRole.
+- **The chart's destinations are discarded.** Every feature forwards instead
+  to [`templates/grafana-alloy/trusted.alloy.tftpl`](cluster-components/templates/grafana-alloy/trusted.alloy.tftpl),
+  which applies the trusted labels and writes to Grafana Cloud over
+  PrivateLink with the existing Pod Identity credential flow. The chart's
+  destinations would read Kubernetes Secrets.
+- **Reviewed edits.** Terraform changes the rendered text in exactly these
+  places, and the plan fails if any expected text is not found the expected
+  number of times, so a chart upgrade cannot silently change them:
+  - kubelet, cAdvisor, resource and probe scrapes verify the kubelet serving
+    certificate against the cluster CA (the chart skips verification);
+  - every other `insecure_skip_verify = true` becomes `false`;
+  - annotated scrapes use `honor_labels = false`, so applications cannot set
+    target labels such as `namespace`;
+  - each node collector watches only its own node's pods;
+  - Alloy's metrics and the chart's self-reporting go to the Alloy-only stage.
+
+| Collector | Kind | Collects |
+| --- | --- | --- |
+| `alloy-node` | DaemonSet, every node | That node's kubelet (`/metrics`, `/metrics/resource`, `/metrics/probes`), cAdvisor and node-exporter; logs of that node's pods |
+| `alloy-cluster` | StatefulSet, 2 replicas, clustered | All KSM families, the API server, annotated pods and services (including Envoy Gateway) and every collector's own metrics |
+| `alloy-events` | Deployment, 1 replica | Kubernetes events, once |
+| `alloy-receiver` | Deployment, 2 replicas, ClusterIP Service only | OTLP metrics and logs pushed by in-cluster pods |
+
+Every collector pod has `app.kubernetes.io/name: alloy` and
+`app.kubernetes.io/instance: <collector>`. Only `alloy-cluster` scrapes
+application pods.
+
+**Pod logs** use the Kubernetes pod log API, not node files. Reading
+`/var/log/pods` needs `hostPath` mounts, which the restricted pod security
+standard forbids, and Gatekeeper's `user-ns-require-psa-label` constraint
+requires `restricted` on `grafana-alloy`. Each node's collector streams only
+its own node's pods, so API connections are spread across nodes. Node files
+would need a Gatekeeper exclusion in `container-platform-terraform-gatekeeper`
+and the `privileged` pod security standard on `grafana-alloy`. Journald,
+managed control-plane and Auto Mode component logs are not collected: the API
+server audit log is in CloudWatch and Auto Mode component logs are vended to
+CloudWatch and S3. Fluent Bit's `kube-apiserver-audit.log` and `ipamd.log`
+tail inputs find no such files on Auto Mode nodes.
 
 | Job | Source | Notes |
 | --- | --- | --- |
-| `kube-state-metrics` | `monitoring/kube-state-metrics` Service | Every family. `label_*` and `annotation_*` are dropped. |
-| `kubelet`, `cadvisor`, `kubelet-resource`, `kubelet-probes` | Each node's kubelet at `<node IP>:10250`: `/metrics`, `/metrics/cadvisor`, `/metrics/resource`, `/metrics/probes` | HTTPS with the service account token. The serving certificate is verified against the cluster CA. |
-| `apiserver` | Each `default/kubernetes` `https` endpoint | Verified against the cluster CA as `kubernetes.default.svc`. |
-| `node-exporter` | `monitoring` node-exporter pods on port 9100 | Once per node, as namespace-less node data with `node`. Excluded from the annotation jobs. |
-| `kubernetes-pods` | Running pods annotated `prometheus.io/scrape: "true"` | Honours `prometheus.io/port` and `prometheus.io/path`. Labels: `namespace`, `pod`, `instance`. |
-| `kubernetes-service-endpoints` | Ready endpoints of Services annotated `prometheus.io/scrape: "true"` | As above, plus `service`. Endpoints whose pods are annotated are left to `kubernetes-pods`. |
-| `integrations/self` | Alloy's own metrics | Marked as Alloy's data. |
+| `integrations/kubernetes/kube-state-metrics` | `monitoring` KSM pods, port `http` | Every family. `label_*` and `annotation_*` are dropped. |
+| `integrations/kubernetes/kubelet`, `/resources`, `/probes`, `/cadvisor` | The node's kubelet at `<node IP>:10250` | HTTPS with the service account token, verified against the cluster CA by node IP. Every metric. cAdvisor keeps pod-level series and drops virtual network and filesystem devices. |
+| `integrations/kubernetes/kube-apiserver` | Each `default/kubernetes` `https` endpoint | Verified against the cluster CA as `kubernetes`. Every metric. |
+| `integrations/node_exporter` | The node's `monitoring` node-exporter pod, port `metrics` | Every metric except `ramfs`/`tmpfs` filesystems. |
+| `integrations/alloy` | Every collector, port `http-metrics`, only in `grafana-alloy` | Every metric, marked as Alloy's. |
+| `integrations/kubernetes/kubernetes_monitoring_telemetry` | The chart's version and feature metadata | Marked as Alloy's. |
+| Application's `app.kubernetes.io/name`, `app` or container | Running, ready pods and Services annotated `prometheus.io/scrape: "true"` | See below. |
+| `integrations/kubernetes/eventhandler` | Kubernetes events (logs) | Every namespace. |
+| OTLP `service.name` | OTLP/gRPC `:4317` and OTLP/HTTP `:4318` | See below. |
 
-The annotation jobs exclude `grafana-alloy` and the KSM and node-exporter
-exporters, which have dedicated jobs. Prometheus Operator ServiceMonitor and
-PodMonitor CRDs are not installed by this repository, so Alloy does not
-discover them.
+#### Application metrics
 
-**Application metrics need a NetworkPolicy.** The `app-baseline` chart in
-`ministryofjustice/container-platform-environments` gives every application
-namespace a `default-deny-ingress` policy, and Auto Mode enforces it
-(`enable-network-policy-controller`). Alloy can scrape an annotated pod only if
-its namespace allows ingress to the metrics port from the `grafana-alloy`
-namespace (`kubernetes.io/metadata.name: grafana-alloy`). ADOT is blocked in
-the same way. No application in that repository is annotated today.
+To be scraped, a pod needs `prometheus.io/scrape: "true"` and a container port
+named `metrics`. `prometheus.io/path` (default `/metrics`) and
+`prometheus.io/scheme` are honoured. `prometheus.io/port` selects a port
+instead and is scraped once per pod. Annotated Services are scraped through
+the Service on `prometheus.io/port`, or on every Service port without it. Alloy never sends its token to applications, and
+HTTPS targets must present a certificate trusted by the system roots.
 
-**Kubelet reachability.** Auto Mode pods and nodes share the EKS cluster
-security group, whose self-referencing rule admits Alloy's pod to port 10250.
-After activation, check `up{job=~"kubelet|cadvisor|kubelet-.+"}` is 1 for every
-node. If a kubelet certificate does not verify, scrapes fail closed (`up=0`,
-x509 errors). Do **not** fall back to `nodes/proxy` or `insecure_skip_verify`:
-the token would then go to an unverified endpoint.
+CP3 application namespaces deny ingress by default (`app-baseline`). The
+`grafana-alloy-app-metrics` `ClusterNetworkPolicy`
+(`grafana-alloy-network-policy.tf`, Admin tier, priority 100) admits only
+`alloy-cluster` pods, only to container ports named `metrics`, in namespaces
+labelled `container-platform/managed-by: app-baseline`. The `prometheus.io/port`
+annotation alone is not enough there. OTLP push needs no change in the
+application namespace.
+
+Envoy Gateway proxies (`/stats/prometheus` on 19001) and the controller (19001)
+are annotated by Envoy Gateway and scraped with `namespace="envoy-gateway-system"`,
+so only engineers see them. Envoy access logs use Envoy Gateway's default text
+format on stdout and are collected as pod logs.
+
+Prometheus Operator ServiceMonitor and PodMonitor CRDs are not installed by
+this repository, so Alloy does not discover them.
+
+#### OTLP
+
+Pods can push OTLP metrics and logs to
+`alloy-receiver.grafana-alloy.svc:4317` (gRPC) or `:4318` (HTTP). The chart's
+`applicationObservability` feature is not used: the Kubernetes attributes
+processor keeps attributes a client supplies, and the feature identifies pods
+from client-supplied attributes. Instead Alloy:
+
+1. deletes every client-supplied `k8s.*`, `loki.*` hint and access attribute;
+2. identifies the sending pod only from the connection's source IP;
+3. drops anything that does not match a pod;
+4. sets `namespace` (and `pod` on metrics) from the matched pod.
+
+Traces are not collected: there is no Tempo PrivateLink write path.
 
 #### Permissions
 
-One ClusterRole, with no Secret access, wildcard or `nodes/proxy`. `get` on
-`nodes/proxy` can be abused to run commands in pods through the kubelet. The
-kubelet authorises direct `/metrics/*` requests as `nodes/metrics`.
+One ClusterRole per collector, read-only, with no Secret or ConfigMap access,
+wildcard or `nodes/proxy`. `get` on `nodes/proxy` can be abused to run
+commands in pods through the kubelet. The kubelet authorises direct
+`/metrics/*` requests as `nodes/metrics`.
 
-| Switch | Grants |
+| Collector | Grants |
 | --- | --- |
-| Either | `namespaces` and `pods` list/watch |
-| `pod_logs` | `pods`, `pods/log` get; `events` list/watch |
-| `pod_metrics` | `nodes` get/list/watch; `nodes/metrics` get; `services` and `discovery.k8s.io/endpointslices` list/watch; non-resource `/metrics` get |
+| `alloy-node` | `namespaces`, `pods` list/watch; with `pod_metrics`: `nodes` list/watch, `nodes/metrics` get; with `pod_logs`: `pods`, `pods/log` get |
+| `alloy-cluster` | `namespaces`, `pods`, `services`, `discovery.k8s.io/endpointslices` list/watch; non-resource `/metrics` get |
+| `alloy-events` | `namespaces`, `events` list/watch |
+| `alloy-receiver` | `namespaces`, `pods`, `apps/replicasets` list/watch |
 
-`prometheus.enrich` and `loki.enrich` are public preview, so Alloy runs at
+Each collector's NetworkPolicy admits Alloy's HTTP port only from
+`alloy-cluster`, and OTLP only on `alloy-receiver`. `prometheus.enrich` and
+`loki.enrich` are public preview, so Alloy runs at
 `--stability.level=public-preview`. Experimental components are rejected.
+
+| Switch | Collectors |
+| --- | --- |
+| `pod_logs` | `alloy-node` (logs), `alloy-events`, `alloy-receiver` (logs) |
+| `pod_metrics` | `alloy-node` (metrics), `alloy-cluster`, `alloy-receiver` (metrics), the `ClusterNetworkPolicy` |
 
 #### Trusted labels
 
 Alloy applies the labels Grafana access depends on in a final stage for every
 log line and metric:
 
-- `cluster` from the workspace.
+- `cluster` and `k8s_cluster_name` from the workspace.
 - `is_alloy`: `"true"` for Alloy's own telemetry and anything in the
   `grafana-alloy` namespace, including the init container, otherwise `"false"`.
-  Do not move the collector to a workload namespace.
+  Do not move a collector to a workload namespace.
 
-Before that, it removes any supplied `cluster`, `namespace`, `is_alloy`,
-`business_unit`, `product`, `environment`, `is_production`, `owner` and
-`service_name`, including `exported_*` copies:
+Before that, it removes any supplied `cluster`, `k8s_cluster_name`,
+`is_alloy`, `business_unit`, `product`, `environment`, `is_production` and
+`owner`, including `exported_*` copies, and `service_name` from metrics:
 
 - `namespace` comes from discovery for pod logs and annotation jobs, which set
   it as a target label so `honor_labels=false` renames application copies. It
-  comes from trusted platform output for KSM, kubelet and cAdvisor. Node,
-  kubelet, API server and cluster-scoped KSM series have no namespace.
+  comes from trusted platform output for KSM, kubelet and cAdvisor, and from
+  the matched pod for OTLP. Kubelet, cAdvisor machine, resource, API server
+  (`default`) and cluster-scoped KSM series are node or cluster data.
+  `exported_namespace` is always dropped. Pod annotations cannot add log
+  labels or replace the namespace.
 - Kubernetes only requires an Event's involved object to be in the Event's own
   namespace when the Event has no `action`. Anyone who can create
   `events.k8s.io` Events, including the `edit` role, could otherwise name
@@ -169,26 +242,29 @@ Before that, it removes any supplied `cluster`, `namespace`, `is_alloy`,
   untrusted `object_namespace` structured metadata.
 - Namespace labels `container-platform/{bu,product,environment,is-production,owner}`
   provide `business_unit`, `product`, `environment`, `is_production` and
-  `owner`. Metrics and events are matched to the immutable
-  `kubernetes.io/metadata.name` label on namespaces listed from the API once a
-  minute, so scaled-to-zero namespaces still match. Unmatched or
-  namespace-less data is kept without tenant labels, never dropped.
-- `service_name` prefers `app`, then `app.kubernetes.io/name`, controller or
-  pod name. Metrics get it by namespace and pod where the pod still exists.
-  Events use `kubernetes-events`, Alloy metrics `alloy`. It is for display only.
+  `owner`. Data is matched to the immutable `kubernetes.io/metadata.name`
+  label on namespaces listed from the API once a minute, so scaled-to-zero
+  namespaces still match. Unmatched or namespace-less data is kept without
+  tenant labels, never dropped.
+- Pod logs keep `pod`, `node`, `controller_kind`, `controller` and
+  `service_instance_id` as Loki structured metadata, not index labels.
+  `service_name` is for display only.
 
-Neither log contents, pod labels, annotations nor application labels confer
-access.
+Neither log contents, pod labels, annotations, OTLP attributes nor application
+labels confer access. Job labels can be chosen by applications, so do not use
+`job` for access.
 
 #### Cost
 
 Grafana Cloud bills by active series and log volume. cAdvisor and the API
-server's histograms dominate; with all KSM families, expect active series
-to be several times the previous KSM-only pilot and to grow with nodes,
-containers and API resources. Annotated applications add their own series.
-Review usage in OP after activation. Adaptive Metrics can later aggregate or
-drop unused series without changing collection. Alloy requests 250m CPU and
-512Mi memory, with a 2Gi limit.
+server's histograms dominate; with every kubelet, cAdvisor, API server, KSM,
+node-exporter and Alloy metric, expect active series to be several times the
+previous KSM-only pilot and to grow with nodes, containers and API resources.
+Annotated applications, Envoy and OTLP add their own. Review usage in OP after
+activation. Adaptive Metrics can later aggregate or drop unused series without
+changing collection, and the chart's default allow lists can be re-enabled per
+source. Collectors request 850m CPU and 1.9Gi memory in total on one node, plus
+100m and 256Mi for each additional node.
 
 #### Before enabling either signal
 
@@ -201,7 +277,7 @@ drop unused series without changing collection. Alloy requests 250m CPU and
 2. Confirm the Kubernetes context and check the tenant metadata with
    `kubectl get ns jake-hello-world-dev jake-hello-world-staging --show-labels`.
    Expect `octo`, `jake-hello-world`, `dev`/`staging`, `false`, `cloud-platform`
-   respectively. Check the dedicated Alloy namespace is reserved for this collector.
+   respectively. Check the dedicated Alloy namespace is reserved for these collectors.
    Check that the [OP rules requiring `is_alloy`](../observability-platform/docs/grafana-cloud/overview.md#pre-collection-access-checks)
    are applied: until Alloy stamps the marker, non-OP users see no CP3 data.
 3. Run the following from an OCTO non-live **pod on Alloy's network path**.
@@ -221,12 +297,12 @@ drop unused series without changing collection. Alloy requests 250m CPU and
    or `ministryofjustice/modernisation-platform-environments`, optionally an
    `#issuecomment-<number>`). Terraform checks the URL format, not the evidence:
    reviewers must confirm the checks cover both signals and still apply.
-   Enable `pod_logs`, `pod_metrics`
-   or both. Expect six additions only in OCTO non-live; apply `cluster-components`.
+   Enable `pod_logs`, `pod_metrics` or both, and apply `cluster-components`.
+   Changes are expected only in OCTO non-live.
 
 #### After activation
 
-Check `kubectl -n grafana-alloy rollout status deployment/grafana-alloy`,
+Check each collector's rollout (`kubectl -n grafana-alloy get daemonset,statefulset,deployment`),
 repeat the pod network checks and monitor API load, collector memory, dropped
 entries, write errors and ingestion volume. Pod Identity loads the writer and
 the two user IDs from the secret and its tags into memory-backed storage at
@@ -234,11 +310,11 @@ pod start. Do not print the token. Check the enabled signals as OP in Explore:
 
 ```logql
 {cluster="container-platform-octo-nonlive",namespace=~".+"}
-{cluster="container-platform-octo-nonlive",job="kubernetes-events"}
+{cluster="container-platform-octo-nonlive",job="integrations/kubernetes/eventhandler"}
 ```
 
 ```promql
-count by (cluster, namespace, business_unit, product, environment, is_production, owner, service_name) (kube_pod_status_phase{cluster="container-platform-octo-nonlive"} == 1)
+count by (cluster, namespace, business_unit, product, environment, is_production, owner) (kube_pod_status_phase{cluster="container-platform-octo-nonlive"} == 1)
 ```
 
 On `cp3-metrics`, start with active series by job and family and compare with
@@ -255,10 +331,15 @@ node_load1{cluster="container-platform-octo-nonlive"}
 count by (is_alloy) ({cluster="container-platform-octo-nonlive"})
 ```
 
-Expect `up` to be 1 for every job and node. Check that node, kubelet, API
-server and cluster-scoped KSM series have no namespace or tenant labels, that
+Expect `up` to be 1 for every job and node. Auto Mode pods and nodes share the
+EKS cluster security group, whose self-referencing rule should admit Alloy to
+kubelets on port 10250. If a kubelet certificate does not verify, scrapes fail
+closed (`up=0`, x509 errors). Do **not** fall back to `nodes/proxy` or
+`insecure_skip_verify`: the token would then go to an unverified endpoint.
+Check that cluster-scoped KSM series have no namespace or tenant labels, that
 an empty Deployment's namespace has its metadata and that everything from
-`grafana-alloy` is `is_alloy="true"`.
+`grafana-alloy` is `is_alloy="true"`. Check the Kubernetes Monitoring app in
+Grafana Cloud recognises the cluster.
 
 Compare with pods and namespace metadata, including both Jake namespaces,
 system and monitoring. Verify `is_alloy` and repeat the access checks. For
@@ -269,15 +350,33 @@ Contact OP for 401/403 responses or immediate revocation on suspected exposure.
 All three tokens expire after 30 days even if collection stays off. Rotation is
 separate follow-up work, not provided by the PDC rotator.
 
-For local checks run `terraform -chdir=cluster-components init -backend=false`
-to cache providers, then `python3 cluster-components/tests/run_alloy_plan_tests.py`
-and `python3 cluster-components/tests/run_alloy_tests.py` from this directory
-with Terraform, OpenSSL and Alloy 1.23.0 on `PATH`. The tests use mock
-providers, local echo receivers, a fake Kubernetes events API, and synthetic
-kubelet and API server endpoints behind a test CA, not live services. They
-check the RBAC grants, the exact labels and `is_alloy` for every job and
-event, spoofed labels, and that an untrusted kubelet certificate never
-receives the token.
+#### Local tests
+
+From this directory, with Terraform, OpenSSL, network access to
+`grafana.github.io` and Alloy 1.23.0 on `PATH`:
+
+```sh
+terraform -chdir=cluster-components init -backend=false
+python3 cluster-components/tests/run_alloy_plan_tests.py
+python3 cluster-components/tests/run_alloy_tests.py
+```
+
+Delete the generated `.terraform.lock.hcl` afterwards. Both tests plan this
+root with the real chart render and mock providers, so they use the exact
+configuration CI would apply:
+
+- `run_alloy_plan_tests.py` checks the activation gate in every workspace and
+  each switch combination, the resources created, each collector's RBAC,
+  Service, NetworkPolicy and controller, and the `ClusterNetworkPolicy`
+  selectors and single named port.
+- `run_alloy_tests.py` runs every planned collector with real Alloy against
+  local endpoints: synthetic kubelet and API server endpoints behind a test
+  CA, KSM, node-exporter, annotated pods and services, a fake Kubernetes API
+  for events, namespaces and pod lookups, and OTLP clients. It checks the
+  exact labels and `is_alloy` for every job, log and event, spoofed labels and
+  attributes, node-local scraping, that an untrusted kubelet certificate and
+  applications never receive the token, and that OTLP from an unknown pod is
+  dropped.
 
 ### Grafana Cloud Private Data Source Connect
 

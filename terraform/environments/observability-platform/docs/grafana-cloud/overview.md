@@ -230,9 +230,11 @@ fallback for logs without `cluster`. Both non-Admin teams use the same rule on
 
 Alloy stamps `cluster` and `is_alloy` on every log line and metric in its final
 stage and removes supplied copies, so the marker is what admits namespace-less
-node, kubelet, API server, cluster-scoped KSM and event data to engineers.
+node, kubelet, cluster-scoped KSM and event data to engineers, as well as API
+server (`namespace="default"`) and Envoy Gateway (`envoy-gateway-system`) data.
 `test-webops` sees only its namespace: its containers' cAdvisor and probe
-metrics, PVC volume stats, KSM, events and application metrics. Metrics
+metrics, PVC volume stats, KSM, events, application metrics and OTLP data its
+pods push. It does not see Envoy metrics for its routes. Metrics
 collected before the marker was introduced lack `is_alloy` and are visible to
 OP only. The OP and CP roots apply independently: if these rules apply before
 Alloy stamps the marker, non-OP access fails closed until it does.
