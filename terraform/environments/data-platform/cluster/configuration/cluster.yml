@@ -33,7 +33,9 @@ environment:
       metrics_server: "3.14.0"
       tetragon: "1.8.0"
     helm_image_tags:
+      # Remove the Autoscaler override when Kubernetes is on 1.37 and the chart defaults to Autoscaler 1.37.
       cluster_autoscaler: "v1.36.2"
+      # Remove these overrides when their charts ship the intended images by default.
       coredns: "1.15.0"
       metrics_server: "v0.9.2"
     kyverno_policies:
@@ -91,7 +93,9 @@ environment:
       kyverno: "3.9.0"
       metrics_server: "3.14.0"
     helm_image_tags:
+      # Remove the Autoscaler override when Kubernetes is on 1.37 and the chart defaults to Autoscaler 1.37.
       cluster_autoscaler: "v1.36.2"
+      # Remove these overrides when their charts ship the intended images by default.
       coredns: "1.15.0"
       metrics_server: "v0.9.2"
     kyverno_policies:
