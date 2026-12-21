@@ -169,7 +169,8 @@ class NotificationService:
     ) -> bool:
         """Send a notification to Slack using the webhook."""
         curl = pycurl.Curl()
-        logger.info("alarmdetailsinside:\n" + json.dumps(alarmdetails, indent=2))
+        if type != "Inspector Finding":
+            logger.info("alarmdetailsinside:\n" + json.dumps(alarmdetails, indent=2))
 
         # ---------------- GuardDuty ----------------
         if type == "GuardDuty":
@@ -452,6 +453,97 @@ class NotificationService:
                     ]
                 }
 
+        # ---------------- Inspector Finding ----------------
+        elif type == "Inspector Finding":
+            detail = alarmdetails.get("detail", {})
+            finding_title = detail.get("title", "Unknown Inspector Finding")
+            finding_arn = detail.get("findingArn", "Unknown Finding ARN")
+            severity = detail.get("severity", "Unknown")
+            status = detail.get("status", "Unknown")
+            region = detail.get("region", alarmdetails.get("region", "Unknown Region"))
+            account_id = detail.get("awsAccountId", alarmdetails.get("account", "Unknown Account"))
+            finding_type = detail.get("type", "Unknown Finding Type")
+            description = detail.get("description", "No description provided")
+
+            resources = detail.get("resources", [])
+            resource = resources[0] if resources else {}
+            resource_type = resource.get("type", "Unknown Resource Type")
+            resource_id = resource.get("id", "Unknown Resource")
+
+            payload = {
+                "blocks": [
+                    {
+                        "type": "header",
+                        "text": {
+                            "type": "plain_text",
+                            "text": ":rotating_light: | Amazon Inspector Finding"
+                        }
+                    },
+                    {
+                        "type": "section",
+                        "text": {
+                            "type": "mrkdwn",
+                            "text": f"*{finding_title}*"
+                        }
+                    },
+                    {
+                        "type": "section",
+                        "text": {
+                            "type": "mrkdwn",
+                            "text": f"*Description:* {description}"
+                        }
+                    },
+                    {
+                        "type": "divider"
+                    },
+                    {
+                        "type": "section",
+                        "fields": [
+                            {
+                                "type": "mrkdwn",
+                                "text": f"*Severity:* {severity}"
+                            },
+                            {
+                                "type": "mrkdwn",
+                                "text": f"*Status:* {status}"
+                            },
+                            {
+                                "type": "mrkdwn",
+                                "text": f"*Finding Type:* {finding_type}"
+                            },
+                            {
+                                "type": "mrkdwn",
+                                "text": f"*Timestamp:* {timestamp}"
+                            }
+                        ]
+                    },
+                    {
+                        "type": "section",
+                        "fields": [
+                            {
+                                "type": "mrkdwn",
+                                "text": f"*Region:* {region}"
+                            },
+                            {
+                                "type": "mrkdwn",
+                                "text": f"*Account:* {account_id}"
+                            },
+                            {
+                                "type": "mrkdwn",
+                                "text": f"*Resource:* {resource_type} - {resource_id}"
+                            }
+                        ]
+                    },
+                    {
+                        "type": "section",
+                        "text": {
+                            "type": "mrkdwn",
+                            "text": f"*Finding ARN:* `{finding_arn}`"
+                        }
+                    }
+                ]
+            }
+
         # ---------------- Fallback ----------------
         else:
             payload = {
@@ -513,10 +605,39 @@ def lambda_handler(event, context):
     formatted = datetime.utcnow().strftime("%a, %d %b %Y %H:%M:%S UTC")
     type = "Unknown"
     is_error = True
+    sns_message = {}
 
     env_config = {
         # Mandatory environment variables (currently none)
     }
+
+    # Inspector findings are handled separately and only in environments where
+    # the integration is explicitly enabled.
+    inspector_payload = None
+    if "Records" in event and event["Records"] and "Sns" in event["Records"][0]:
+        try:
+            inspector_payload = json.loads(event["Records"][0]["Sns"]["Message"])
+        except (json.JSONDecodeError, KeyError, TypeError):
+            inspector_payload = None
+    elif "detail" in event:
+        inspector_payload = event
+
+    if inspector_payload and inspector_payload.get("source") == "aws.inspector2":
+        if os.environ.get("INSPECTOR_ALERTS_ENABLED", "false").lower() != "true":
+            logger.info("Inspector alert ignored because INSPECTOR_ALERTS_ENABLED is false")
+            return {"statusCode": 200, "body": {"message": "Inspector alerts disabled"}}
+
+        inspector_detail = inspector_payload.get("detail", {})
+        if (
+            inspector_detail.get("severity") != "CRITICAL"
+            or inspector_detail.get("status") != "ACTIVE"
+        ):
+            logger.info(
+                "Inspector finding ignored: severity=%s status=%s",
+                inspector_detail.get("severity", "Unknown"),
+                inspector_detail.get("status", "Unknown"),
+            )
+            return {"statusCode": 200, "body": {"message": "Inspector finding filtered"}}
 
     # Get secret name from environment or event
     secret_name = os.environ.get("SECRET_NAME", event.get("secret_name"))
@@ -550,7 +671,6 @@ def lambda_handler(event, context):
     if "Records" in event and "Sns" in event["Records"][0]:
         sns_message = event['Records'][0]['Sns']
         message_str = event["Records"][0]["Sns"]["Message"]
-        print("SNS message:", message_str)
         # Check for SNS control message types and ignore them
         sns_type = sns_message.get('Type', '')
         if sns_type in ("SubscriptionConfirmation", "UnsubscribeConfirmation"):
@@ -558,12 +678,12 @@ def lambda_handler(event, context):
             return
         
     # EventBridge event
-    if "detail" in event:
+    elif "detail" in event:
+        message_str = json.dumps(event)
         if "CommonName" in event["detail"]:
             common_name = event["detail"]["CommonName"] 
             days_to_expiry = event["detail"].get("DaysToExpiry", "N/A")
             print(f"Certificate {common_name} expires in {days_to_expiry} days")
-            message_str = json.dumps(event)
 
 
     # sns_message = event['Records'][0]['Sns']
@@ -571,7 +691,6 @@ def lambda_handler(event, context):
 
     try:
         alarm_details = json.loads(message_str)
-        logger.info("alarm_details:" + json.dumps(alarm_details, indent=2))
 
         # Detect source:
         # - GuardDuty / CloudWatch / EventBridge-style -> 'source'
@@ -603,8 +722,35 @@ def lambda_handler(event, context):
         
         logger.info("source:" + str(source))
 
+        # ---------------- Amazon Inspector ----------------
+        if source == "aws.inspector2":
+            logger.info("Amazon Inspector finding detected")
+            detail = alarm_details.get("detail", {})
+            logger.info(
+                "Inspector finding accepted: severity=%s status=%s",
+                detail.get("severity", "Unknown"),
+                detail.get("status", "Unknown"),
+            )
+
+            timestamp_str = detail.get("lastObservedAt") or alarm_details.get("time")
+            if timestamp_str:
+                try:
+                    dt = datetime.strptime(timestamp_str, "%Y-%m-%dT%H:%M:%S.%fZ")
+                except ValueError:
+                    try:
+                        dt = datetime.strptime(timestamp_str, "%Y-%m-%dT%H:%M:%SZ")
+                    except ValueError:
+                        dt = None
+                if dt:
+                    formatted = dt.strftime("%a, %d %b %Y %H:%M:%S UTC")
+
+            channelconfig = config.slack_channel_webhook
+            alarmnotifiction = "Amazon Inspector Finding Notification"
+            type = "Inspector Finding"
+            is_error = True
+
         # ---------------- GuardDuty ----------------
-        if source == "aws.guardduty":
+        elif source == "aws.guardduty":
             logger.info("GuardDuty finding detected in SNS message")
             logger.info("Starting Notification to Slack for GuardDuty Alarm via SNS Topic")
 
