@@ -85,7 +85,7 @@ cd /tmp
 rpm -qa | grep amazon-ssm-agent || yum install -y https://s3.amazonaws.com/ec2-downloads-windows/SSMAgent/latest/linux_amd64/amazon-ssm-agent.rpm || true
 echo "SSM Agent Libs Installed okay !"
 
-# Install Postgresql client (psql).. 
+# Install Postgresql client (psql)
 # amazon-linux-extras is only available on AL2; AL2023 ships versioned postgresql packages via dnf.
 if command -v amazon-linux-extras &> /dev/null; then
   sudo amazon-linux-extras install -y postgresql10 || true

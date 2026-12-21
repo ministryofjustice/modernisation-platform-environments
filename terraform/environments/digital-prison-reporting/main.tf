@@ -853,7 +853,7 @@ module "glue_reconciliation_database" {
 module "ec2_bastion_host" {
   source      = "./modules/ec2"
   name        = "${local.project}-ec2-bastion-host-${local.env}"
-  description = "EC2 bastion instance for accessing the private network."
+  description = "EC2 bastion instance for accessing the private network"
   vpc         = data.aws_vpc.shared.id
   cidr        = [data.aws_vpc.shared.cidr_block]
   subnet_ids  = data.aws_subnet.private_subnets_b.id
