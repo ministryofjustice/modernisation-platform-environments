@@ -110,7 +110,7 @@ resource "aws_iam_role_policy" "glue_access_dms" {
 
 module "data_claims_dms" {
   count                    = local.is-test || local.is-preproduction ? 1 : 0
-  source                   = "github.com/ministryofjustice/terraform-aws-moj-data-factory-modules//modules/database-migration-service?ref=6b02d23236c07e772cbf48ce9d7dce58a9b87458"
+  source                   = "github.com/ministryofjustice/terraform-aws-moj-data-factory-modules//modules/database-migration-service?ref=0e1f7ad00c9c946e55ebdae47409d8fdd3524e34"
   vpc_id                   = data.aws_vpc.shared.id
   environment              = local.environment
   manage_dms_service_roles = false
@@ -142,6 +142,7 @@ module "data_claims_dms" {
     secrets_manager_kms_arn = aws_kms_key.data_lake_kms_key.arn
     database_name           = "db36c8528316c5b918"
     ssl_mode                = "require"
+    use_postgres_settings   = true
   }
 
   replication_task_id = {
