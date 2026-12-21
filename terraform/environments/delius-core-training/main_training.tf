@@ -21,8 +21,9 @@ module "environment_training" {
 
   bastion_config = local.bastion_config_training
 
-  ldap_config = local.ldap_config_training
-  db_config   = local.db_config_training
+  ldap_config                  = local.ldap_config_training
+  db_config                    = local.db_config_training
+  create_account_service_roles = true
 
   delius_microservice_configs = local.delius_microservices_configs_training
 
