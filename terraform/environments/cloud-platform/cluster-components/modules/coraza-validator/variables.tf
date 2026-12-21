@@ -10,7 +10,7 @@ variable "namespace" {
 }
 
 variable "image" {
-  description = "Versioned Coraza admission webhook container image."
+  description = "Versioned Coraza validator image containing the webhook, worker and validation CLI."
   type        = string
 }
 
@@ -97,4 +97,25 @@ variable "pod_disruption_budget_enabled" {
   description = "Whether to create a PodDisruptionBudget."
   type        = bool
   default     = true
+}
+
+variable "worker_resources" {
+  description = "CPU and memory resources for the Coraza compilation worker."
+
+  type = object({
+    requests = map(string)
+    limits   = map(string)
+  })
+
+  default = {
+    requests = {
+      cpu    = "100m"
+      memory = "128Mi"
+    }
+
+    limits = {
+      cpu    = "1"
+      memory = "512Mi"
+    }
+  }
 }

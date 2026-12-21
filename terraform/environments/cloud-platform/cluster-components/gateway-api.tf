@@ -11,43 +11,45 @@ module "gateway_api" {
   enable_owasp = true
 }
 
-# Deploy the Coraza admission validator alongside Envoy Gateway.
-#
-# Reuse Composer's existing WAF construction logic to reject
-# invalid application-specific WAF configurations before they
-# reach the shared Gateway.
+# Deploy the Coraza admission webhook and compilation worker
+# using a single versioned container image.
 module "coraza_validator" {
   source = "./modules/coraza-validator"
 
   namespace = "envoy-gateway-system"
 
-  # Consume a pre-built, versioned validator image.
-  image = "kytruong098/coraza-admission-webhook:0.2.2"
+  # Shared image containing the webhook, worker and CLI.
+  image = "kytruong098/coraza-admission-webhook:0.3.1"
 
-  # Provide redundancy for admission validation.
   replicas = 2
 
-  # Reuse the existing Gateway-managed Coraza configuration
-  # to maintain configuration parity with the Envoy data plane.
+  # Reuse the existing Gateway-managed CP configuration.
   coraza_cp_configmap_name = "coraza-cp-config"
 
-  # Register the Kubernetes validating admission webhook.
-  webhook_enabled = true
-
-  # Reject matching requests when validation cannot be performed.
-  # This prevents unvalidated WAF policies reaching Envoy.
+  webhook_enabled         = true
   webhook_failure_policy  = "Fail"
   webhook_timeout_seconds = 5
 
-  # Restrict admission validation to selected namespaces
-  # during the development rollout.
+  # Restrict validation to selected development namespaces.
   namespace_selector = {
     coraza-validation = "enabled"
   }
 
-  # Initial resource allocation based on the POC.
-  # Review following compilation performance testing.
+  # Resources for the lightweight HTTPS admission server.
   resources = {
+    requests = {
+      cpu    = "50m"
+      memory = "64Mi"
+    }
+
+    limits = {
+      cpu    = "250m"
+      memory = "128Mi"
+    }
+  }
+
+  # Resources for Composer and Coraza compilation.
+  worker_resources = {
     requests = {
       cpu    = "100m"
       memory = "128Mi"
@@ -59,11 +61,10 @@ module "coraza_validator" {
     }
   }
 
-  # Maintain availability during voluntary node disruptions.
   pod_disruption_budget_enabled = true
 
   # The Gateway API module provides the namespace and
-  # CP-managed Coraza configuration required by the validator.
+  # CP-managed Coraza configuration.
   depends_on = [
     module.gateway_api
   ]
