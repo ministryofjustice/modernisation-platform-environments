@@ -498,8 +498,11 @@ resource "helm_release" "alloy" {
     # access, and no nodes/proxy, which can be abused to run commands in pods
     # through the kubelet. The kubelet authorises direct /metrics/* requests as
     # the nodes/metrics subresource.
+    # Alloy 1.17.0 serialises both lists under one ClusterRole rules key.
+    # An empty list followed by rule items is invalid YAML. Keep both overrides
+    # non-empty: namespace discovery is common to every collector.
     rbac = {
-      rules        = []
+      rules        = [{ apiGroups = [""], resources = ["namespaces"], verbs = ["list", "watch"] }]
       clusterRules = local.alloy_rbac[each.key]
     }
     global = {
@@ -613,8 +616,6 @@ resource "helm_release" "alloy" {
 locals {
   alloy_rbac = {
     for name, collector in local.alloy_collectors : name => concat(
-      # remote.http "namespaces" in every collector, and pod discovery in all but alloy-events.
-      [{ apiGroups = [""], resources = ["namespaces"], verbs = ["list", "watch"] }],
       name == "alloy-events" ? [] : [{ apiGroups = [""], resources = ["pods"], verbs = collector.logs && name == "alloy-node" ? ["get", "list", "watch"] : ["list", "watch"] }],
       name == "alloy-node" && collector.metrics ? [
         { apiGroups = [""], resources = ["nodes"], verbs = ["list", "watch"] },
