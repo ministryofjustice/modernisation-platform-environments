@@ -1268,7 +1268,6 @@ resource "aws_lambda_permission" "allow_cadt_trigger_eventbridge" {
 # daily trigger for count files
 
 module "count_files_eventbridge" {
-  for_each = tomap({"serco_fms": {"supplier": "serco", "feed": "fms"}, "allied_mdss": {"supplier": "allied", "feed": "mdss"},})
   source = "terraform-aws-modules/eventbridge/aws"
 
   create_bus = false
@@ -1279,17 +1278,26 @@ module "count_files_eventbridge" {
       schedule_expression = "cron(0 6 * * ? *)"
     }
   }
-  role_name = "${each.value.supplier}${each.value.feed}EventbridgeRole"
+  role_name = "CountDailyFilesEventbridgeRole"
 
   targets = {
     trigger_file_count = [
       {
-        name  = "count-daily-files-lambda"
+        name  = "count-daily-fms-files-lambda"
         arn   = module.count_daily_files.lambda_function_arn
         input = jsonencode({
           "job"     : "cron-by-rate",
-          "supplier": each.value.supplier
-          "feed": each.value.feed
+          "supplier": "serco"
+          "feed": "fms"
+        })
+      },
+      {
+        name  = "count-daily-mdss-files-lambda"
+        arn   = module.count_daily_files.lambda_function_arn
+        input = jsonencode({
+          "job"     : "cron-by-rate",
+          "supplier": "allied"
+          "feed": "mdss"
         })
       }
     ]
@@ -1301,13 +1309,5 @@ resource "aws_lambda_permission" "count_daily_files_eventbridge_serco" {
   action        = "lambda:InvokeFunction"
   function_name = module.count_daily_files.lambda_function_arn
   principal     = "events.amazonaws.com"
-  source_arn = module.count_files_eventbridge["serco_fms"].eventbridge_rule_arns.trigger_file_count
-}
-
-resource "aws_lambda_permission" "count_daily_files_eventbridge_allied" {
-  statement_id  = "AllowAlliedMDSSCountExecutionFromEventBridge"
-  action        = "lambda:InvokeFunction"
-  function_name = module.count_daily_files.lambda_function_arn
-  principal     = "events.amazonaws.com"
-  source_arn = module.count_files_eventbridge["allied_mdss"].eventbridge_rule_arns.trigger_file_count
+  source_arn = module.count_files_eventbridge.eventbridge_rule_arns.trigger_file_count
 }
