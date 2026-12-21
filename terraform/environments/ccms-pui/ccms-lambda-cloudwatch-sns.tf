@@ -99,7 +99,7 @@ resource "aws_lambda_function" "cloudwatch_sns" {
 
   environment {
     variables = {
-      SECRET_NAME               = aws_secretsmanager_secret.pui_secrets.name
+      SECRET_NAME              = aws_secretsmanager_secret.pui_secrets.name
       INSPECTOR_ALERTS_ENABLED = local.is-development ? "true" : "false"
     }
   }

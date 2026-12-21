@@ -333,8 +333,8 @@ module "mail_manager" {
   source = "../helpers/mail_manager"
 
   providers = {
-    aws                        = aws
-    aws.core-vpc               = aws.core-vpc
+    aws          = aws
+    aws.core-vpc = aws.core-vpc
   }
 
   env_name                = var.env_name
