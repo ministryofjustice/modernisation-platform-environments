@@ -566,15 +566,7 @@ models:
       location: "eu"
       force_vertex_location: true
       generally_available: false
-      environments_available: ["development"]
-    gemini-4-argon:
-      model_id: "gemini-4-argon"
-      model_family: "Google Gemini"
-      model_name: "Google Gemini 4 Argon"
-      model_location: "United Kingdom"
-      location: "europe-west2"
-      generally_available: false
-      environments_available: ["development"]
+      environments_available: ["development", "production"]
     gemini-4-hydrogen:
       model_id: "gemini-4-hydrogen"
       model_family: "Google Gemini"
