@@ -5026,7 +5026,7 @@ data "aws_iam_policy_document" "count_daily_files" {
     actions = [
       "s3:HeadObject"
     ]
-    resources = ["${module.s3-data-bucket.bucket.arn}/*", "${module.s3-raw-formatted-data-bucket.bucket.arn}"]
+    resources = ["${module.s3-data-bucket.bucket.arn}/*", "${module.s3-raw-formatted-data-bucket.bucket.arn}/*"]
   }
   statement {
     effect = "Allow"
