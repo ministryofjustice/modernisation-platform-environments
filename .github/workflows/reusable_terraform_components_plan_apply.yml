@@ -192,7 +192,7 @@ jobs:
         with:
           terraform_directory: ${{ inputs.component != 'root' && format('terraform/environments/{0}/{1}', inputs.application, inputs.component) || format('terraform/environments/{0}', inputs.application) }}
           terraform_workspace: ${{ env.WORKSPACE_NAME || 'default' }}
-          terraform_plan_backend: "remote"
+          terraform_plan_backend: 'remote'
 
       #
       # Mint AMG Service Account Token (Optional)
