@@ -1,14 +1,14 @@
 resource "aws_instance" "ec2_ebsapps" {
-  count                       = local.application_data.accounts[local.environment].ebsapps_no_instances
+  count                       = local.deploy_sandbox ? local.application_data.accounts[local.environment].ebsapps_no_instances : 0
   instance_type               = local.application_data.accounts[local.environment].ec2_oracle_instance_type_ebsapps
   ami                         = local.application_data.accounts[local.environment]["ebsapps_ami_id-${count.index + 1}"]
   key_name                    = local.application_data.accounts[local.environment].key_name
-  vpc_security_group_ids      = [aws_security_group.ec2_sg_sandbox.id]
+  vpc_security_group_ids      = [aws_security_group.ec2_sg_sandbox[0].id]
   subnet_id                   = local.private_subnets[count.index]
   monitoring                  = true
   ebs_optimized               = local.application_data.accounts[local.environment].ebs_optimized
   associate_public_ip_address = false
-  iam_instance_profile        = aws_iam_instance_profile.iam_instace_profile_ccms_base.name
+  iam_instance_profile        = aws_iam_instance_profile.iam_instace_profile_ccms_base[0].name
   cpu_options {
     core_count       = local.application_data.accounts[local.environment].ec2_oracle_instance_cores_ebsapps
     threads_per_core = local.application_data.accounts[local.environment].ec2_oracle_instance_threads_ebsapps
@@ -55,7 +55,7 @@ resource "aws_instance" "ec2_ebsapps" {
 }
 
 resource "aws_ebs_volume" "swap" {
-  count = local.application_data.accounts[local.environment].ebsapps_no_instances
+  count = local.deploy_sandbox ? local.application_data.accounts[local.environment].ebsapps_no_instances : 0
   lifecycle {
     ignore_changes = [kms_key_id]
   }
@@ -73,7 +73,7 @@ resource "aws_ebs_volume" "swap" {
 }
 
 resource "aws_volume_attachment" "swap_att" {
-  count       = local.application_data.accounts[local.environment].ebsapps_no_instances
+  count       = local.deploy_sandbox ? local.application_data.accounts[local.environment].ebsapps_no_instances : 0
   depends_on  = [aws_ebs_volume.swap]
   device_name = "/dev/sdb"
   volume_id   = aws_ebs_volume.swap[count.index].id
@@ -81,7 +81,7 @@ resource "aws_volume_attachment" "swap_att" {
 }
 
 resource "aws_ebs_volume" "temp" {
-  count = local.application_data.accounts[local.environment].ebsapps_no_instances
+  count = local.deploy_sandbox ? local.application_data.accounts[local.environment].ebsapps_no_instances : 0
   lifecycle {
     ignore_changes = [kms_key_id]
   }
@@ -99,7 +99,7 @@ resource "aws_ebs_volume" "temp" {
 }
 
 resource "aws_volume_attachment" "temp_att" {
-  count       = local.application_data.accounts[local.environment].ebsapps_no_instances
+  count       = local.deploy_sandbox ? local.application_data.accounts[local.environment].ebsapps_no_instances : 0
   depends_on  = [aws_ebs_volume.temp]
   device_name = "/dev/sdc"
   volume_id   = aws_ebs_volume.temp[count.index].id
@@ -107,7 +107,7 @@ resource "aws_volume_attachment" "temp_att" {
 }
 
 resource "aws_ebs_volume" "home" {
-  count = local.application_data.accounts[local.environment].ebsapps_no_instances
+  count = local.deploy_sandbox ? local.application_data.accounts[local.environment].ebsapps_no_instances : 0
   lifecycle {
     ignore_changes = [kms_key_id]
   }
@@ -125,7 +125,7 @@ resource "aws_ebs_volume" "home" {
 }
 
 resource "aws_volume_attachment" "home_att" {
-  count       = local.application_data.accounts[local.environment].ebsapps_no_instances
+  count       = local.deploy_sandbox ? local.application_data.accounts[local.environment].ebsapps_no_instances : 0
   depends_on  = [aws_ebs_volume.home]
   device_name = "/dev/sdd"
   volume_id   = aws_ebs_volume.home[count.index].id
@@ -133,7 +133,7 @@ resource "aws_volume_attachment" "home_att" {
 }
 
 resource "aws_ebs_volume" "apps_export_home" {
-  count = local.application_data.accounts[local.environment].ebsapps_no_instances
+  count = local.deploy_sandbox ? local.application_data.accounts[local.environment].ebsapps_no_instances : 0
   lifecycle {
     ignore_changes = [kms_key_id]
   }
@@ -151,7 +151,7 @@ resource "aws_ebs_volume" "apps_export_home" {
 }
 
 resource "aws_volume_attachment" "apps_export_home_att" {
-  count       = local.application_data.accounts[local.environment].ebsapps_no_instances
+  count       = local.deploy_sandbox ? local.application_data.accounts[local.environment].ebsapps_no_instances : 0
   depends_on  = [aws_ebs_volume.apps_export_home]
   device_name = "/dev/sdh"
   volume_id   = aws_ebs_volume.apps_export_home[count.index].id
@@ -159,7 +159,7 @@ resource "aws_volume_attachment" "apps_export_home_att" {
 }
 
 resource "aws_ebs_volume" "apps_u01" {
-  count = local.application_data.accounts[local.environment].ebsapps_no_instances
+  count = local.deploy_sandbox ? local.application_data.accounts[local.environment].ebsapps_no_instances : 0
   lifecycle {
     ignore_changes = [kms_key_id]
   }
@@ -177,7 +177,7 @@ resource "aws_ebs_volume" "apps_u01" {
 }
 
 resource "aws_volume_attachment" "apps_u01_att" {
-  count       = local.application_data.accounts[local.environment].ebsapps_no_instances
+  count       = local.deploy_sandbox ? local.application_data.accounts[local.environment].ebsapps_no_instances : 0
   depends_on  = [aws_ebs_volume.apps_u01]
   device_name = "/dev/sdi"
   volume_id   = aws_ebs_volume.apps_u01[count.index].id
@@ -185,7 +185,7 @@ resource "aws_volume_attachment" "apps_u01_att" {
 }
 
 resource "aws_ebs_volume" "apps_u03" {
-  count = local.application_data.accounts[local.environment].ebsapps_no_instances
+  count = local.deploy_sandbox ? local.application_data.accounts[local.environment].ebsapps_no_instances : 0
   lifecycle {
     ignore_changes = [kms_key_id]
   }
@@ -203,7 +203,7 @@ resource "aws_ebs_volume" "apps_u03" {
 }
 
 resource "aws_volume_attachment" "apps_u03_att" {
-  count       = local.application_data.accounts[local.environment].ebsapps_no_instances
+  count       = local.deploy_sandbox ? local.application_data.accounts[local.environment].ebsapps_no_instances : 0
   depends_on  = [aws_ebs_volume.apps_u03]
   device_name = "/dev/sdj"
   volume_id   = aws_ebs_volume.apps_u03[count.index].id
@@ -211,7 +211,7 @@ resource "aws_volume_attachment" "apps_u03_att" {
 }
 
 resource "aws_ebs_volume" "stage" {
-  count = local.application_data.accounts[local.environment].ebsapps_no_instances
+  count = local.deploy_sandbox ? local.application_data.accounts[local.environment].ebsapps_no_instances : 0
   lifecycle {
     ignore_changes = [kms_key_id]
   }
@@ -229,7 +229,7 @@ resource "aws_ebs_volume" "stage" {
 }
 
 resource "aws_volume_attachment" "stage_att" {
-  count       = local.application_data.accounts[local.environment].ebsapps_no_instances
+  count       = local.deploy_sandbox ? local.application_data.accounts[local.environment].ebsapps_no_instances : 0
   depends_on  = [aws_ebs_volume.stage]
   device_name = "/dev/sdk"
   volume_id   = aws_ebs_volume.stage[count.index].id
