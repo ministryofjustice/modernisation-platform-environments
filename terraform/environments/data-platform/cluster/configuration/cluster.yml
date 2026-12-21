@@ -1,7 +1,7 @@
 environment:
   development:
     kubernetes_version: "1.36"
-    bottlerocket_version: "1.69.0-be6a1e85"
+    bottlerocket_version: "1.71.0-3041e2d2"
     node_update_config:
       max_unavailable: 3
     addon_versions:
@@ -62,7 +62,7 @@ environment:
     shared_services_gateway_hostname: "*.development.data-platform.service.justice.gov.uk"
   test:
     kubernetes_version: "1.36"
-    bottlerocket_version: "1.69.0-be6a1e85"
+    bottlerocket_version: "1.71.0-3041e2d2"
     node_update_config:
       max_unavailable: 3
     addon_versions:
