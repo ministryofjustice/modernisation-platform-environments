@@ -265,16 +265,12 @@ resource "aws_launch_template" "tribunals-backup-lt" {
 # # Finally, create the Auto scaling group for the launch template
 resource "aws_autoscaling_group" "tribunals-all-asg" {
   vpc_zone_identifier = [data.aws_subnet.public_subnets_a.id]
-  # RST-8968: desired_capacity and max_size temporarily raised 1->2 so the
-  # ASG launches a new instance (via the updated launch template) alongside
-  # the existing one, for a verified side-by-side cutover rather than an
-  # in-place replace. Still 2 here because this PR itself is a side-by-side
-  # swap too: the already-running Windows Server 2025 instance (launched
-  # earlier in this same rollout, since reverted to target 2022 instead)
-  # stays up while a 2022 instance launches alongside it. Revert both to 1
-  # once the old instance is confirmed retired.
-  desired_capacity = 2
-  max_size         = 2
+  # RST-8968: desired_capacity/max_size were temporarily raised 1->2 across
+  # dev/preprod/production for the side-by-side Windows Server 2022 cutover,
+  # then reverted back to 1 here once each environment's old instance was
+  # confirmed retired and the cutover verified healthy.
+  desired_capacity = 1
+  max_size         = 1
   min_size         = 1
   name             = local.app_name
 
