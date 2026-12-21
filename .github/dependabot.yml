@@ -581,6 +581,7 @@ updates:
       - "terraform/environments/delius-core/modules/helpers/ebs_volume"
       - "terraform/environments/delius-core/modules/helpers/ecs_policies"
       - "terraform/environments/delius-core/modules/helpers/efs"
+      - "terraform/environments/delius-core/modules/helpers/mail_manager"
       - "terraform/environments/delius-core/modules/helpers/nlb"
       - "terraform/environments/delius-core/modules/helpers/secret"
       - "terraform/environments/delius-core/modules/helpers/ssm_params"
