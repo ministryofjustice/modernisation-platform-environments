@@ -19,7 +19,7 @@ module "coraza_validator" {
   namespace = "envoy-gateway-system"
 
   # Shared image containing the webhook, worker and CLI.
-  image = "kytruong098/coraza-admission-webhook:0.3.1"
+  image = "kytruong098/coraza-admission-webhook:0.3.2"
 
   replicas = 2
 
