@@ -439,7 +439,7 @@ locals {
       "patch-manager-run-patch-baseline-group1" = merge(module.baseline_presets.ssm_maintenance_window_run_commands["patch-manager-run-patch-baseline-group1"], {
         schedule = "cron(00 15 ? * WED *)"
       })
-      "patch-manager-run-patch-baseline-group2" = merge(module.baseline_presets.ssm_maintenance_window_run_commands["patch-manager-run-patch-baseline-group1"], {
+      "patch-manager-run-patch-baseline-group2" = merge(module.baseline_presets.ssm_maintenance_window_run_commands["patch-manager-run-patch-baseline-group2"], {
         schedule = "cron(00 15 ? * THU *)"
       })
     }

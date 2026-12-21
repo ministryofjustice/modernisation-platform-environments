@@ -516,6 +516,15 @@ models:
       mode: "realtime"
       generally_available: false
       environments_available: ["development", "production"]
+    gemini-transcribe-1:
+      model_id: "gemini-transcribe-1"
+      model_family: "Google Gemini"
+      model_name: "Google Gemini Transcribe 1"
+      model_location: "European Union"
+      location: "eu"
+      force_vertex_location: true
+      generally_available: false
+      environments_available: ["development", "production"]
     gemini-3-6-flash:
       model_id: "gemini-3.6-flash"
       model_family: "Google Gemini"

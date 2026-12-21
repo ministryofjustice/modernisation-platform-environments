@@ -16,6 +16,7 @@ locals {
   lambda_source_hashes = [
     for f in fileset("./lambda/cloudwatch_alarm_slack_integration", "**") :
     sha256(file("${path.module}/lambda/cloudwatch_alarm_slack_integration/${f}"))
+    if !strcontains(f, "__pycache__")
   ]
 
   # Certificate configuration based on environment
