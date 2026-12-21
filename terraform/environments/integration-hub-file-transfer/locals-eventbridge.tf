@@ -165,10 +165,6 @@ locals {
           arn             = local.api_status_event_bus_arn
           attach_role_arn = module.iam_role_eventbridge_api_status.arn
           dead_letter_arn = module.sqs_eventbridge_file_transfer_workflow_dlq.queue_arn
-          retry_policy = {
-            maximum_event_age_in_seconds = 21600
-            maximum_retry_attempts       = 185
-          }
         }
       ]
     } : {}
