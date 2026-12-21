@@ -583,7 +583,7 @@ models:
       location: "eu"
       force_vertex_location: true
       generally_available: false
-      environments_available: ["development"]
+      environments_available: ["development", "production"]
   microsoft_foundry:
     # OpenAI
     gpt-5-4:
