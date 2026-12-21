@@ -9,9 +9,10 @@ locals {
     for _, prefix in local.api_client_prefixes : "arn:aws:s3:::${local.application_name}-${local.environment}-incoming/${prefix}/*"
   ]
   # Environments without API clients do not require an API account or grants.
-  api_upload_enabled  = length(local.api_upload_resources) > 0
-  api_account_id      = local.api_upload_enabled ? local.environment_management.account_ids["integration-hub-api-${local.environment}"] : null
-  api_upload_role_arn = local.api_upload_enabled ? "arn:aws:iam::${local.api_account_id}:role/integration-hub-api-file-transfer-api-upload-ticket" : null
+  api_upload_enabled       = length(local.api_upload_resources) > 0
+  api_account_id           = local.api_upload_enabled ? local.environment_management.account_ids["integration-hub-api-${local.environment}"] : null
+  api_upload_role_arn      = local.api_upload_enabled ? "arn:aws:iam::${local.api_account_id}:role/integration-hub-api-file-transfer-api-upload-ticket" : null
+  api_status_event_bus_arn = local.api_upload_enabled ? "arn:aws:events:${data.aws_region.current.region}:${local.api_account_id}:event-bus/integration-hub-api-file-transfer-api-status" : null
   api_deployment_role_arns = local.api_upload_enabled ? [
     for role in ["github-actions-plan", "github-actions-apply", "MemberInfrastructureAccess", var.collaborator_access] :
     "arn:aws:iam::${local.api_account_id}:role/${role}"

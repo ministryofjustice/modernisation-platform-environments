@@ -54,8 +54,12 @@ class FileReceivedAdapterTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.events_client = MagicMock()
+        cls.s3_client = MagicMock()
         boto3 = MagicMock()
-        boto3.client.return_value = cls.events_client
+        boto3.client.side_effect = lambda service: {
+            "events": cls.events_client,
+            "s3": cls.s3_client,
+        }[service]
 
         powertools = SimpleNamespace(Logger=FakeLogger)
         powertools_idempotency = SimpleNamespace(
@@ -85,6 +89,9 @@ class FileReceivedAdapterTest(unittest.TestCase):
     def setUp(self):
         IDEMPOTENCY_CACHE.clear()
         self.events_client.reset_mock()
+        self.s3_client.reset_mock()
+        self.s3_client.head_object.side_effect = None
+        self.s3_client.head_object.return_value = {"Metadata": {}}
         self.events_client.put_events.return_value = {
             "FailedEntryCount": 0,
             "Entries": [{"EventId": "canonical-event-id"}],
@@ -126,8 +133,43 @@ class FileReceivedAdapterTest(unittest.TestCase):
             f"{INCOMING_BUCKET}:example/report.csv:3Lg...",
         )
         self.assertEqual(detail["data"]["object"]["sizeBytes"], 4096)
+        self.assertEqual(detail["data"]["provenance"], {"ingressMethod": "s3"})
         self.assertEqual(entry["Time"], datetime(2026, 7, 10, 14, tzinfo=timezone.utc))
         self.assertEqual(result, {"eventId": "canonical-event-id"})
+
+    def test_populates_api_provenance_from_object_metadata(self):
+        self.s3_client.head_object.return_value = {
+            "Metadata": {
+                "transfer-ticket": "9a1b2c3d-4e5f-6789-abcd-ef0123456789",
+                "client-id": "products-poc",
+            }
+        }
+
+        self.adapter.lambda_handler(self.event, None)
+
+        self.s3_client.head_object.assert_called_once_with(
+            Bucket=INCOMING_BUCKET,
+            Key="example/report.csv",
+            VersionId="3Lg...",
+        )
+        entry = self.events_client.put_events.call_args.kwargs["Entries"][0]
+        detail = json.loads(entry["Detail"])
+        self.assertEqual(
+            detail["data"]["provenance"],
+            {
+                "ingressMethod": "api",
+                "transferTicket": "9a1b2c3d-4e5f-6789-abcd-ef0123456789",
+                "clientId": "products-poc",
+            },
+        )
+
+    def test_raises_when_head_object_fails(self):
+        self.s3_client.head_object.side_effect = RuntimeError("AccessDenied")
+
+        with self.assertRaisesRegex(RuntimeError, "AccessDenied"):
+            self.adapter.lambda_handler(self.event, None)
+
+        self.events_client.put_events.assert_not_called()
 
     def test_identical_event_reuses_stable_identifiers(self):
         first_result = self.adapter.lambda_handler(self.event, None)

@@ -162,11 +162,14 @@ module "sqs_eventbridge_file_transfer_workflow_dlq" {
         {
           test     = "ArnEquals"
           variable = "aws:SourceArn"
-          values = [
-            module.eventbridge_file_transfer_bus.eventbridge_rule_arns["file-action-dispatch-workflow"],
-            module.eventbridge_file_transfer_bus.eventbridge_rule_arns["file-transfer-workflow"],
-            module.eventbridge_file_transfer_bus.eventbridge_rule_arns["file-routing-workflow"],
-          ]
+          values = concat(
+            [
+              module.eventbridge_file_transfer_bus.eventbridge_rule_arns["file-action-dispatch-workflow"],
+              module.eventbridge_file_transfer_bus.eventbridge_rule_arns["file-transfer-workflow"],
+              module.eventbridge_file_transfer_bus.eventbridge_rule_arns["file-routing-workflow"],
+            ],
+            local.api_upload_enabled ? [module.eventbridge_file_transfer_bus.eventbridge_rule_arns["api-status-forwarding"]] : [],
+          )
         },
         {
           test     = "StringEquals"

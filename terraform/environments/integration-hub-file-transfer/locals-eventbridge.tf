@@ -53,88 +53,124 @@ locals {
     ]
   }
 
-  eventbridge_file_transfer_bus_rules = {
-    "file-transfer-workflow" = {
-      description = "Invoke the STAGE Lambda for canonical FileReceived.v1 events"
-      event_pattern = jsonencode({
-        account       = [data.aws_caller_identity.current.account_id]
-        source        = ["uk.gov.justice.service.managed-file-transfer"]
-        "detail-type" = ["FileReceived.v1"]
-        detail = {
-          data = {
-            object = {
-              bucket = [module.s3_bucket["incoming"].s3_bucket_id]
+  eventbridge_file_transfer_bus_rules = merge(
+    {
+      "file-transfer-workflow" = {
+        description = "Invoke the STAGE Lambda for canonical FileReceived.v1 events"
+        event_pattern = jsonencode({
+          account       = [data.aws_caller_identity.current.account_id]
+          source        = ["uk.gov.justice.service.managed-file-transfer"]
+          "detail-type" = ["FileReceived.v1"]
+          detail = {
+            data = {
+              object = {
+                bucket = [module.s3_bucket["incoming"].s3_bucket_id]
+              }
             }
           }
-        }
-      })
-    }
-    "file-routing-workflow" = {
-      description = "Invoke the ROUTE Lambda for canonical FileScanResultRecorded.v1 events"
-      event_pattern = jsonencode({
-        account       = [data.aws_caller_identity.current.account_id]
-        source        = ["uk.gov.justice.service.managed-file-transfer"]
-        "detail-type" = ["FileScanResultRecorded.v1"]
-        detail = {
-          data = {
-            object = {
-              bucket = [module.s3_bucket["processing"].s3_bucket_id]
+        })
+      }
+      "file-routing-workflow" = {
+        description = "Invoke the ROUTE Lambda for canonical FileScanResultRecorded.v1 events"
+        event_pattern = jsonencode({
+          account       = [data.aws_caller_identity.current.account_id]
+          source        = ["uk.gov.justice.service.managed-file-transfer"]
+          "detail-type" = ["FileScanResultRecorded.v1"]
+          detail = {
+            data = {
+              object = {
+                bucket = [module.s3_bucket["processing"].s3_bucket_id]
+              }
             }
           }
-        }
-      })
-    }
-    "file-action-dispatch-workflow" = {
-      description = "Invoke the file action execution requested adapter for clean FileRouted.v1 events"
-      event_pattern = jsonencode({
-        account       = [data.aws_caller_identity.current.account_id]
-        source        = ["uk.gov.justice.service.managed-file-transfer"]
-        "detail-type" = ["FileRouted.v1"]
-        detail = {
-          data = {
-            route = ["clean"]
-            destinationObject = {
-              bucket = [module.s3_bucket["clean"].s3_bucket_id]
+        })
+      }
+      "file-action-dispatch-workflow" = {
+        description = "Invoke the file action execution requested adapter for clean FileRouted.v1 events"
+        event_pattern = jsonencode({
+          account       = [data.aws_caller_identity.current.account_id]
+          source        = ["uk.gov.justice.service.managed-file-transfer"]
+          "detail-type" = ["FileRouted.v1"]
+          detail = {
+            data = {
+              route = ["clean"]
+              destinationObject = {
+                bucket = [module.s3_bucket["clean"].s3_bucket_id]
+              }
             }
           }
-        }
-      })
-    }
-  }
+        })
+      }
+    },
+    local.api_upload_enabled ? {
+      "api-status-forwarding" = {
+        description = "Forward canonical MFT lifecycle events to the File Transfer API status bus"
+        event_pattern = jsonencode({
+          account = [data.aws_caller_identity.current.account_id]
+          source  = ["uk.gov.justice.service.managed-file-transfer"]
+          "detail-type" = [
+            "FileReceived.v1",
+            "FileStagedForScanning.v1",
+            "FileScanResultRecorded.v1",
+            "FileRouted.v1",
+            "FileActionExecutionRequested.v1",
+            "FileActionExecutionCompleted.v1",
+            "FileManualInterventionRequired.v1",
+          ]
+        })
+      }
+    } : {}
+  )
 
-  eventbridge_file_transfer_bus_targets = {
-    "file-transfer-workflow" = [
-      {
-        name            = "stage"
-        dead_letter_arn = module.sqs_eventbridge_file_transfer_workflow_dlq.queue_arn
-        arn             = module.lambda_stage.lambda_function_arn
-        retry_policy = {
-          maximum_event_age_in_seconds = 21600
-          maximum_retry_attempts       = 185
+  eventbridge_file_transfer_bus_targets = merge(
+    {
+      "file-transfer-workflow" = [
+        {
+          name            = "stage"
+          dead_letter_arn = module.sqs_eventbridge_file_transfer_workflow_dlq.queue_arn
+          arn             = module.lambda_stage.lambda_function_arn
+          retry_policy = {
+            maximum_event_age_in_seconds = 21600
+            maximum_retry_attempts       = 185
+          }
         }
-      }
-    ]
-    "file-routing-workflow" = [
-      {
-        name            = "route"
-        dead_letter_arn = module.sqs_eventbridge_file_transfer_workflow_dlq.queue_arn
-        arn             = module.lambda_route.lambda_function_arn
-        retry_policy = {
-          maximum_event_age_in_seconds = 21600
-          maximum_retry_attempts       = 185
+      ]
+      "file-routing-workflow" = [
+        {
+          name            = "route"
+          dead_letter_arn = module.sqs_eventbridge_file_transfer_workflow_dlq.queue_arn
+          arn             = module.lambda_route.lambda_function_arn
+          retry_policy = {
+            maximum_event_age_in_seconds = 21600
+            maximum_retry_attempts       = 185
+          }
         }
-      }
-    ]
-    "file-action-dispatch-workflow" = [
-      {
-        name            = "file-action-execution-requested-adapter"
-        dead_letter_arn = module.sqs_eventbridge_file_transfer_workflow_dlq.queue_arn
-        arn             = module.lambda_file_action_execution_requested_adapter.lambda_function_arn
-        retry_policy = {
-          maximum_event_age_in_seconds = 21600
-          maximum_retry_attempts       = 185
+      ]
+      "file-action-dispatch-workflow" = [
+        {
+          name            = "file-action-execution-requested-adapter"
+          dead_letter_arn = module.sqs_eventbridge_file_transfer_workflow_dlq.queue_arn
+          arn             = module.lambda_file_action_execution_requested_adapter.lambda_function_arn
+          retry_policy = {
+            maximum_event_age_in_seconds = 21600
+            maximum_retry_attempts       = 185
+          }
         }
-      }
-    ]
-  }
+      ]
+    },
+    local.api_upload_enabled ? {
+      "api-status-forwarding" = [
+        {
+          name            = "api-status-event-bus"
+          arn             = local.api_status_event_bus_arn
+          attach_role_arn = module.iam_role_eventbridge_api_status.arn
+          dead_letter_arn = module.sqs_eventbridge_file_transfer_workflow_dlq.queue_arn
+          retry_policy = {
+            maximum_event_age_in_seconds = 21600
+            maximum_retry_attempts       = 185
+          }
+        }
+      ]
+    } : {}
+  )
 }

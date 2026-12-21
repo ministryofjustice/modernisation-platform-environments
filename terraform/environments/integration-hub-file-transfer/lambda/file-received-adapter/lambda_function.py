@@ -13,6 +13,7 @@ from aws_lambda_powertools.utilities.idempotency import (
 
 
 eventbridge = boto3.client("events")
+s3 = boto3.client("s3")
 logger = Logger(service="integration-hub-file-transfer-file-received-adapter")
 persistence_layer = DynamoDBPersistenceLayer(
     table_name=os.environ["IDEMPOTENCY_TABLE"]
@@ -37,6 +38,27 @@ def _file_id(bucket_name, object_key, version_id):
     object_version = f"{bucket_name}:{object_key}:{version_id}"
     digest = hashlib.sha256(object_version.encode("utf-8")).digest()
     return str(uuid.UUID(bytes=digest[:16], version=5))
+
+
+def _provenance(bucket_name, object_key, version_id):
+    response = s3.head_object(
+        Bucket=bucket_name,
+        Key=object_key,
+        VersionId=version_id,
+    )
+    metadata = response.get("Metadata") or {}
+    transfer_ticket = metadata.get("transfer-ticket")
+    if transfer_ticket:
+        provenance = {
+            "ingressMethod": "api",
+            "transferTicket": transfer_ticket,
+        }
+        client_id = metadata.get("client-id")
+        if client_id:
+            provenance["clientId"] = client_id
+        return provenance
+    return {"ingressMethod": "s3"}
+
 
 def _build_detail(event):
     if event.get("source") != "aws.s3":
@@ -71,7 +93,7 @@ def _build_detail(event):
                 "versionId": version_id,
                 "sizeBytes": size_bytes,
             },
-            "provenance": {"ingressMethod": "s3"},
+            "provenance": _provenance(bucket_name, object_key, version_id),
         },
     }
 
