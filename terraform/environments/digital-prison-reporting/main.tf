@@ -848,7 +848,7 @@ module "glue_reconciliation_database" {
   aws_account_id = local.account_id
   aws_region     = local.account_region
 }
-
+ 
 # Ec2
 module "ec2_bastion_host" {
   source      = "./modules/ec2"

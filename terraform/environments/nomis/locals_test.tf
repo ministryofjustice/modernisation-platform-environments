@@ -281,6 +281,10 @@ locals {
           flash = { total_size = 100 }
         })
         instance = merge(local.ec2_instances.db.instance, {
+          cpu_options = {
+            core_count       = 1
+            threads_per_core = 2
+          }
           disable_api_termination = true
         })
         tags = merge(local.ec2_instances.db.tags, {

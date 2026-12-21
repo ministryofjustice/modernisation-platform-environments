@@ -421,7 +421,12 @@ variable "ec2_instances" {
       availability_zone             = string
     })
     instance = object({
-      ami                          = optional(string)
+      ami = optional(string)
+      cpu_options = optional(object({
+        core_count            = optional(number)
+        nested_virtualization = optional(number)
+        threads_per_core      = optional(number)
+      }))
       disable_api_termination      = optional(bool)
       disable_api_stop             = optional(bool)
       instance_type                = string

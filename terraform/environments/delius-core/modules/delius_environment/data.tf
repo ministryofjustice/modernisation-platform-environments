@@ -2,7 +2,6 @@ data "aws_region" "current" {}
 
 data "aws_caller_identity" "current" {}
 
-
 data "aws_ssm_parameter" "weblogic_task_count" {
   name = "/delius-core-${var.env_name}/weblogic/task_count"
 }
