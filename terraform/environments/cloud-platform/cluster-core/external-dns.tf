@@ -10,7 +10,7 @@ locals {
 }
 
 module "external_dns" {
-  source = "github.com/ministryofjustice/container-platform-terraform-external-dns?ref=22b5703dbacc9605c9c959f40abf6ccb627e47f6" #1.3.0
+  source = "github.com/ministryofjustice/container-platform-terraform-external-dns?ref=externaldns_1_24_0" #externaldns_1_24_0
 
   eks_cluster_name = local.cluster_name
 
