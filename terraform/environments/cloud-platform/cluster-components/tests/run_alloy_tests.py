@@ -117,7 +117,7 @@ def kubelet():
 
 
 class Server:
-    """A local endpoint that records requests. TLS servers require the service account token."""
+    """A local endpoint that records requests and can require the service account token."""
 
     def __init__(self, routes, context=None, auth=False):
         self.routes, self.requests, self.posts = routes, [], []
@@ -136,6 +136,13 @@ class Server:
                     body = body(dict(part.split("=", 1) for part in query.split("&") if "=" in part))
                 if body is None:
                     return self.reply(404, b"")
+                if isinstance(body, tuple):
+                    status, location = body
+                    self.send_response(status)
+                    self.send_header("Location", location)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
                 if isinstance(body, list):  # A Kubernetes watch: stream events, then hold the stream open.
                     self.send_response(200)
                     self.send_header("Content-Type", "application/json")
@@ -383,8 +390,14 @@ def otlp_payloads():
     return metrics, logs, traces
 
 
+def annotation_scrape(config, scheme):
+    name = f'prometheus.scrape "annotation_autodiscovery_{scheme}"'
+    return config.split(f"{name} {{", 1)[1].split(f"}} // {name}", 1)[0]
+
+
 def build(directory, configs, servers):
     app = servers["app"].address
+    private = servers["private"].address
     kube = servers["kube"].address
     log_dir = directory / "logs"
     log_dir.mkdir()
@@ -426,7 +439,24 @@ def build(directory, configs, servers):
     for key, value in servers["release_info"].items():
         (release / key).write_text(value)
     cluster = configs["alloy-cluster"].replace('directory = "/etc/release-info"', f'directory = "{release}"')
+    # Trust the local HTTPS annotation target without changing the chart's redirect policy.
+    https = annotation_scrape(cluster, "https")
+    cluster = cluster.replace(https, https.replace("tls_config {", f'tls_config {{\n      ca_file = "{directory / "ca.crt"}"'))
     annotated = dict(pod_annotation_prometheus_io_scrape="true")
+    exporters = ("kube-state-metrics", "prometheus-node-exporter")
+
+    def ported(name, namespace="example-dev", path="/ported", **labels):
+        # Discovery returns a different address for each declared port. The annotation selects just one.
+        return [pod(address, namespace, name, container, port_name, address.split(":")[1], pod_ip="127.0.0.1",
+                    pod_annotation_prometheus_io_port=app.split(":")[1], pod_annotation_prometheus_io_path=path,
+                    **annotated, **labels)
+                for address, container, port_name in ((app, "app", "http"), (private, "sidecar", "admin"))]
+
+    def service(address, namespace, name, path, service_type="ClusterIP", **extra):
+        return meta(address, namespace=namespace, service_name=name, service_type=service_type,
+                    service_port_name="http", service_port_number=address.split(":")[1],
+                    service_annotation_prometheus_io_scrape="true", service_annotation_prometheus_io_path=path, **extra)
+
     receiver_ports = {}
 
     def receiver(name, pod_ip, namespace="example-dev"):
@@ -461,21 +491,30 @@ def build(directory, configs, servers):
                     pod_annotation_prometheus_io_path="/custom"),
                 pod(app, "example-dev", "web", "app", "http", "8081", pod_label_app="example", **annotated,
                     pod_annotation_prometheus_io_path="/custom"),
-                pod(app, "example-dev", "ported", "app", "http", "1", pod_label_app="ported", **annotated,
-                    pod_annotation_prometheus_io_port=app.split(":")[1], pod_annotation_prometheus_io_path="/ported"),
-                pod(app, "example-dev", "ported", "sidecar", "admin", "2", pod_label_app="ported", **annotated,
-                    pod_annotation_prometheus_io_port=app.split(":")[1], pod_annotation_prometheus_io_path="/ported"),
+                *ported("unlabelled"),
+                *ported("legacy", namespace="new-tenant", pod_label_app="legacy-app"),
+                *ported("proxy", namespace="envoy-gateway-system", path="/stats/prometheus",
+                        pod_label_app_kubernetes_io_name="envoy", pod_label_app="ignored"),
+                *ported("explicit", pod_annotation_k8s_grafana_com_job="custom-job",
+                        pod_label_app_kubernetes_io_name="ignored", pod_label_app="ignored"),
+                pod(app, "example-dev", "moved", "app", "metrics", "8080", **annotated, pod_annotation_prometheus_io_path="/redirect"),
                 pod(app, "example-dev", "unnamed", "app", "http", "8080", **annotated, pod_annotation_prometheus_io_path="/never"),
                 pod(app, "example-dev", "plain", "app", "metrics", "8080", pod_annotation_prometheus_io_path="/never"),
-                pod(app, "monitoring", "ksm-x", "kube-state-metrics", "metrics", "8080",
-                    pod_label_app_kubernetes_io_name="kube-state-metrics", **annotated, pod_annotation_prometheus_io_path="/never"),
+                pod(app, "monitoring", "unlabelled", "agent", "metrics", "8080", **annotated, pod_annotation_prometheus_io_path="/agent"),
+                *[pod(app, "monitoring", exporter, exporter, "metrics", "8080", pod_label_app_kubernetes_io_name=exporter,
+                      **annotated, pod_annotation_prometheus_io_path="/never") for exporter in exporters],
             ],
             "services": [
-                meta(app, namespace="example-dev", service_name="api", service_port_name="http", service_port_number=app.split(":")[1],
-                     service_annotation_prometheus_io_scrape="true", service_annotation_prometheus_io_path="/svc"),
-                meta(app, namespace="monitoring", service_name="kube-state-metrics", service_port_name="http", service_port_number="8080",
-                     service_label_app_kubernetes_io_name="kube-state-metrics", service_annotation_prometheus_io_scrape="true",
-                     service_annotation_prometheus_io_path="/never"),
+                service(app, "monitoring", "api", "/svc", service_annotation_prometheus_io_port=app.split(":")[1]),
+                service(servers["app-tls"].address, "envoy-gateway-system", "moved-service", "/redirect",
+                        service_annotation_prometheus_io_scheme="https"),
+                *[service(app, "monitoring", exporter, "/never", service_label_app_kubernetes_io_name=exporter)
+                  for exporter in exporters],
+                # Service discovery cannot attest to the backend, even for a ClusterIP. The new namespace
+                # is deliberately missing from the namespace metadata returned by the API.
+                service(private, "example-dev", "alias", "/private", service_type="ExternalName"),
+                service(private, "new-tenant", "api", "/private", service_label_app_kubernetes_io_name="envoy"),
+                service(private, "monitoring", "alias", "/private", service_type="ExternalName"),
             ],
             "apiserver": [meta(servers["apiserver"].address, namespace="default", service_name="kubernetes", endpointslice_port_name="https")],
             "kube_state_metrics": [pod(servers["ksm"].address, "monitoring", "ksm-x", "kube-state-metrics", "http", "8080",
@@ -530,11 +569,18 @@ def main():
         trusted_ctx, rogue = certificates(directory)
         routes, endpoints = kubelet()
         app_spoof = {"namespace": "spoof", "pod": "spoof", "exported_namespace": "spoof", "exported_cluster": "spoof"} | SPOOF
+        private = Server({"/private": exposition([("private_requests_total", {"namespace": ALLOY_NAMESPACE})])})
+        redirect = (302, f"http://{private.address}/private")
         servers = {
+            "private": private,
+            "app-tls": Server({"/redirect": redirect}, trusted_ctx),
             "ksm": Server({"/metrics": exposition((n, SPOOF | i) for n, i, _ in ksm())}),
             "node_exporter": Server({"/metrics": exposition([("node_load1", SPOOF)])}),
             "app": Server({"/custom": exposition([("app_requests_total", app_spoof | {"path": "/"})]),
                            "/ported": exposition([("ported_requests_total", {"namespace": "spoof"})]),
+                           "/stats/prometheus": exposition([("envoy_requests_total", {})]),
+                           "/agent": exposition([("agent_requests_total", {})]),
+                           "/redirect": redirect,
                            "/svc": exposition([("svc_requests_total", {"namespace": "spoof", "service": "spoof"} | SPOOF)])}),
             "kubelet": Server(routes, trusted_ctx, auth=True),
             "other": Server(routes, trusted_ctx, auth=True),
@@ -566,7 +612,10 @@ def static_checks(directory, configs):
     assert node.count('regex         = sys.env("K8S_NODE_NAME")') == 5
     assert 'namespaces = ["grafana-alloy"]\n    label_selectors = ["app.kubernetes.io/name=alloy"]' in cluster
     autodiscovery = cluster.split('declare "annotation_autodiscovery"')[1].split('} // declare "annotation_autodiscovery"')[0]
-    assert "bearer_token_file" not in autodiscovery and "honor_labels = false" in autodiscovery
+    assert "bearer_token_file" not in autodiscovery
+    for scheme in ("http", "https"):
+        scrape = annotation_scrape(autodiscovery, scheme)
+        assert "honor_labels = false" in scrape and "follow_redirects = false" in scrape, scrape
     assert cluster.count('regex = "grafana-alloy"\n      action = "drop"') == 2
     assert configs["alloy-receiver"].count('from = "connection"') == 1 and "resource_attribute" not in configs["alloy-receiver"]
     print(f"Planned configurations: {', '.join(sorted(configs))} validate at public-preview and are rejected at GA; "
@@ -641,16 +690,32 @@ def check(results, servers, endpoints):
         ("app_requests_total", frozenset(trusted({
             "job": "example", "instance": app, "namespace": "example-dev", "pod": "web", "container": "app", "path": "/",
             "exported_pod": "spoof"}).items())),
-        # An annotated port is scraped once per pod, whichever containers declare ports.
-        ("ported_requests_total", frozenset(trusted({"job": "ported", "instance": app, "namespace": "example-dev", "pod": "ported"}).items())),
+        ("envoy_requests_total", frozenset(trusted({
+            "job": "envoy", "instance": app, "namespace": "envoy-gateway-system", "pod": "proxy"}).items())),
+        ("agent_requests_total", frozenset(trusted({
+            "job": "agent", "instance": app, "namespace": "monitoring", "pod": "unlabelled", "container": "agent"}).items())),
         ("svc_requests_total", frozenset(trusted({
-            "job": "api", "instance": app, "namespace": "example-dev", "service": "api", "exported_service": "spoof"}).items())),
+            "job": "api", "instance": app, "namespace": "monitoring", "service": "api", "exported_service": "spoof"}).items())),
     }
+    for name, namespace, job in (("unlabelled", "example-dev", "unlabelled"), ("legacy", "new-tenant", "legacy-app"),
+                                 ("explicit", "example-dev", "custom-job")):
+        expected.add(("ported_requests_total", frozenset(trusted({
+            "job": job, "instance": app, "namespace": namespace, "pod": name}).items())))
     actual = {s for s in series(cluster) if dict(s[1])["job"] not in (JOBS["alloy"], JOBS["telemetry"])}
     compare(actual, expected, "cluster metrics")
-    assert {p for p, _ in servers["app"].requests} == {"/custom", "/ported", "/svc"}, servers["app"].requests
+    assert {p for p, _ in servers["app"].requests} == {
+        "/custom", "/ported", "/stats/prometheus", "/agent", "/svc", "/redirect"}, servers["app"].requests
+    assert set(servers["app-tls"].requests) == {("/redirect", None)}, servers["app-tls"].requests
+    assert not servers["private"].requests, servers["private"].requests
+    assert {(l.get("pod"), l.get("service"), v) for n, l, v in cluster.metrics if n == "up" and
+            (l.get("pod") == "moved" or l.get("service") == "moved-service")} == {("moved", None, "0"), (None, "moved-service", "0")}
     assert all(auth is None for _, auth in servers["app"].requests + servers["ksm"].requests), "token sent to an application"
-    assert len({l["instance"] + l["pod"] for n, l, _ in cluster.metrics if n == "up" and l["job"] == "ported"}) == 1
+    # Count actual scrape targets, not distinct series: four explicit ports, two named ports,
+    # one monitoring Service and two redirect responses (one per scheme).
+    target_counts = {l["component_id"]: v for n, l, v in cluster.metrics
+                     if n == "prometheus_scrape_targets_gauge" and l["job"] == JOBS["alloy"]}
+    assert target_counts["prometheus.scrape.annotation_autodiscovery_http"] == "8", target_counts
+    assert target_counts["prometheus.scrape.annotation_autodiscovery_https"] == "1", target_counts
     alloy = [(n, l) for n, l, _ in cluster.metrics if l["job"] in (JOBS["alloy"], JOBS["telemetry"])]
     assert len({n for n, _ in alloy}) > 50 and "alloy_build_info" in {n for n, _ in alloy}
     assert "grafana_kubernetes_monitoring_build_info" in {n for n, _ in alloy}

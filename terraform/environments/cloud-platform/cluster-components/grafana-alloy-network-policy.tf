@@ -12,7 +12,6 @@ resource "kubernetes_manifest" "alloy_app_metrics" {
     spec = {
       # Admin tier is evaluated before namespace NetworkPolicies, so the
       # app-baseline default deny does not block these scrapes.
-      # The priority is provisional: Cloud Platform to confirm.
       tier     = "Admin"
       priority = 100
       subject = {

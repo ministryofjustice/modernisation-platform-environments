@@ -33,7 +33,7 @@ locals {
       controller = { type = "daemonset", tolerations = [{ operator = "Exists" }] }
       resources  = { requests = { cpu = "100m", memory = "256Mi" }, limits = { memory = "1Gi" } }
     }
-    # Clustered: KSM, the API server, annotated pods and services, and Alloy's own metrics.
+    # Clustered: KSM, the API server, annotated pods and platform Services, and Alloy's own metrics.
     "alloy-cluster" = {
       enabled    = local.alloy_metrics, render = "cluster", metrics = true, logs = false, otlp = false
       controller = { type = "statefulset", replicas = 2 }
@@ -56,6 +56,13 @@ locals {
 
   # Only these discovery rules and settings change the chart's feature defaults.
   # The chart's default job labels are kept for Grafana Cloud Kubernetes Monitoring.
+  # Service discovery cannot verify the namespace of the backends. Only trust
+  # platform-managed namespaces; tenants always opt in on the pod itself.
+  alloy_service_namespaces = concat([
+    "cert-manager", "envoy-gateway-system", "external-dns", "gatekeeper-system",
+    "kube-system", "logging", "monitoring", "opentelemetry-operator-system",
+  ], local.enable_cloudwatch_observability ? ["amazon-cloudwatch"] : [])
+
   alloy_node_local = <<-EOT
     rule {
       source_labels = ["__meta_kubernetes_node_name"]
@@ -166,19 +173,39 @@ locals {
         bearerToken = { enabled = false }
         # Dedicated jobs cover Alloy, KSM and node-exporter.
         excludeNamespaces = [local.alloy_name]
-        # Without a port annotation, scrape only the container port named
-        # metrics. With one, scrape that port once per pod. Applies to
-        # services too, which have no pod or container port labels.
+        # The chart appends these rules to both pod and Service discovery.
         extraDiscoveryRules = <<-EOT
+          // Keep pods in any namespace, but never tenant Services or ExternalName aliases.
           rule {
-            source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_service_label_app_kubernetes_io_name"]
-            regex         = "monitoring;(kube-state-metrics|prometheus-node-exporter)?;(kube-state-metrics|prometheus-node-exporter)?"
+            source_labels = ["__meta_kubernetes_pod_name", "__meta_kubernetes_service_type", "__meta_kubernetes_namespace"]
+            regex         = ".+;;.+|;(ClusterIP|LoadBalancer|NodePort);(${join("|", local.alloy_service_namespaces)})"
+            action        = "keep"
+          }
+          %{for role in ["pod", "service"]~}
+          rule {
+            source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_${role}_label_app_kubernetes_io_name"]
+            regex         = "monitoring;(kube-state-metrics|prometheus-node-exporter)"
             action        = "drop"
           }
+          %{endfor~}
+          // Pods without an explicit port must expose a port named metrics.
           rule {
             source_labels = ["__meta_kubernetes_service_name", "__meta_kubernetes_pod_annotation_prometheus_io_port", "__meta_kubernetes_pod_container_port_name"]
             regex         = ".+;.*;.*|;;metrics|;[0-9]+;.*"
             action        = "keep"
+          }
+          // An explicit port points every container at one address. Replace only
+          // the chart's container-based job fallback, then remove the container.
+          rule {
+            source_labels = [
+              "__meta_kubernetes_pod_annotation_prometheus_io_port",
+              "__meta_kubernetes_pod_annotation_k8s_grafana_com_job",
+              "__meta_kubernetes_pod_label_app_kubernetes_io_name",
+              "__meta_kubernetes_pod_label_app",
+              "__meta_kubernetes_pod_name",
+            ]
+            regex         = "[0-9]+;;;;([^;]+)"
+            target_label  = "job"
           }
           rule {
             source_labels = ["__meta_kubernetes_pod_annotation_prometheus_io_port"]
@@ -246,8 +273,9 @@ locals {
       "  discovery.kubernetes \"pods\" {\n    role = \"pod\"\n  } // discovery.kubernetes \"pods\"\n\n  discovery.relabel \"filtered_pods\" {",
       "  discovery.kubernetes \"pods\" {\n    role = \"pod\"\n    selectors {\n      role  = \"pod\"\n      field = \"spec.nodeName=\" + sys.env(\"K8S_NODE_NAME\")\n    }\n  } // discovery.kubernetes \"pods\"\n\n  discovery.relabel \"filtered_pods\" {",
     ]
-    # Scraped applications cannot set target labels such as namespace.
-    honor_labels = ["honor_labels = true", "honor_labels = false"]
+    # Both annotation jobs must keep the discovered namespace and never follow
+    # redirects to a different workload under the original target's labels.
+    honor_labels = ["honor_labels = true", "honor_labels = false\n    follow_redirects = false"]
     skip_verify  = ["insecure_skip_verify = true", "insecure_skip_verify = false"]
     alloy_metrics = [
       "alloy_integration \"integration\" {\n  metrics_destinations = [\n    prometheus.remote_write.mimir.receiver,",

@@ -80,9 +80,10 @@ holds test data. Obtain
 [DPIA approval](https://github.com/ministryofjustice/observability-platform/issues/354)
 **before introducing any live data**, regardless of the Grafana Cloud stack.
 
-Mimir and Loki receive at least what ADOT sends to AMP and Fluent Bit sends to
-OpenSearch for this cluster, plus Kubernetes events, probe results, Envoy
-Gateway metrics, in-cluster OTLP, Alloy telemetry and structured pod context.
+Mimir and Loki collect cluster and application metrics, pod logs, Kubernetes
+events, probe results, Envoy Gateway metrics, in-cluster OTLP, Alloy telemetry
+and structured pod context. Unlike ADOT, Alloy requires tenant applications to
+annotate their pods, not just a Service.
 Grafana Cloud Traces receives OTLP traces pushed by in-cluster pods.
 Only Grafana Admins have user access to traces.
 
@@ -111,15 +112,16 @@ configuration (`grafana-alloy.tf`):
   - kubelet, cAdvisor, resource and probe scrapes verify the kubelet serving
     certificate against the cluster CA (the chart skips verification);
   - every other `insecure_skip_verify = true` becomes `false`;
-  - annotated scrapes use `honor_labels = false`, so applications cannot set
-    target labels such as `namespace`;
+  - annotated HTTP and HTTPS scrapes use `honor_labels = false` and
+    `follow_redirects = false`, so applications cannot replace the discovered
+    namespace or redirect a scrape to a different workload;
   - each node collector watches only its own node's pods;
   - Alloy's metrics and the chart's self-reporting go to the Alloy-only stage.
 
 | Collector | Kind | Collects |
 | --- | --- | --- |
 | `alloy-node` | DaemonSet, every node | That node's kubelet (`/metrics`, `/metrics/resource`, `/metrics/probes`), cAdvisor and node-exporter; logs of that node's pods |
-| `alloy-cluster` | StatefulSet, 2 replicas, clustered | All KSM families, the API server, annotated pods and services (including Envoy Gateway) and every collector's own metrics |
+| `alloy-cluster` | StatefulSet, 2 replicas, clustered | All KSM families, the API server, annotated pods and platform Services (including Envoy Gateway) and every collector's own metrics |
 | `alloy-events` | Deployment, 1 replica | Kubernetes events, once |
 | `alloy-receiver` | Deployment, 2 replicas, ClusterIP Service only | OTLP metrics, logs and traces pushed by in-cluster pods |
 
@@ -147,18 +149,31 @@ tail inputs find no such files on Auto Mode nodes.
 | `integrations/node_exporter` | The node's `monitoring` node-exporter pod, port `metrics` | Every metric except `ramfs`/`tmpfs` filesystems. |
 | `integrations/alloy` | Every collector, port `http-metrics`, only in `grafana-alloy` | Every metric, marked as Alloy's. |
 | `integrations/kubernetes/kubernetes_monitoring_telemetry` | The chart's version and feature metadata | Marked as Alloy's. |
-| Application's `app.kubernetes.io/name`, `app` or container | Running, ready pods and Services annotated `prometheus.io/scrape: "true"` | See below. |
+| Job annotation, app label or target name | Running, ready pods and platform Services annotated `prometheus.io/scrape: "true"` | See below. |
 | `integrations/kubernetes/eventhandler` | Kubernetes events (logs) | Every namespace. |
 | OTLP `service.name` | OTLP/gRPC `:4317` and OTLP/HTTP `:4318` | See below. |
 
 #### Application metrics
 
-To be scraped, a pod needs `prometheus.io/scrape: "true"` and a container port
-named `metrics`. `prometheus.io/path` (default `/metrics`) and
-`prometheus.io/scheme` are honoured. `prometheus.io/port` selects a port
-instead and is scraped once per pod. Annotated Services are scraped through
-the Service on `prometheus.io/port`, or on every Service port without it. Alloy never sends its token to applications, and
-HTTPS targets must present a certificate trusted by the system roots.
+**App teams:** put `prometheus.io/scrape: "true"` on the pod template and
+name the container port `metrics`. Alloy ignores tenant Service annotations:
+a Service can point outside its namespace. An explicit `prometheus.io/port`
+selects one port per pod, even with multiple containers. The job comes from
+`k8s.grafana.com/job`, then `app.kubernetes.io/name`, then `app`. Otherwise
+Alloy uses the pod name for an explicit port or the container name for the
+named port.
+
+Only platform-managed namespaces listed in `alloy_service_namespaces` in
+[`grafana-alloy.tf`](cluster-components/grafana-alloy.tf) can opt in through
+a Service. Alloy scrapes `prometheus.io/port` or, if omitted, every Service
+port. It ignores `ExternalName` Services everywhere. Dedicated jobs cover
+KSM and node-exporter in `monitoring`; other annotated targets there do not
+need app labels.
+
+Both pod and Service scrapes honour `prometheus.io/path` (default `/metrics`)
+and `prometheus.io/scheme`. Use the final URL path: Alloy does not follow
+redirects or send its token to applications. HTTPS targets must present a
+certificate trusted by the system roots.
 
 CP3 application namespaces deny ingress by default (`app-baseline`). The
 `grafana-alloy-app-metrics` `ClusterNetworkPolicy`
@@ -408,7 +423,9 @@ configuration CI would apply:
   for events, namespaces and pod lookups, OTLP clients and a local OTLP/HTTP
   sink for traces. It checks the exact labels and `is_alloy` for every job,
   log and event, the exact resource, span and event attributes of traces,
-  spoofed labels and attributes, node-local scraping, that an untrusted
+  spoofed labels and attributes, tenant Service exclusion, HTTP and HTTPS
+  redirects, explicit port deduplication, job precedence, unlabelled
+  monitoring targets, node-local scraping, that an untrusted
   kubelet certificate and applications never receive the token, the OTLP
   gateway credentials, and that OTLP from an unknown pod, including traces, is
   dropped.
