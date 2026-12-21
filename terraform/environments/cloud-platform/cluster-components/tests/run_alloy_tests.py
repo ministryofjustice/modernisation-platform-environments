@@ -5,7 +5,9 @@ render, the reviewed edits and the trusted stages. Only discovery, the log
 reader, credentials, endpoint addresses and intervals are substituted.
 """
 
+import base64
 from datetime import datetime, timezone
+import gzip
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -17,12 +19,15 @@ import subprocess
 import tempfile
 from threading import Thread
 import time
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from run_alloy_plan_tests import Planner
 
 CLUSTER = "container-platform-octo-nonlive"
 ALLOY_NAMESPACE = "grafana-alloy"
+OTLP_GATEWAY = "https://prod-gb-south-1-otlp-gateway.eu-west-2.vpce.grafana.net/otlp"
+STACK_ID = "1907875"
 TOKEN = "synthetic-service-account-token"
 NODE = "worker"
 TENANT = dict(business_unit="octo", product="sample", environment="test", is_production="false", owner="team")
@@ -144,6 +149,13 @@ class Server:
                 kind = "text/plain; version=0.0.4" if isinstance(body, str) else "application/json"
                 self.reply(200, body.encode() if isinstance(body, str) else json.dumps(body).encode(), kind)
 
+            def do_POST(self):  # An OTLP/HTTP JSON sink.
+                body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                if self.headers.get("Content-Encoding") == "gzip":
+                    body = gzip.decompress(body)
+                outer.posts.append((self.path, self.headers.get("Authorization"), json.loads(body)))
+                self.reply(200, b"{}", "application/json")
+
             def reply(self, status, payload, kind="text/plain"):
                 self.send_response(status)
                 self.send_header("Content-Type", kind)
@@ -204,7 +216,7 @@ def watch(kind, items):
     return respond
 
 
-def kube_api(pod_ip):
+def kube_api(pod_ip, namespace="example-dev"):
     """Kubernetes API for events, namespaces and the OTLP receiver's pod lookup."""
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     micro = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
@@ -223,11 +235,11 @@ def kube_api(pod_ip):
               action="Spoof", eventTime=micro, reportingComponent="spoof", reportingInstance="spoof"),
     ]
     pods = [{"kind": "Pod", "apiVersion": "v1", "metadata": {
-        "name": "web", "namespace": "example-dev", "uid": "id", "resourceVersion": "1",
+        "name": "web", "namespace": namespace, "uid": "id", "resourceVersion": "1",
         "ownerReferences": [{"apiVersion": "apps/v1", "kind": "ReplicaSet", "name": "web-7d9f", "uid": "rs", "controller": True}]},
         "spec": {"nodeName": NODE}, "status": {"podIP": pod_ip, "phase": "Running"}}]
     replicasets = [{"kind": "ReplicaSet", "apiVersion": "apps/v1", "metadata": {
-        "name": "web-7d9f", "namespace": "example-dev", "uid": "rs", "resourceVersion": "1",
+        "name": "web-7d9f", "namespace": namespace, "uid": "rs", "resourceVersion": "1",
         "ownerReferences": [{"apiVersion": "apps/v1", "kind": "Deployment", "name": "web", "uid": "d", "controller": True}]}}]
     return {
         "/api": {"kind": "APIVersions", "versions": ["v1"],
@@ -291,7 +303,7 @@ class Collector:
         config = config.replace("loki.write.grafana_cloud.", "loki.echo.sink.").replace(
             "prometheus.remote_write.grafana_cloud.", "prometheus.echo.sink.")
         code = "\n".join(line for line in config.splitlines() if not line.strip().startswith("//"))
-        assert "https://" not in code and "/var/run" not in code, self.name
+        assert "https://" not in code and "/var/run" not in code and "/run/grafana" not in code, self.name
         path = self.directory / "config.alloy"
         path.write_text(config + '\nlogging { format = "json" }\nloki.echo "sink" {}\nprometheus.echo "sink" {}\n')
         self.process = subprocess.Popen(
@@ -310,6 +322,7 @@ class Collector:
         self.metrics = [parse(line) for r in records if r["msg"] == "received metrics"
                         for line in r["metrics"].splitlines() if line and not line.startswith("#")]
         self.errors = errors
+        self.warnings = [r for r in records if r.get("level") == "warn"]
         return self
 
 
@@ -349,7 +362,16 @@ def otlp_payloads():
         "timeUnixNano": now, "body": {"stringValue": "otlp log"}, "severityText": "INFO",
         "attributes": [{"key": "loki.attribute.labels", "value": {"stringValue": "owner"}},
                        {"key": "owner", "value": {"stringValue": "spoof"}}]}]}]}]}
-    return metrics, logs
+    span_spoof = {"namespace": "spoof", "cluster": "spoof", "pod": "spoof", "is_alloy": "false", "k8s.namespace.name": "spoof"}
+    traces = {"resourceSpans": [{"resource": {"attributes": spoof + [{"key": k, "value": {"stringValue": "spoof"}} for k in (
+        "k8s.cluster.name", "k8s_cluster_name", "pod", "business_unit")]}, "scopeSpans": [{"scope": {"name": "test"}, "spans": [{
+            "traceId": "5b8efff798038103d269b633813fc60c", "spanId": "eee19b7ec3c1b174", "name": "GET /", "kind": 2,
+            "startTimeUnixNano": now, "endTimeUnixNano": now,
+            "attributes": [{"key": k, "value": {"stringValue": v}} for k, v in (span_spoof | {"http.route": "/"}).items()],
+            "events": [{"timeUnixNano": now, "name": "checkpoint",
+                        "attributes": [{"key": k, "value": {"stringValue": v}} for k, v in (span_spoof | {"detail": "kept"}).items()]}],
+        }]}]}]}
+    return metrics, logs, traces
 
 
 def build(directory, configs, servers):
@@ -398,14 +420,22 @@ def build(directory, configs, servers):
     annotated = dict(pod_annotation_prometheus_io_scrape="true")
     receiver_ports = {}
 
-    def receiver(name, pod_ip):
+    def receiver(name, pod_ip, namespace="example-dev"):
         config = configs["alloy-receiver"]
+        # Traces go to a local OTLP/HTTP sink with the real exporter and credentials, as JSON to inspect them.
+        sink = servers[f"{name}-traces"] = Server({})
+        for old, new in ((f'endpoint = "{OTLP_GATEWAY}"', f'endpoint = "http://{sink.address}/otlp"'),
+                         ('otelcol.exporter.otlphttp "grafana_cloud" {\n', 'otelcol.exporter.otlphttp "grafana_cloud" {\n  encoding = "json"\n'),
+                         (f'username      = "{STACK_ID}"\n    password_file = "/run/grafana/token"',
+                          f'username      = "{STACK_ID}"\n    password_file = "{directory / "otlp-token"}"')):
+            assert config.count(old) == 1, old
+            config = config.replace(old, new)
         ports = receiver_ports[name] = (free_port(), free_port())
         config = config.replace('endpoint         = "0.0.0.0:4317"', f'endpoint         = "127.0.0.1:{ports[0]}"')
         config = config.replace('endpoint         = "0.0.0.0:4318"', f'endpoint         = "127.0.0.1:{ports[1]}"')
         config = config.replace('otelcol.processor.k8sattributes "apps" {\n', 'otelcol.processor.k8sattributes "apps" {\n  auth_type = "kubeConfig"\n')
         kubeconfig = directory / f"{name}.kubeconfig"
-        api = Server(kube_api(pod_ip))
+        api = Server(kube_api(pod_ip, namespace))
         servers[f"{name}-api"] = api
         kubeconfig.write_text(json.dumps({"apiVersion": "v1", "kind": "Config", "current-context": "test",
             "clusters": [{"name": "test", "cluster": {"server": f"http://{api.address}"}}],
@@ -447,16 +477,19 @@ def build(directory, configs, servers):
         Collector(directory, "events", events, {}),
         receiver("receiver", "127.0.0.1"),
         receiver("receiver-unmatched", "10.0.0.9"),
+        receiver("receiver-alloy", "127.0.0.1", ALLOY_NAMESPACE),
     ]
     return collectors, receiver_ports
 
 
 def run(directory, configs, servers):
     (directory / "token").write_text(TOKEN)
+    # As written by the credential init container: aws --output text ends with a newline.
+    (directory / "otlp-token").write_text(TOKEN + "\n")
     collectors, receiver_ports = build(directory, configs, servers)
     for collector in collectors:
         collector.substitute(servers, directory)
-    metrics, logs = otlp_payloads()
+    metrics, logs, traces = otlp_payloads()
     deadline = time.time() + 20
     while time.time() < deadline:
         time.sleep(2)
@@ -464,8 +497,11 @@ def run(directory, configs, servers):
             try:
                 otlp(http, "/v1/metrics", metrics)
                 otlp(http, "/v1/logs", logs)
+                otlp(http, "/v1/traces", traces)
+            except HTTPError:
+                raise
             except OSError:
-                pass
+                pass  # Not listening yet.
     return {collector.name: collector.stop() for collector in collectors}
 
 
@@ -625,7 +661,7 @@ def check(results, servers, endpoints):
     otlp_series = series(receiver, ignore=set())
     compare(otlp_series, {
         ("app_otlp_requests_total", frozenset(trusted({"job": "checkout", "namespace": "example-dev", "pod": "web", "route": "/"}).items())),
-        ("target_info", frozenset(trusted({"job": "checkout", "k8s_namespace_name": "example-dev", "k8s_pod_name": "web",
+        ("target_info", frozenset(trusted({"job": "checkout", "namespace": "example-dev", "k8s_namespace_name": "example-dev", "k8s_pod_name": "web",
                                            "k8s_pod_uid": "id", "k8s_node_name": NODE}).items())),
     }, "OTLP metrics")
     assert receiver.logs and all(labelset(e["labels"]) == trusted({"exporter": "OTLP", "job": "checkout", "namespace": "example-dev"})
@@ -634,6 +670,35 @@ def check(results, servers, endpoints):
     unmatched = results["receiver-unmatched"]
     assert not unmatched.logs and not unmatched.metrics, (unmatched.logs, unmatched.metrics)
     assert any(p == "/api/v1/pods" for p, _ in servers["receiver-unmatched-api"].requests)
+    own = results["receiver-alloy"]
+    assert own.logs and own.metrics and all(labelset(e["labels"])["namespace"] == ALLOY_NAMESPACE for e in own.logs)
+    assert all(l["namespace"] == ALLOY_NAMESPACE and l["is_alloy"] == "true" for _, l, _ in own.metrics), own.metrics
+
+    # OTLP traces: the same connection-only attribution, stamped in their final stage and sent to the
+    # OTLP gateway with the stack's instance ID and the writer token (trailing newline removed).
+    gateway = "Basic " + base64.b64encode(f"{STACK_ID}:{TOKEN}".encode()).decode()
+
+    def attributes(values):
+        return {a["key"]: a["value"].get("stringValue") for a in values}
+
+    def spans(name):
+        posts = servers[f"{name}-traces"].posts
+        assert all(path == "/otlp/v1/traces" and auth == gateway for path, auth, _ in posts), [p[:2] for p in posts]
+        assert not any(word in json.dumps(body) for _, _, body in posts for word in ("spoof", "kube-system")), posts
+        return [(attributes(rs["resource"]["attributes"]), span) for _, _, body in posts
+                for rs in body["resourceSpans"] for scope in rs["scopeSpans"] for span in scope["spans"]]
+
+    for name, namespace in (("receiver", "example-dev"), ("receiver-alloy", ALLOY_NAMESPACE)):
+        received = spans(name)
+        assert received, (name, results[name].warnings[:5])
+        for resource, span in received:
+            assert resource == {
+                "service.name": "checkout", "k8s.namespace.name": namespace, "k8s.pod.name": "web", "k8s.pod.uid": "id",
+                "k8s.node.name": NODE, "cluster": CLUSTER, "k8s.cluster.name": CLUSTER, "namespace": namespace, "pod": "web",
+                "is_alloy": str(namespace == ALLOY_NAMESPACE).lower()}, (name, resource)
+            assert attributes(span["attributes"]) == {"http.route": "/"}, span
+            assert [attributes(e["attributes"]) for e in span["events"]] == [{"detail": "kept"}], span
+    assert not servers["receiver-unmatched-traces"].posts, servers["receiver-unmatched-traces"].posts
 
     print(f"Node collector: {len(series(node))} series from kubelet, cAdvisor, resource, probes and node-exporter for its own node only; "
           "a certificate the cluster CA did not sign got no token.")
@@ -641,7 +706,9 @@ def check(results, servers, endpoints):
     print(f"Cluster collector: {len(actual)} KSM, API server and annotated pod and service series with exact labels; "
           f"no token sent to applications; {len({n for n, _ in alloy})} Alloy and self-reporting families marked is_alloy=\"true\".")
     print(f"Kubernetes events: {len(events)} cases; legacy namespaced, node, Alloy and forged involved namespace verified.")
-    print(f"OTLP: {len(receiver.logs)} log records and {len(otlp_series)} series attributed by connection; unmatched sender dropped.")
+    print(f"OTLP: {len(receiver.logs)} log records, {len(otlp_series)} series and {len(spans('receiver'))} spans attributed by connection; "
+          "Alloy's namespace marked is_alloy=\"true\"; spoofed resource, span and event attributes removed; unmatched sender dropped; "
+          "traces sent to the OTLP gateway with the stack ID and writer token.")
 
 
 if __name__ == "__main__":

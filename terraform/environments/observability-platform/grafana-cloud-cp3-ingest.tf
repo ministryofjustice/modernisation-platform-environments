@@ -15,7 +15,10 @@ resource "grafana_cloud_access_policy" "cp3_ingest" {
 
   name   = "${grafana_cloud_stack.observability_platform.slug}-${local.gc_ingest_cluster}-ingest"
   region = grafana_cloud_stack.observability_platform.region_slug
-  scopes = ["metrics:write", "logs:write"]
+  # Scopes change in place and apply to the existing token. Alloy sends traces
+  # through the OTLP gateway as this stack's instance ID; removing traces:write
+  # stops trace ingestion without a CP3 change.
+  scopes = ["metrics:write", "logs:write", "traces:write"]
 
   realm {
     type       = "stack"

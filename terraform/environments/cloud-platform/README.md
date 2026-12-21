@@ -83,6 +83,7 @@ holds test data. Obtain
 Mimir and Loki receive at least what ADOT sends to AMP and Fluent Bit sends to
 OpenSearch for this cluster, plus Kubernetes events, probe results, Envoy
 Gateway metrics, in-cluster OTLP, Alloy telemetry and structured pod context.
+Grafana Cloud Traces receives OTLP traces pushed by in-cluster pods.
 
 #### How it is built
 
@@ -119,7 +120,7 @@ configuration (`grafana-alloy.tf`):
 | `alloy-node` | DaemonSet, every node | That node's kubelet (`/metrics`, `/metrics/resource`, `/metrics/probes`), cAdvisor and node-exporter; logs of that node's pods |
 | `alloy-cluster` | StatefulSet, 2 replicas, clustered | All KSM families, the API server, annotated pods and services (including Envoy Gateway) and every collector's own metrics |
 | `alloy-events` | Deployment, 1 replica | Kubernetes events, once |
-| `alloy-receiver` | Deployment, 2 replicas, ClusterIP Service only | OTLP metrics and logs pushed by in-cluster pods |
+| `alloy-receiver` | Deployment, 2 replicas, ClusterIP Service only | OTLP metrics, logs and traces pushed by in-cluster pods |
 
 Every collector pod has `app.kubernetes.io/name: alloy` and
 `app.kubernetes.io/instance: <collector>`. Only `alloy-cluster` scrapes
@@ -176,18 +177,31 @@ this repository, so Alloy does not discover them.
 
 #### OTLP
 
-Pods can push OTLP metrics and logs to
+Pods can push OTLP metrics, logs and traces to
 `alloy-receiver.grafana-alloy.svc:4317` (gRPC) or `:4318` (HTTP). The chart's
 `applicationObservability` feature is not used: the Kubernetes attributes
 processor keeps attributes a client supplies, and the feature identifies pods
 from client-supplied attributes. Instead Alloy:
 
-1. deletes every client-supplied `k8s.*`, `loki.*` hint and access attribute;
+1. deletes every client-supplied `k8s.*`, `loki.*` hint and access attribute,
+   from resources, data points, log records, spans and span events;
 2. identifies the sending pod only from the connection's source IP;
 3. drops anything that does not match a pod;
-4. sets `namespace` (and `pod` on metrics) from the matched pod.
+4. sets `namespace` from the matched pod, and `pod` on metrics and traces.
 
-Traces are not collected: there is no Tempo PrivateLink write path.
+Traces go to Grafana Cloud Traces through the PrivateLink OTLP gateway
+(`prod-gb-south-1-otlp-gateway.eu-west-2.vpce.grafana.net`, OTLP/HTTP on 443),
+authenticated as the OP production stack (`1907875`) with the existing writer
+token, which OP gives `traces:write`. The gateway is Grafana's recommended
+OTLP path and uses the stack ID, a reviewed constant, so neither the secret's
+tags nor the credential init container change. The PrivateLink Tempo endpoint
+would need the Tempo tenant ID added to the secret. Traces are accepted
+whenever `alloy-receiver` runs; OP stops trace ingestion by removing
+`traces:write` from the CP3 writer policy.
+
+Alloy v1.23 also builds a server authenticator from the gateway credentials
+component. An empty `htpasswd` file gives it a source that rejects every
+request; only the exporter uses it.
 
 #### Permissions
 
@@ -212,6 +226,7 @@ Each collector's NetworkPolicy admits Alloy's HTTP port only from
 | --- | --- |
 | `pod_logs` | `alloy-node` (logs), `alloy-events`, `alloy-receiver` (logs) |
 | `pod_metrics` | `alloy-node` (metrics), `alloy-cluster`, `alloy-receiver` (metrics), the `ClusterNetworkPolicy` |
+| Either | `alloy-receiver` (traces) |
 
 #### Trusted labels
 
@@ -250,6 +265,11 @@ Before that, it removes any supplied `cluster`, `k8s_cluster_name`,
   `service_instance_id` as Loki structured metadata, not index labels.
   `service_name` is for display only.
 
+Traces carry the same values as resource attributes, set in the receiver's
+final stage: `cluster`, `k8s.cluster.name`, `namespace`, `pod` and `is_alloy`.
+They have no tenant attributes. Grafana's traces LBAC can only match resource
+attributes.
+
 Neither log contents, pod labels, annotations, OTLP attributes nor application
 labels confer access. Job labels can be chosen by applications, so do not use
 `job` for access.
@@ -260,7 +280,8 @@ Grafana Cloud bills by active series and log volume. cAdvisor and the API
 server's histograms dominate; with every kubelet, cAdvisor, API server, KSM,
 node-exporter and Alloy metric, expect active series to be several times the
 previous KSM-only pilot and to grow with nodes, containers and API resources.
-Annotated applications, Envoy and OTLP add their own. Review usage in OP after
+Annotated applications, Envoy and OTLP add their own; traces are billed by
+ingested volume. Review usage in OP after
 activation. Adaptive Metrics can later aggregate or drop unused series without
 changing collection, and the chart's default allow lists can be re-enabled per
 source. Collectors request 850m CPU and 1.9Gi memory in total on one node, plus
@@ -273,6 +294,8 @@ source. Collectors request 850m CPU and 1.9Gi memory in total on one node, plus
    [mandatory Grafana access checks](../observability-platform/docs/grafana-cloud/overview.md#pre-collection-access-checks)
    for **both Loki and Mimir** using controlled, non-sensitive canaries
    before any cluster data flows. Loki permissions do not protect Mimir.
+   Before any application sends traces, OP must complete the same checks on
+   `cp3-traces` and the Cloud traces source.
    No evidence or any unexpected access means **stop**.
 2. Confirm the Kubernetes context and check the tenant metadata with
    `kubectl get ns jake-hello-world-dev jake-hello-world-staging --show-labels`.
@@ -281,14 +304,18 @@ source. Collectors request 850m CPU and 1.9Gi memory in total on one node, plus
    Check that the [OP rules requiring `is_alloy`](../observability-platform/docs/grafana-cloud/overview.md#pre-collection-access-checks)
    are applied: until Alloy stamps the marker, non-OP users see no CP3 data.
 3. Run the following from an OCTO non-live **pod on Alloy's network path**.
-   Expect private addresses in `10.20.240.0/20` and HTTP 200 with valid TLS for
-   both. The centralised-endpoints Route 53 Profile association and node route
-   tables do not prove pod connectivity. Stop on public resolution or failure.
+   Expect private addresses in `10.20.240.0/20` and valid TLS for all four,
+   with HTTP 200 from Mimir and Loki. The Tempo and OTLP gateway endpoints
+   come from the same hub ([`vpc-endpoints-grafana-ingest.tf`](https://github.com/ministryofjustice/modernisation-platform/blob/main/terraform/environments/core-network-services/vpc-endpoints-grafana-ingest.tf)).
+   Alloy writes traces only through the OTLP gateway. The centralised-endpoints
+   Route 53 Profile association and node route tables do not prove pod
+   connectivity. Stop on public resolution or a TLS failure.
 
    ```sh
-   for host in mimir-prod-55-cortex-gw.eu-west-2.vpce.grafana.net loki-prod-035-cortex-gw.eu-west-2.vpce.grafana.net; do
+   for host in mimir-prod-55-cortex-gw.eu-west-2.vpce.grafana.net loki-prod-035-cortex-gw.eu-west-2.vpce.grafana.net \
+     tempo-prod-25-cortex-gw.eu-west-2.vpce.grafana.net prod-gb-south-1-otlp-gateway.eu-west-2.vpce.grafana.net; do
      getent ahostsv4 "$host"
-     curl -fsS -o /dev/null -w '%{http_code}\n' "https://$host/"
+     curl -sS -o /dev/null -w '%{http_code}\n' "https://$host/"
    done
    ```
 
@@ -339,13 +366,17 @@ closed (`up=0`, x509 errors). Do **not** fall back to `nodes/proxy` or
 Check that cluster-scoped KSM series have no namespace or tenant labels, that
 an empty Deployment's namespace has its metadata and that everything from
 `grafana-alloy` is `is_alloy="true"`. Check the Kubernetes Monitoring app in
-Grafana Cloud recognises the cluster.
+Grafana Cloud recognises the cluster. When an application sends traces, check
+as OP on `cp3-traces` that
+`{ resource.cluster="container-platform-octo-nonlive" } | count() > 0` finds
+them with the sending pod's `resource.namespace` and `resource.is_alloy`.
 
 Compare with pods and namespace metadata, including both Jake namespaces,
 system and monitoring. Verify `is_alloy` and repeat the access checks. For
 unexpected visibility, stop ingestion and restrict the affected source
-immediately: stopping collection does not remove historical logs. To roll back,
-set both switches to `false`, clear `access_verification` and apply CP3.
+immediately: stopping collection does not remove historical logs or traces. To
+stop traces alone, OP removes `traces:write`. To roll back, set both switches to
+`false`, clear `access_verification` and apply CP3.
 Contact OP for 401/403 responses or immediate revocation on suspected exposure.
 All three tokens expire after 30 days even if collection stays off. Rotation is
 separate follow-up work, not provided by the PDC rotator.
@@ -372,10 +403,12 @@ configuration CI would apply:
 - `run_alloy_tests.py` runs every planned collector with real Alloy against
   local endpoints: synthetic kubelet and API server endpoints behind a test
   CA, KSM, node-exporter, annotated pods and services, a fake Kubernetes API
-  for events, namespaces and pod lookups, and OTLP clients. It checks the
-  exact labels and `is_alloy` for every job, log and event, spoofed labels and
-  attributes, node-local scraping, that an untrusted kubelet certificate and
-  applications never receive the token, and that OTLP from an unknown pod is
+  for events, namespaces and pod lookups, OTLP clients and a local OTLP/HTTP
+  sink for traces. It checks the exact labels and `is_alloy` for every job,
+  log and event, the exact resource, span and event attributes of traces,
+  spoofed labels and attributes, node-local scraping, that an untrusted
+  kubelet certificate and applications never receive the token, the OTLP
+  gateway credentials, and that OTLP from an unknown pod, including traces, is
   dropped.
 
 ### Grafana Cloud Private Data Source Connect

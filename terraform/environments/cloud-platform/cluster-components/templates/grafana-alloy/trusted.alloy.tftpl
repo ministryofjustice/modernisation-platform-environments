@@ -162,7 +162,8 @@ loki.write "grafana_cloud" {
 // used: k8sattributes keeps client-supplied k8s.* attributes and the feature
 // associates pods by client-supplied resource attributes. Here the sending
 // pod is identified only from the connection's source IP, and anything that
-// cannot be matched to a pod is dropped.
+// cannot be matched to a pod is dropped. Traces are accepted whenever the
+// receiver runs; OP stops trace ingestion by removing traces:write.
 otelcol.receiver.otlp "apps" {
   grpc {
     endpoint         = "0.0.0.0:4317"
@@ -179,6 +180,7 @@ otelcol.receiver.otlp "apps" {
 %{ if logs ~}
     logs = [otelcol.processor.transform.strip.input]
 %{ endif ~}
+    traces = [otelcol.processor.transform.strip.input]
   }
 }
 
@@ -186,15 +188,13 @@ otelcol.receiver.otlp "apps" {
 // before the pod lookup, which never overwrites existing attributes.
 otelcol.processor.transform "strip" {
   error_mode = "ignore"
-%{ for signal, record in { metric = "datapoint", log = "log" } ~}
+%{ for signal, contexts in { metric = ["resource", "datapoint"], log = ["resource", "log"], trace = ["resource", "span", "spanevent"] } ~}
+%{ for context in contexts ~}
   ${signal}_statements {
-    context    = "resource"
+    context    = "${context}"
     statements = ["delete_matching_keys(attributes, \"${otlp_strip}\")"]
   }
-  ${signal}_statements {
-    context    = "${record}"
-    statements = ["delete_matching_keys(attributes, \"${otlp_strip}\")"]
-  }
+%{ endfor ~}
 %{ endfor ~}
   output {
 %{ if metrics ~}
@@ -203,6 +203,7 @@ otelcol.processor.transform "strip" {
 %{ if logs ~}
     logs = [otelcol.processor.k8sattributes.apps.input]
 %{ endif ~}
+    traces = [otelcol.processor.k8sattributes.apps.input]
   }
 }
 
@@ -222,6 +223,7 @@ otelcol.processor.k8sattributes "apps" {
 %{ if logs ~}
     logs = [otelcol.processor.filter.unmatched.input]
 %{ endif ~}
+    traces = [otelcol.processor.filter.unmatched.input]
   }
 }
 
@@ -238,6 +240,9 @@ otelcol.processor.filter "unmatched" {
     log_record = ["resource.attributes[\"k8s.namespace.name\"] == nil or resource.attributes[\"k8s.pod.name\"] == nil"]
   }
 %{ endif ~}
+  traces {
+    span = ["resource.attributes[\"k8s.namespace.name\"] == nil or resource.attributes[\"k8s.pod.name\"] == nil"]
+  }
   output {
 %{ if metrics ~}
     metrics = [otelcol.processor.transform.label.input]
@@ -245,11 +250,17 @@ otelcol.processor.filter "unmatched" {
 %{ if logs ~}
     logs = [otelcol.processor.transform.label.input]
 %{ endif ~}
+    traces = [otelcol.processor.transform.label.input]
   }
 }
 
 otelcol.processor.transform "label" {
   error_mode = "ignore"
+  // target_info carries resource attributes: give it the trusted namespace too.
+  metric_statements {
+    context    = "resource"
+    statements = ["set(attributes[\"namespace\"], attributes[\"k8s.namespace.name\"])"]
+  }
   metric_statements {
     context = "datapoint"
     statements = [
@@ -264,6 +275,20 @@ otelcol.processor.transform "label" {
       "set(attributes[\"loki.resource.labels\"], \"namespace\")",
     ]
   }
+  // Traces go straight to Grafana Cloud, so this is their final stage. Team
+  // LBAC on cp3-traces matches these resource attributes.
+  trace_statements {
+    context = "resource"
+    statements = [
+%{ for attribute in ["cluster", "k8s.cluster.name"] ~}
+      "set(attributes[\"${attribute}\"], \"${cluster}\")",
+%{ endfor ~}
+      "set(attributes[\"namespace\"], attributes[\"k8s.namespace.name\"])",
+      "set(attributes[\"pod\"], attributes[\"k8s.pod.name\"])",
+      "set(attributes[\"is_alloy\"], \"false\")",
+      "set(attributes[\"is_alloy\"], \"true\") where attributes[\"k8s.namespace.name\"] == \"${alloy_namespace}\"",
+    ]
+  }
   output {
 %{ if metrics ~}
     metrics = [otelcol.processor.batch.apps.input]
@@ -271,6 +296,7 @@ otelcol.processor.transform "label" {
 %{ if logs ~}
     logs = [otelcol.processor.batch.apps.input]
 %{ endif ~}
+    traces = [otelcol.processor.batch.apps.input]
   }
 }
 
@@ -282,6 +308,28 @@ otelcol.processor.batch "apps" {
 %{ if logs ~}
     logs = [otelcol.exporter.loki.apps.input]
 %{ endif ~}
+    traces = [otelcol.exporter.otlphttp.grafana_cloud.input]
+  }
+}
+
+// The OTLP gateway authenticates with the stack's instance ID and the same
+// writer token, which needs traces:write. Alloy also builds a server
+// authenticator from this component and needs a source for it: the empty
+// htpasswd file rejects every request. Only the exporter uses this handler.
+otelcol.auth.basic "grafana_cloud" {
+  client_auth {
+    username      = "${otlp_user}"
+    password_file = "/run/grafana/token"
+  }
+  htpasswd {
+    file = "/dev/null"
+  }
+}
+
+otelcol.exporter.otlphttp "grafana_cloud" {
+  client {
+    endpoint = "${otlp_url}"
+    auth     = otelcol.auth.basic.grafana_cloud.handler
   }
 }
 %{ if metrics ~}

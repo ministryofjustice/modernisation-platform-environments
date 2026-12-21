@@ -314,7 +314,11 @@ locals {
         otlp            = local.alloy_collectors[name].otlp
         metrics_url     = "https://mimir-prod-55-cortex-gw.eu-west-2.vpce.grafana.net/api/prom/push"
         logs_url        = "https://loki-prod-035-cortex-gw.eu-west-2.vpce.grafana.net/loki/api/v1/push"
-        otlp_strip      = "^(k8s[.].*|loki[.].*|cluster|k8s_cluster_name|namespace|pod|is_alloy|business_unit|product|environment|is_production|owner)$"
+        # OTLP/HTTP only. The gateway's username is the OP production stack's
+        # instance ID, which OP Terraform asserts; it is not a secret.
+        otlp_url   = "https://prod-gb-south-1-otlp-gateway.eu-west-2.vpce.grafana.net/otlp"
+        otlp_user  = "1907875"
+        otlp_strip = "^(k8s[.].*|loki[.].*|cluster|k8s_cluster_name|namespace|pod|is_alloy|business_unit|product|environment|is_production|owner)$"
       })
     ])
   }
