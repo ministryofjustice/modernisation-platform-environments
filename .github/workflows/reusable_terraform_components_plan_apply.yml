@@ -148,7 +148,7 @@ jobs:
           echo "BACKEND_NUMBER=${BACKEND_NUMBER}" >> $GITHUB_ENV
 
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd  # v6.3.0
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           role-to-assume: "arn:aws:iam::${{ env.ACCOUNT_NUMBER }}:role/github-actions-plan"
           role-session-name: "githubactionsplanrolesession"
@@ -161,7 +161,7 @@ jobs:
           echo "AWS_MAX_ATTEMPTS=${{ inputs.aws_max_attempts }}" >> "$GITHUB_ENV"
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e  # v4.0.1
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: "${{ inputs.terraform_version }}"
           terraform_wrapper: false
@@ -187,12 +187,12 @@ jobs:
       - name: Validate Tags
         id: validate
         if: github.event.ref != 'refs/heads/main' && (startsWith(env.WORKSPACE_NAME, 'ccms') || startsWith(env.WORKSPACE_NAME, 'laa-ccms-soa'))
-        uses: ministryofjustice/coat-tag-validator@36b20fd9ac821edef470e2613a66ed3c40535b91 # v2.2.5
+        uses: ministryofjustice/coat-tag-validator@5542390f2196634a02ea0ed210ac661c4a2331af # v2.2.6
         continue-on-error: true
         with:
           terraform_directory: ${{ inputs.component != 'root' && format('terraform/environments/{0}/{1}', inputs.application, inputs.component) || format('terraform/environments/{0}', inputs.application) }}
           terraform_workspace: ${{ env.WORKSPACE_NAME || 'default' }}
-          terraform_plan_backend: 'remote'
+          terraform_plan_backend: "remote"
 
       #
       # Mint AMG Service Account Token (Optional)
@@ -389,14 +389,14 @@ jobs:
           echo "BACKEND_NUMBER=${BACKEND_NUMBER}" >> $GITHUB_ENV
 
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd  # v6.3.0
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           role-to-assume: "arn:aws:iam::${{ env.ACCOUNT_NUMBER }}:role/github-actions-apply"
           role-session-name: "githubactionsrolesession"
           aws-region: "eu-west-2"
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e  # v4.0.1
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: "${{ inputs.terraform_version }}"
           terraform_wrapper: false
