@@ -22,7 +22,7 @@ module "coraza_validator" {
   namespace = "envoy-gateway-system"
 
   # Consume a pre-built, versioned validator image.
-  image = "kytruong098/coraza-admission-webhook:0.2.1"
+  image = "kytruong098/coraza-admission-webhook:0.2.2"
 
   # Provide redundancy for admission validation.
   replicas = 2
