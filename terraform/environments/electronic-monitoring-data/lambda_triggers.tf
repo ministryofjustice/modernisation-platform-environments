@@ -1261,7 +1261,7 @@ resource "aws_lambda_permission" "allow_cadt_trigger_eventbridge" {
   action        = "lambda:InvokeFunction"
   function_name = module.trigger_cadt_daily_run.lambda_function_arn
   principal     = "events.amazonaws.com"
-  source_arn    = module.daily_cadt_eventbridge.eventbridge_rule_arns.crons
+  source_arn    = module.daily_cadt_eventbridge.eventbridge_rule_arns.trigger_cadt
 }
 
 
@@ -1301,7 +1301,7 @@ resource "aws_lambda_permission" "count_daily_files_eventbridge_serco" {
   action        = "lambda:InvokeFunction"
   function_name = module.count_daily_files.lambda_function_arn
   principal     = "events.amazonaws.com"
-  source_arn = module.count_files_eventbridge["serco_fms"].eventbridge_rule_arns.crons
+  source_arn = module.count_files_eventbridge["serco_fms"].eventbridge_rule_arns.trigger_file_count
 }
 
 resource "aws_lambda_permission" "count_daily_files_eventbridge_allied" {
@@ -1309,5 +1309,5 @@ resource "aws_lambda_permission" "count_daily_files_eventbridge_allied" {
   action        = "lambda:InvokeFunction"
   function_name = module.count_daily_files.lambda_function_arn
   principal     = "events.amazonaws.com"
-  source_arn = module.count_files_eventbridge["allied_mdss"].eventbridge_rule_arns.crons
+  source_arn = module.count_files_eventbridge["allied_mdss"].eventbridge_rule_arns.trigger_file_count
 }
