@@ -185,10 +185,11 @@ otelcol.receiver.otlp "apps" {
 }
 
 // Remove every client-supplied Kubernetes, Loki hint and access attribute
-// before the pod lookup, which never overwrites existing attributes.
+// before the pod lookup, which never overwrites existing attributes. Fail
+// closed on processing errors rather than forwarding partially labelled data.
 otelcol.processor.transform "strip" {
-  error_mode = "ignore"
-%{ for signal, contexts in { metric = ["resource", "datapoint"], log = ["resource", "log"], trace = ["resource", "span", "spanevent"] } ~}
+  error_mode = "propagate"
+%{ for signal, contexts in { metric = ["resource", "datapoint"], log = ["resource", "log"], trace = ["resource", "scope", "span", "spanevent"] } ~}
 %{ for context in contexts ~}
   ${signal}_statements {
     context    = "${context}"
@@ -229,7 +230,7 @@ otelcol.processor.k8sattributes "apps" {
 
 // Fail closed: drop telemetry from any sender that is not a known pod.
 otelcol.processor.filter "unmatched" {
-  error_mode = "ignore"
+  error_mode = "propagate"
 %{ if metrics ~}
   metrics {
     metric = ["resource.attributes[\"k8s.namespace.name\"] == nil or resource.attributes[\"k8s.pod.name\"] == nil"]
@@ -255,7 +256,7 @@ otelcol.processor.filter "unmatched" {
 }
 
 otelcol.processor.transform "label" {
-  error_mode = "ignore"
+  error_mode = "propagate"
   // target_info carries resource attributes: give it the trusted namespace too.
   metric_statements {
     context    = "resource"
@@ -275,8 +276,8 @@ otelcol.processor.transform "label" {
       "set(attributes[\"loki.resource.labels\"], \"namespace\")",
     ]
   }
-  // Traces go straight to Grafana Cloud, so this is their final stage. Team
-  // LBAC on cp3-traces matches these resource attributes.
+  // Traces bypass the Loki and Mimir relabelling stages. Stamp the trusted
+  // resource attributes here before export to the OTLP gateway.
   trace_statements {
     context = "resource"
     statements = [

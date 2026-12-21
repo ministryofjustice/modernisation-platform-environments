@@ -42,7 +42,7 @@ If rotation fails, follow
 | `grafana-cloud-data-sources.tf` | GitHub and per-account AWS data sources. |
 | `grafana-cloud-cloudwatch.tf` | Pilot CloudWatch role for the Observability Platform account. |
 | `grafana-cloud-cp3-ingest.tf` | Production write policy, encrypted secret and [automatic first issuance](docs/grafana-cloud/overview.md#octo-alloy-first-issuance) for the [OCTO non-live Alloy pilot](../cloud-platform/README.md#octo-non-live-grafana-alloy-pilot). |
-| `grafana-cloud-cp3-access.tf` | Production Loki, Tempo and customer Mimir permissions, GitHub team sync and label-based access control (LBAC) on `cp3-logs`, `cp3-metrics` and `cp3-traces`. Review [source dependencies](docs/grafana-cloud/overview.md#before-approving-production-access-changes) before approval. |
+| `grafana-cloud-cp3-access.tf` | Production GitHub team sync and label-based access control (LBAC) on `cp3-logs` and `cp3-metrics`. All Tempo sources are Admin-only for users. Review [source dependencies](docs/grafana-cloud/overview.md#before-approving-production-access-changes) before approval. |
 | `grafana-cloud-cp3-readers.tf` | Automatic first reader connections after permissions and LBAC checks. Follow the [pre-collection checks](docs/grafana-cloud/overview.md#pre-collection-access-checks) before enabling either signal. |
 | `grafana-cloud-git-sync.tf` | Git Sync of dashboards. |
 | `grafana-cloud-pdc-*.tf` | Private Data Source Connect networks, token rotation and the rotator Lambda. |

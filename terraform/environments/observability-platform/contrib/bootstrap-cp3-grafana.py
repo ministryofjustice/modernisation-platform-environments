@@ -12,7 +12,7 @@ from uuid import uuid4
 
 CLUSTER = "container-platform-octo-nonlive"
 CLAIM = f"/grafana-cloud/ingest/{CLUSTER}/bootstrap"
-READERS = {"cp3-logs": "loki", "cp3-metrics": "prometheus", "cp3-traces": "tempo"}
+READERS = {"cp3-logs": "loki", "cp3-metrics": "prometheus"}
 STACK = "mojobservabilityproduction.grafana.net"
 STAGE = "ALLOY_BOOTSTRAP"
 

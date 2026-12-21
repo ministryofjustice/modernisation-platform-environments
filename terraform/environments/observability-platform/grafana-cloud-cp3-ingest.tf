@@ -20,6 +20,10 @@ resource "grafana_cloud_access_policy" "cp3_ingest" {
   # stops trace ingestion without a CP3 change.
   scopes = ["metrics:write", "logs:write", "traces:write"]
 
+  # The receiver may already be running when OP applies. Verify effective
+  # permissions on every Tempo source before the existing token can write traces.
+  depends_on = [data.http.gc_cp3_access]
+
   realm {
     type       = "stack"
     identifier = grafana_cloud_stack.observability_platform.id

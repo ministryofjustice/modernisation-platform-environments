@@ -1,9 +1,10 @@
 locals {
-  gc_cp3_enabled    = local.environment == "production"
-  gc_cp3_api        = "${trimsuffix(grafana_cloud_stack.observability_platform.url, "/")}/api"
-  gc_cp3_headers    = sensitive({ Authorization = "Bearer ${grafana_cloud_stack_service_account_token.terraform.key}" })
-  gc_cp3_ml_uid     = "grafanacloud-ml-metrics"
-  gc_cp3_mimir_user = tostring(grafana_cloud_stack.observability_platform.prometheus_user_id)
+  gc_cp3_enabled      = local.environment == "production"
+  gc_cp3_api          = "${trimsuffix(grafana_cloud_stack.observability_platform.url, "/")}/api"
+  gc_cp3_headers      = sensitive({ Authorization = "Bearer ${grafana_cloud_stack_service_account_token.terraform.key}" })
+  gc_cp3_ml_uid       = "grafanacloud-ml-metrics"
+  gc_cp3_cloud_traces = "grafanacloud-traces"
+  gc_cp3_mimir_user   = tostring(grafana_cloud_stack.observability_platform.prometheus_user_id)
 
   # Match the explicit CP inventory, not an arbitrary cluster with a similar name.
   gc_cp3_clusters = sort(distinct(flatten([
@@ -17,13 +18,6 @@ locals {
   # see namespace-less node, kubelet, API server and cluster-scoped data.
   gc_cp3_engineering_rule = "{ ${local.gc_cp3_engineering},namespace!=\"grafana-alloy\",is_alloy=\"false\" }"
   gc_cp3_application_rule = "{ ${local.gc_cp3_application},is_alloy=\"false\" }"
-
-  # Traces rules match resource attributes, with at most two conditions and no
-  # negation (TraceQL negation also excludes spans without the attribute).
-  # Alloy marks every span from grafana-alloy is_alloy="true", so for Alloy's
-  # traces these match the rules above.
-  gc_cp3_traces_engineering_rule = "{ resource.${local.gc_cp3_engineering},resource.is_alloy=\"false\" }"
-  gc_cp3_traces_application_rule = "{ resource.cluster=\"container-platform-octo-nonlive\",resource.namespace=\"jake-hello-world-dev\" }"
 
   # Grafana pads the inside of the outer braces. Capture the braces, not the padding.
   gc_cp3_selector_padding = "/(^\\{)\\s+|\\s+(\\}$)/"
@@ -50,17 +44,6 @@ locals {
         cloud-platform-engineers        = [local.gc_cp3_engineering_rule]
         test-webops                     = [local.gc_cp3_application_rule]
         (local.gc_platform_github_team) = ["{ __name__=~\".+\" }"]
-      }
-    }
-    cp3-traces = {
-      type  = "tempo"
-      url   = "${trimsuffix(grafana_cloud_stack.observability_platform.traces_url, "/")}/tempo"
-      user  = tostring(grafana_cloud_stack.observability_platform.traces_user_id)
-      scope = "traces:read"
-      rules = {
-        cloud-platform-engineers        = [local.gc_cp3_traces_engineering_rule]
-        test-webops                     = [local.gc_cp3_traces_application_rule]
-        (local.gc_platform_github_team) = ["{ resource.cluster=~\".+\" }"]
       }
     }
   } : {}
@@ -124,7 +107,7 @@ data "http" "gc_cp3_inventory" {
     }
     postcondition {
       condition = anytrue([
-        for source in jsondecode(self.response_body) : source.type == "tempo" && source.readOnly
+        for source in jsondecode(self.response_body) : source.uid == local.gc_cp3_cloud_traces && source.type == "tempo" && source.readOnly
       ])
       error_message = "Cannot verify the Cloud-provisioned traces source."
     }
@@ -146,9 +129,6 @@ locals {
     }
     if contains(["loki", "prometheus", "tempo"], source.type) && !contains(keys(local.gc_cp3_sources), source.uid)
   } : {}
-  gc_cp3_cloud_traces = local.gc_cp3_enabled ? [
-    for source in jsondecode(data.http.gc_cp3_inventory[0].response_body) : source.uid if source.type == "tempo" && source.readOnly
-  ][0] : null
 }
 
 # The list endpoint omits basicAuthUser. Cloud's default uses an internal NLB,
@@ -186,7 +166,8 @@ data "http" "gc_cp3_prometheus" {
 }
 
 locals {
-  # Every other Loki and Tempo source reads the tenants Alloy writes to.
+  # Tempo LBAC allows only two conditions and ORs separate rules. It cannot
+  # require cluster, namespace and is_alloy together, so restrict every Tempo UID.
   gc_cp3_admin_sources = merge(
     { for uid, source in local.gc_cp3_inventory : uid => source.type if contains(["loki", "tempo"], source.type) },
     { for uid, details in data.http.gc_cp3_prometheus : uid => "prometheus"
@@ -276,28 +257,6 @@ data "http" "gc_cp3_rules" {
   }
 }
 
-# Traces LBAC is public preview and Grafana applies the rules only when the
-# stack has the teamHttpHeadersTempo feature toggle. Without it, a reader with
-# Query would see every trace, so cp3-traces stays Admin-only.
-data "http" "gc_cp3_features" {
-  count = local.gc_cp3_enabled ? 1 : 0
-
-  url             = "${local.gc_cp3_api}/frontend/settings"
-  request_headers = local.gc_cp3_headers
-}
-
-locals {
-  gc_cp3_traces_lbac   = local.gc_cp3_enabled && try(jsondecode(data.http.gc_cp3_features[0].response_body).featureToggles.teamHttpHeadersTempo, false) == true
-  gc_cp3_query_sources = [for uid, source in local.gc_cp3_sources : uid if source.type != "tempo" || local.gc_cp3_traces_lbac]
-}
-
-check "gc_cp3_traces_lbac" {
-  assert {
-    condition     = !local.gc_cp3_enabled || local.gc_cp3_traces_lbac
-    error_message = "Grafana does not report traces LBAC (teamHttpHeadersTempo) on this stack, so cp3-traces stays Admin-only."
-  }
-}
-
 resource "grafana_data_source_permission" "cp3_query" {
   for_each = local.gc_cp3_sources
   provider = grafana.stack
@@ -305,7 +264,7 @@ resource "grafana_data_source_permission" "cp3_query" {
   datasource_uid  = grafana_data_source_config_lbac_rules.cp3[each.key].datasource_uid
   datasource_type = each.value.type
   dynamic "permissions" {
-    for_each = contains(local.gc_cp3_query_sources, each.key) ? local.gc_cp3_readers : {}
+    for_each = local.gc_cp3_readers
     content {
       team_id    = permissions.value.id
       permission = "Query"
@@ -363,7 +322,7 @@ data "http" "gc_cp3_access" {
           for grant in jsondecode(self.response_body) :
           grant.isManaged == true && grant.isInherited == false && grant.permission == "Query" ? tostring(grant.teamId) : "unexpected"
           if try(grant.builtInRole, "") != "Admin" && try(grant.isServiceAccount, false) != true
-        ]) == sort([for team in local.gc_cp3_readers : tostring(team.team_id) if contains(local.gc_cp3_query_sources, each.key)]) &&
+        ]) == sort([for team in local.gc_cp3_readers : tostring(team.team_id) if contains(keys(local.gc_cp3_sources), each.key)]) &&
         # Apps can be absent. Keying by role rejects duplicates; an unknown role fails the lookup.
         alltrue(values({
           for grant in jsondecode(self.response_body) : grant.roleName => (
@@ -382,7 +341,7 @@ data "http" "gc_cp3_access" {
 }
 
 # Plan-time evidence: Grafana app service accounts hold fixed roles outside
-# team LBAC and appear on every source, including cp3-traces. gc_cp3_access
+# team LBAC and can appear even on Admin-only sources. gc_cp3_access
 # enforces the pinned roles after apply; this reports differences on the Cloud
 # traces source before then, without blocking unrelated plans.
 data "http" "gc_cp3_traces_apps" {

@@ -19,7 +19,6 @@ QUERY = [{"teamId": team, "permission": "Query", "isManaged": True, "isInherited
          for team in READERS.values()]
 LOGS = "cp3-logs"
 METRICS = "cp3-metrics"
-TRACES = "cp3-traces"
 USAGE = "grafanacloud-usage"
 CUSTOMER = "grafanacloud-prom"
 ML = "grafanacloud-ml-metrics"
@@ -52,14 +51,7 @@ TEAM_RULES = {
 }
 LOG_RULES = TEAM_RULES | {f"uid-{OP}": ['{ cluster=~".+" }']}
 METRIC_RULES = TEAM_RULES | {f"uid-{OP}": ['{ __name__=~".+" }']}
-# Traces rules: resource attributes, at most two conditions, no negation.
-TRACE_RULES = {
-    f"uid-{ENGINEERS}": ['{ resource.cluster=~"' + "|".join(CLUSTERS) + '",resource.is_alloy="false" }'],
-    f"uid-{APPLICATION}": ['{ resource.cluster="container-platform-octo-nonlive",resource.namespace="jake-hello-world-dev" }'],
-    f"uid-{OP}": ['{ resource.cluster=~".+" }'],
-}
-RULES = {LOGS: LOG_RULES, METRICS: METRIC_RULES, TRACES: TRACE_RULES}
-TEMPO_LBAC = {"featureToggles": {"teamHttpHeadersTempo": True}}
+RULES = {LOGS: LOG_RULES, METRICS: METRIC_RULES}
 EXPECTED_RUNS = {
     "development", "production", "missing_cloud_source", "missing_team_rule", "disconnected_after_update",
     "viewer", "other_source", "inherited", "extra_team", "production_plan", "reconcile", "missing_mimir", "missing_usage",
@@ -67,8 +59,8 @@ EXPECTED_RUNS = {
     "ml_customer_alias", "ml_wrong_endpoint", "ml_wrong_stack", "ml_wrong_name", "ml_changed_flag",
     "missing_metric_rule", "changed_metric_rule", "metrics_disconnected", "prom_viewer", "other_prom",
     "metrics_inherited", "metrics_extra_team",
-    "missing_traces_source", "traces_viewer", "other_traces", "missing_trace_rule", "changed_trace_rule",
-    "traces_disconnected", "traces_extra_team", "traces_toggle_off", "traces_unknown_app",
+    "missing_traces_source", "traces_viewer", "other_traces", "traces_engineers", "traces_application",
+    "traces_inherited", "traces_unknown_app", "traces_unpinned_grant",
     "missing_team", "duplicate_team", "unknown_app", "app_actions_added", "app_actions_removed", "app_permission",
     "app_login", "app_role", "managed_app", "inherited_app", "fixed_role", "duplicate_app",
 }
@@ -108,8 +100,6 @@ locals {
     logs_url = "https://logs.example.invalid"
     prometheus_user_id = 456
     prometheus_remote_endpoint = "https://metrics.example.invalid/api/prom"
-    traces_user_id = 321
-    traces_url = "https://traces.example.invalid/"
   }
 }
 """)
@@ -154,7 +144,6 @@ def scenarios():
         "gc_cp3_inventory[0]": INVENTORY,
         **{f'gc_cp3_prometheus["{uid}"]': value for uid, value in PROM.items()},
         **{f'gc_cp3_access["{uid}"]': admin for uid in ("grafanacloud-logs", "other-logs", "other-prom", CLOUD_TRACES, "other-traces")},
-        "gc_cp3_features[0]": TEMPO_LBAC,
         "gc_cp3_traces_apps[0]": admin,
         f'gc_cp3_access["{CUSTOMER}"]': [*admin, app_grant("grafana-knowledgegraph-datasource")],
     }
@@ -209,7 +198,6 @@ run "production" {}
     connected = INVENTORY + [
         dict(uid=LOGS, type="loki", readOnly=False, url=LOKI_URL),
         dict(uid=METRICS, type="prometheus", readOnly=False, url=MIMIR_URL),
-        dict(uid=TRACES, type="tempo", readOnly=False, url=TRACES_URL + "/tempo"),
     ]
     source += 'run "reconcile" {\n  command = plan\n' + override("gc_cp3_inventory[0]", connected) + '}\n'
     source += 'run "ml_customer_alias" {\n  command = plan\n'
@@ -220,11 +208,6 @@ run "production" {}
     unrelated = "https://other.example.invalid/api/prom"
     # Dropping the marker would expose unmarked and pre-change series.
     changed_metrics = METRIC_RULES | {f"uid-{ENGINEERS}": [METRIC_RULES[f"uid-{ENGINEERS}"][0].replace(',is_alloy="false"', "")]}
-    changed_traces = TRACE_RULES | {f"uid-{ENGINEERS}": [TRACE_RULES[f"uid-{ENGINEERS}"][0].replace(',resource.is_alloy="false"', "")]}
-    # Without the Tempo LBAC toggle, Grafana would not filter traces: the source stays Admin-only.
-    # Check blocks only warn in plans; terraform test reports them as expected failures.
-    source += ('run "traces_toggle_off" {\n  command = plan\n' + override("gc_cp3_features[0]", {"featureToggles": {}})
-               + override(f'gc_cp3_access["{TRACES}"]', admin) + '  expect_failures = [check.gc_cp3_traces_lbac]\n}\n')
     # Plan-time evidence only: an unreviewed app on the Cloud traces source fails the check, not the plan.
     source += ('run "traces_unknown_app" {\n  command = plan\n' + override("gc_cp3_traces_apps[0]", [*admin, app_grant("unreviewed-app")])
                + '  expect_failures = [check.gc_cp3_traces_apps]\n}\n')
@@ -265,13 +248,14 @@ run "production" {}
         ("other_prom", 'gc_cp3_access["other-prom"]', readers),
         ("metrics_inherited", 'gc_cp3_access["cp3-metrics"]', inherited),
         ("metrics_extra_team", 'gc_cp3_access["cp3-metrics"]', unexpected),
-        ("missing_traces_source", "gc_cp3_inventory[0]", [s for s in INVENTORY if s["uid"] != CLOUD_TRACES]),
+        ("missing_traces_source", "gc_cp3_inventory[0]", [s | {"uid": "different-traces"} if s["uid"] == CLOUD_TRACES else s for s in INVENTORY]),
         ("traces_viewer", f'gc_cp3_access["{CLOUD_TRACES}"]', viewer),
         ("other_traces", 'gc_cp3_access["other-traces"]', readers),
-        ("missing_trace_rule", f'gc_cp3_rules["{TRACES}"]', lbac_response({f"uid-{OP}": TRACE_RULES[f"uid-{OP}"]})),
-        ("changed_trace_rule", f'gc_cp3_rules["{TRACES}"]', lbac_response(changed_traces)),
-        ("traces_disconnected", f'gc_cp3_connected["{TRACES}"]', {"secureJsonFields": {}}),
-        ("traces_extra_team", f'gc_cp3_access["{TRACES}"]', unexpected),
+        # Neither team may query any trace, including unmarked Jake spans or mislabelled Alloy spans.
+        ("traces_engineers", f'gc_cp3_access["{CLOUD_TRACES}"]', [*admin, QUERY[0]]),
+        ("traces_application", f'gc_cp3_access["{CLOUD_TRACES}"]', [*admin, QUERY[1]]),
+        ("traces_inherited", f'gc_cp3_access["{CLOUD_TRACES}"]', [*admin, QUERY[0] | {"isInherited": True}]),
+        ("traces_unpinned_grant", f'gc_cp3_access["{CLOUD_TRACES}"]', [*admin, app_grant("unreviewed-app")]),
     ]:
         source += f'run "{name}" {{\n  command = plan\n{override(target, value)}'
         if name in {"unclassified_source", "ml_wrong_endpoint"}:
@@ -307,17 +291,21 @@ def check_state(name, resources):
     admin_only = {"grafanacloud-logs", "other-logs", CUSTOMER, "other-prom", CLOUD_TRACES, "other-traces"}
     assert set(grants) == admin_only | RULES.keys()
     assert not any(grants[uid] for uid in admin_only)
+    assert not any('["cp3-traces"]' in address for address in state)
+    assert not any("traces:read" in v["scopes"] for k, v in state.items() if k.startswith("grafana_cloud_access_policy."))
+    for uid in (CLOUD_TRACES, "other-traces"):
+        assert state[f'grafana_data_source_permission.cp3_admin["{uid}"]']["datasource_type"] == "tempo"
+        assert state[f'data.http.gc_cp3_access["{uid}"]']["url"].endswith(f"/datasources/{uid}?ds_type=tempo")
     for slug, number in TEAMS.items():
         sync = state[f'grafana_team_external_group.cp3["{slug}"]']
         assert sync["groups"] == [f"@ministryofjustice/{slug}"] and sync["team_id"] == f"1:{number}"
     for uid, kind, user, url, scope in [(LOGS, "loki", "123", LOKI_URL, "logs:read"),
-                                        (METRICS, "prometheus", "456", MIMIR_URL, "metrics:read"),
-                                        (TRACES, "tempo", "321", TRACES_URL + "/tempo", "traces:read")]:
+                                        (METRICS, "prometheus", "456", MIMIR_URL, "metrics:read")]:
         assert len(grants[uid]) == 2
         assert {(g["team_id"], g["permission"]) for g in grants[uid]} == {(f"1:{n}", "Query") for n in READERS.values()}
         lbac = state[f'grafana_data_source_config_lbac_rules.cp3["{uid}"]']
         assert lbac["datasource_uid"] == uid and json.loads(lbac["rules"]) == RULES[uid]
-        (check_trace_visibility if uid == TRACES else check_visibility)(json.loads(lbac["rules"]), uid)
+        check_visibility(json.loads(lbac["rules"]), uid)
         source = state[f'grafana_data_source.cp3["{uid}"]']
         assert source["type"] == kind and source["basic_auth_enabled"] and source["basic_auth_username"] == user
         assert source["url"] == url and not source["secure_json_data_encoded"]
@@ -384,45 +372,6 @@ def check_visibility(rules, uid):
     assert not visible([ENGINEERS, APPLICATION], {"__name__": "unrelated_metric"})
 
 
-def check_trace_visibility(rules, uid):
-    """TraceQL: only resource attributes, and a missing attribute never matches."""
-    assert all(len(s[1:-1].split(",")) <= 2 and "!" not in s for selectors in rules.values() for s in selectors), rules
-
-    def visible(teams, attributes):
-        def matches(matcher):
-            key, operator, value = re.fullmatch(r'resource\.(\w+)(=~|=)"([^"]*)"', matcher).groups()
-            if key not in attributes:
-                return False
-            return re.fullmatch(value, attributes[key]) is not None if operator == "=~" else attributes[key] == value
-
-        return any(all(matches(item) for item in selector[1:-1].strip().split(","))
-                   for team in teams for selector in rules[f"uid-{team}"])
-
-    def check(attributes, engineers, application):
-        assert visible([ENGINEERS], attributes) == engineers, (uid, attributes)
-        assert visible([APPLICATION], attributes) == application, (uid, attributes)
-        assert visible([ENGINEERS, APPLICATION], attributes) == (engineers or application), (uid, attributes)
-        op = "cluster" in attributes
-        assert visible([OP], attributes) == op and visible([OP, ENGINEERS], attributes) == (op or engineers), (uid, attributes)
-
-    octo = "container-platform-octo-nonlive"
-    for cluster in CLUSTERS:
-        for namespace in ("jake-hello-world-dev", "jake-hello-world-staging", "kube-system", "monitoring", "default"):
-            # Alloy sets cluster, namespace, pod and is_alloy on every span from the sending pod.
-            attributes = dict(cluster=cluster, namespace=namespace, pod="web", is_alloy="false")
-            mine = cluster == octo and namespace == "jake-hello-world-dev"
-            check(attributes, True, mine)
-            check(attributes | {"cluster": "unrelated"}, False, False)
-            # Alloy never writes these. With two conditions, engineers still need the marker and the
-            # application team its cluster and namespace; neither can rely on both.
-            for marker in ({"is_alloy": "true"}, {"is_alloy": "spoof"}):
-                check(attributes | marker, False, mine)
-            check({k: v for k, v in attributes.items() if k != "is_alloy"}, False, mine)
-        # Alloy marks everything from its own namespace.
-        check(dict(cluster=cluster, namespace="grafana-alloy", pod="alloy-receiver-0", is_alloy="true"), False, False)
-    check(dict(namespace="jake-hello-world-dev", is_alloy="false"), False, False)
-
-
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
@@ -456,10 +405,6 @@ def main():
         print("Added:", ", ".join(creates))
         again, = [e["test_plan"] for e in events if e["type"] == "test_plan" and e["@testrun"] == "reconcile"]
         assert all(c["change"]["actions"] == ["no-op"] for c in again.get("resource_changes", []) if c["mode"] == "managed")
-        off, = [e["test_plan"] for e in events if e["type"] == "test_plan" and e["@testrun"] == "traces_toggle_off"]
-        query = {c["change"]["after"]["datasource_uid"]: c["change"]["after"]["permissions"] for c in off["resource_changes"]
-                 if c["address"].startswith("grafana_data_source_permission.cp3_query")}
-        assert not query[TRACES] and query[LOGS] and query[METRICS], query
         alias, = [e["test_plan"] for e in events if e["type"] == "test_plan" and e["@testrun"] == "ml_customer_alias"]
         assert any(c["address"] == 'grafana_data_source_permission.cp3_admin["grafanacloud-ml-metrics"]'
                    and c["change"]["actions"] == ["create"] for c in alias["resource_changes"])

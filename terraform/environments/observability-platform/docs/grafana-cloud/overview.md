@@ -85,7 +85,6 @@ before approval. No CP3 bootstrap runs in development.
 | `container-platform-octo-nonlive-alloy-bootstrap` | `metrics:write`, `logs:write`, `traces:write` for this stack. Adding a scope updates the policy in place; the existing token follows it. After KMS and secret permissions, the writer goes via stdin to Secrets Manager as the raw `SecretString` of `grafana-cloud/ingest/container-platform-octo-nonlive`. Only the OCTO non-live Alloy role gets cross-account access. | `/grafana-cloud/ingest/container-platform-octo-nonlive/bootstrap` |
 | `mojobservabilityproduction-cp3-logs-bootstrap` | `logs:read` only on `cp3-logs` | `/grafana-cloud/loki/cp3-logs/bootstrap` |
 | `mojobservabilityproduction-cp3-metrics-bootstrap` | `metrics:read` only on `cp3-metrics` | `/grafana-cloud/prometheus/cp3-metrics/bootstrap` |
-| `mojobservabilityproduction-cp3-traces-bootstrap` | `traces:read` only on `cp3-traces` | `/grafana-cloud/tempo/cp3-traces/bootstrap` |
 
 The readers have **no** Cloud access policy label filters (they override
 team LBAC). Separate tokens limit exposure to one signal and allow independent
@@ -93,7 +92,7 @@ recovery and renewal. Only after each source's permissions and rules pass
 read-back does the helper set each basic auth password by version-checked
 HTTPS PUT. Neither source needs a manually copied first credential.
 
-The four creation-only `terraform_data` provisioners run
+The three creation-only `terraform_data` provisioners run
 `contrib/bootstrap-cp3-grafana.py` independently. From `github-actions-apply`
 each assumes `MemberInfrastructureAccess` with a restricted 15-minute session,
 reads the existing `grafana-cloud/terraform-access-policy-token` and uses
@@ -116,8 +115,8 @@ Successful provisioner output may be suppressed. Do not print credentials or
 enable verbose traces. Check **metadata only**: Secrets Manager must show
 `AWSCURRENT`, no `ALLOY_BOOTSTRAP` stage, and the `prometheus_user_id` and
 `logs_user_id` tags. On production Grafana, `GET /api/datasources/uid/<uid>`
-must show `secureJsonFields.basicAuthPassword=true` for `cp3-logs`,
-`cp3-metrics` and `cp3-traces`. Existing current or
+must show `secureJsonFields.basicAuthPassword=true` for `cp3-logs` and
+`cp3-metrics`. Existing current or
 connected targets are not overwritten. A true flag does not prove working
 authentication. A later Terraform source update that disconnects the reader
 fails its metadata check rather than reissuing.
@@ -145,7 +144,7 @@ body, identifies the recovery path:
 
 **Rotation is separate follow-up work.** Neither ongoing reader rotation nor
 Lambda rotation for ingestion is enabled. The PDC rotator manages neither.
-All four tokens expire 30 days after issue even if activation is delayed. OP must
+All three tokens expire 30 days after issue even if activation is delayed. OP must
 renew before expiry on the same policies with distinct names. Securely
 update the writer's raw secret and restart Alloy if enabled; update the
 readers' secure passwords outside Terraform state. Verify writes and repeat
@@ -161,7 +160,7 @@ The repository is not a complete inventory of hosted resources.
 | Source | Treatment and dependency |
 | --- | --- |
 | Cloud-provisioned Loki and any other Loki UID except `cp3-logs` | Admin-only for users. Existing non-Admin users lose access to these UIDs. |
-| Cloud-provisioned traces and any other Tempo UID except `cp3-traces` | Admin-only for users: CP3 traces share the stack's Tempo tenant. Existing non-Admin users lose access to these UIDs. The plan fails if no read-only Cloud traces source exists. |
+| `grafanacloud-traces` and every other Tempo UID | Admin-only for users: CP3 traces share the stack's Tempo tenant. Existing non-Admin users lose access to these UIDs. The plan requires the read-only `grafanacloud-traces` source. |
 | `grafanacloud-prom` and any customer Mimir aliases except `cp3-metrics` | Admin-only for users. The authenticated `prometheus_user_id` identifies customer sources regardless of URL. The read-only default uses a London internal NLB rather than the public `prometheus_remote_endpoint`. Record URLs as evidence, not as customer identity. Plan addresses enumerate protected UIDs. |
 | `grafanacloud-usage` | Separate Cloud usage metrics. The [PDC rotator](pdc-token-rotation.md#manual-credentials-after-apply) needs its existing Query grant for `grafanacloud_grafana_pdc_connected_agents`. Do not manage its permissions here. Require the read-only Cloud UID and name, Grafana Cloud HTTPS endpoint, basic auth and a distinct numeric tenant. |
 | `grafanacloud-ml-metrics` | The editable (`readOnly=false`) forecasting proxy uses the regional `/machine-learning/predict` endpoint and stack ID, not the customer Mimir tenant. Preserve grants only for the verified UID, name, flag, proxy, endpoint and identity. A confirmed customer alias is restricted even with this UID. |
@@ -175,8 +174,8 @@ can still query usage and that the usage source cannot return CP3 canaries.
 
 **Grafana-managed apps bypass team LBAC.** Ten app service accounts have
 fixed roles that can query CP3 and Admin-only sources without team filtering.
-They appear on every source, including `cp3-traces` and the Cloud traces
-source. Before apply, the `gc_cp3_traces_apps` check warns in the plan if the
+These grants can appear even on the Cloud traces source.
+Before apply, the `gc_cp3_traces_apps` check warns in the plan if the
 Cloud traces source shows any app grant other than the pinned set, naming the
 roles; after apply, the access check enforces the pinned set on every Tempo
 source as on Loki and Mimir.
@@ -213,14 +212,14 @@ No pilot grant goes to `cloud-platform`, `container-platform-aws` or
 `container-platform` by virtue of membership.
 
 Terraform removes default Viewer, Editor, team and individual grants from
-**every other Loki, Tempo and customer Mimir source**, including Cloud-provisioned
+**every Tempo source and all other Loki and customer Mimir sources**, including Cloud-provisioned
 sources, which remain unrestricted Admin fallbacks. The inventory must include
 the read-only Cloud sources and separate usage tenant and be below the API's
 5,000-result default limit. Reconcile and recheck on inventory changes;
 this is not continuous enforcement. An unexpected effective grant fails
 the access check; a failed apply does not roll back permissions automatically.
 
-The dedicated `cp3-logs`, `cp3-metrics` and `cp3-traces` sources start without passwords.
+The dedicated `cp3-logs` and `cp3-metrics` sources start without passwords.
 Their only explicit
 Query grants are the two non-Admin reader teams, **after** checking the exact
 LBAC rules: a user with Query but no matching team rule could read everything.
@@ -240,41 +239,29 @@ stage and removes supplied copies, so the marker is what admits namespace-less
 node, kubelet, cluster-scoped KSM and event data to engineers, as well as API
 server (`namespace="default"`) and Envoy Gateway (`envoy-gateway-system`) data.
 `test-webops` sees only its namespace: its containers' cAdvisor and probe
-metrics, PVC volume stats, KSM, events, application metrics and OTLP data its
-pods push. It does not see Envoy metrics for its routes. Metrics
+metrics, PVC volume stats, KSM, events, application metrics and OTLP logs
+and metrics its pods push. It does not see traces or Envoy metrics for its routes. Metrics
 collected before the marker was introduced lack `is_alloy` and are visible to
 OP only. The OP and CP roots apply independently: if these rules apply before
 Alloy stamps the marker, non-OP access fails closed until it does.
 Only trusted collectors should be able to write these labels.
 
-`cp3-traces` (Tempo, `traces_url` + `/tempo`, the stack's traces user ID) uses
-[traces LBAC](https://grafana.com/docs/grafana/latest/administration/data-source-management/teamlbac/configure-teamlbac-for-tempo/),
-which is **public preview** for Grafana Cloud Traces. Its rules may use only
-resource attributes, at most two conditions per rule, and should avoid
-negation, which in TraceQL also excludes spans without the attribute. Alloy
-sets `cluster`, `namespace`, `pod` and `is_alloy` as resource attributes on
-every span, from the sending pod's connection:
+**Traces are Admin-only for users.** Alloy sets `cluster`, `namespace`, `pod`
+and `is_alloy` as trusted resource attributes. However, Grafana Cloud's
+[Tempo LBAC](https://grafana.com/docs/grafana/latest/administration/data-source-management/teamlbac/configure-teamlbac-for-tempo/)
+allows only two conditions per rule and combines separate rules with OR.
+Both teams need cluster, namespace **and** `is_alloy` together. Dropping
+the marker would expose unmarked Jake spans to `test-webops`; dropping the
+namespace check would expose `grafana-alloy` spans marked false to engineers.
+The [Grafana provider](https://github.com/grafana/terraform-provider-grafana/blob/v4.57.0/internal/resources/grafana/resource_data_source_config_lbac_rules.go)
+forwards rule strings by data source UID and cannot add a third condition.
+Cloud access policy label filters do not apply to traces either.
 
-| Team | `cp3-traces` rule |
-| --- | --- |
-| `observability-platform` | `{ resource.cluster=~".+" }` |
-| `cloud-platform-engineers` | `{ resource.cluster=~"<12 CP clusters>",resource.is_alloy="false" }` |
-| `test-webops` | `{ resource.cluster="container-platform-octo-nonlive",resource.namespace="jake-hello-world-dev" }` |
-
-Because Alloy marks every span from `grafana-alloy` `is_alloy="true"`, these
-admit exactly what the logs and metrics rules admit for Alloy's traces. They
-differ only for spans Alloy never writes: the engineers' rule does not
-separately exclude `grafana-alloy` marked false, and the application rule does
-not require the marker. Trace-by-ID lookups keep non-matching spans in a trace
-with their attributes redacted (Grafana's default mode).
-
-Grafana enforces traces LBAC only when the stack has the
-`teamHttpHeadersTempo` feature toggle (experimental in Grafana OSS). Terraform
-reads `/api/frontend/settings` at plan time and grants the reader teams Query
-on `cp3-traces` only if it reports the toggle; otherwise the source stays
-Admin-only and the `gc_cp3_traces_lbac` check warns in the plan. The traces
-canary checks below must still prove enforcement before any application sends
-traces.
+Terraform creates no `cp3-traces` source or reader credential. OP Admins use
+`grafanacloud-traces`. The writer policy update waits for `gc_cp3_access` to
+verify effective permissions, including the pinned app roles, before granting
+`traces:write`. If the collector rolls out first, trace writes are denied
+until that scope is in place.
 
 [Grafana Cloud team LBAC](https://grafana.com/docs/grafana/latest/administration/data-source-management/teamlbac/)
 is generally available for Loki and [Prometheus on Mimir](https://grafana.com/docs/grafana/latest/administration/data-source-management/teamlbac/configure-teamlbac-for-prometheus/)
@@ -288,7 +275,7 @@ API compatibility and restrictions on read-only sources in production.
 
 **Mandatory, pending an authorised production apply.** Keep Alloy off.
 OP must verify every Loki, Tempo and Prometheus UID, permissions, team
-membership, all three sets of rules and all four credential metadata checks
+membership, both sets of rules and all three credential metadata checks
 above. Include
 default and newly added sources; resolve any unexpected direct, inherited
 or wildcard grants. Check for non-Admin access beyond the two reader teams
@@ -309,27 +296,28 @@ and reviewed Grafana app accounts.
    with `is_alloy="false"` and no tenant labels. Include namespace-less
    samples missing the marker and an unrelated cluster as negative controls.
    Use test-only object names and agree a window that avoids affecting alerts.
-   For traces, send canary spans whose resource attributes repeat those cases,
-   including a span without `is_alloy`, with a unique `resource.canary_run`.
+   For traces, send canary spans with a unique `resource.canary_run`. Include
+   a normal application span, an unmarked `jake-hello-world-dev` span and a
+   `grafana-alloy` span with `is_alloy="false"`.
 2. Establish the full positive set as OP first. With fresh sign-ins and
    independently verified memberships, use Explore on `cp3-logs` with
    `{service_name="op-access-canary"} |= "<run-id>"` and `cp3-metrics` with
-   `{canary_run="<run-id>"}`, and `cp3-traces` with
-   `{ resource.canary_run="<run-id>" }`, plus narrower queries for each denied
-   namespace. Check **every** other Loki, Tempo and Prometheus UID as well, including absence
+   `{canary_run="<run-id>"}`, plus narrower queries for each denied namespace.
+   On `grafanacloud-traces`, check `{ resource.canary_run="<run-id>" }` and
+   trace-by-ID lookups. Both reader teams must have **no Query** on any Tempo
+   source, including for their own pods. Check **every** other Loki, Tempo and Prometheus UID as well, including absence
    of CP3 canaries and derived series on the usage and ML sources, not
    just whether the source is listed. A failed write or an empty time range
    is not proof of denial.
 
-| Test identity | Expected on `cp3-logs`, `cp3-metrics` and `cp3-traces` | All other Loki, Tempo and customer Mimir sources |
+| Test identity | Expected on `cp3-logs` and `cp3-metrics` | All Tempo sources and other Loki and customer Mimir sources |
 | --- | --- | --- |
 | `test-webops` only | Only `jake-hello-world-dev` on `container-platform-octo-nonlive` marked `is_alloy="false"`; no staging, system, monitoring, Alloy, namespace-less node, API server or PV data, unmarked data or other cluster | No Query |
 | `cloud-platform-engineers` only | Application, Kubernetes and monitoring on all configured CP clusters, live and non-live, including namespace-less node, API server and PV data marked `is_alloy="false"`; no Alloy, unmarked data or unrelated controls | No Query |
 | OP Admin, then OP Admin also in `cloud-platform-engineers` | All canaries including Alloy and controls for both identities | Unrestricted, including the default source |
 | Unrelated Viewer, Editor or ungranted team | No Query | No Query |
 
-If `cp3-traces` stays Admin-only because the toggle is absent, `test-webops`
-and engineers expect **No Query** on it. Record the reviewed revision, all three signals, inventory, time window, expected
+Record the reviewed revision, all three signals, inventory, time window, expected
 and actual results without log contents or credentials in an OP-approved issue or PR.
 If any result differs, contain access and leave collection off. Otherwise
 follow the [OCTO activation procedure](../../../cloud-platform/README.md#before-enabling-either-signal).

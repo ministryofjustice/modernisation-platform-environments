@@ -25,7 +25,6 @@ READER = "synthetic-loki-reader-credential"
 READERS = {
     "cp3-logs": ("loki", "123", "https://logs.example.invalid"),
     "cp3-metrics": ("prometheus", "456", "https://metrics.example.invalid/api/prom"),
-    "cp3-traces": ("tempo", "321", "https://traces.example.invalid/tempo"),
 }
 
 

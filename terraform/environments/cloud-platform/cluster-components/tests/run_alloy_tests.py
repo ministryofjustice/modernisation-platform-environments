@@ -6,6 +6,7 @@ reader, credentials, endpoint addresses and intervals are substituted.
 """
 
 import base64
+from contextlib import ExitStack
 from datetime import datetime, timezone
 import gzip
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -19,7 +20,7 @@ import subprocess
 import tempfile
 from threading import Thread
 import time
-from urllib.error import HTTPError
+from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 from run_alloy_plan_tests import Planner
@@ -167,6 +168,9 @@ class Server:
                 pass
 
         class Quiet(ThreadingHTTPServer):
+            # All seven collectors fetch namespaces concurrently on startup.
+            request_queue_size = 32
+
             def handle_error(self, *_):
                 pass  # Rejected TLS handshakes and closed watches are expected.
 
@@ -306,15 +310,19 @@ class Collector:
         assert "https://" not in code and "/var/run" not in code and "/run/grafana" not in code, self.name
         path = self.directory / "config.alloy"
         path.write_text(config + '\nlogging { format = "json" }\nloki.echo "sink" {}\nprometheus.echo "sink" {}\n')
-        self.process = subprocess.Popen(
-            ["alloy", "run", "--disable-reporting", f"--server.http.listen-addr={self.address}",
-             f"--storage.path={self.directory / 'data'}", "--stability.level=public-preview", path],
-            cwd=self.directory, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-            env=os.environ | {"K8S_NODE_NAME": NODE, "HOSTNAME": NODE} | self.env)
+        # Do not block a collector on a full stdout pipe while the receivers are being exercised.
+        self.output = self.directory / "alloy.log"
+        with self.output.open("w") as output:
+            self.process = subprocess.Popen(
+                ["alloy", "run", "--disable-reporting", f"--server.http.listen-addr={self.address}",
+                 f"--storage.path={self.directory / 'data'}", "--stability.level=public-preview", path],
+                cwd=self.directory, stdout=output, stderr=subprocess.STDOUT,
+                env=os.environ | {"K8S_NODE_NAME": NODE, "HOSTNAME": NODE} | self.env)
 
     def stop(self):
         self.process.terminate()
-        output, _ = self.process.communicate(timeout=20)
+        self.process.wait(timeout=20)
+        output = self.output.read_text()
         assert self.process.returncode in (0, -15), output[-4000:]
         records = [json.loads(line) for line in output.splitlines() if line.startswith("{")]
         errors = [r for r in records if r.get("level") == "error" and "rogue" not in json.dumps(r)]
@@ -323,7 +331,6 @@ class Collector:
                         for line in r["metrics"].splitlines() if line and not line.startswith("#")]
         self.errors = errors
         self.warnings = [r for r in records if r.get("level") == "warn"]
-        return self
 
 
 def parse(line):
@@ -362,9 +369,11 @@ def otlp_payloads():
         "timeUnixNano": now, "body": {"stringValue": "otlp log"}, "severityText": "INFO",
         "attributes": [{"key": "loki.attribute.labels", "value": {"stringValue": "owner"}},
                        {"key": "owner", "value": {"stringValue": "spoof"}}]}]}]}]}
-    span_spoof = {"namespace": "spoof", "cluster": "spoof", "pod": "spoof", "is_alloy": "false", "k8s.namespace.name": "spoof"}
+    span_spoof = dict.fromkeys([*ACCESS, "pod", "k8s.namespace.name"], "spoof")
+    scope = {"name": "test", "attributes": [{"key": k, "value": {"stringValue": v}} for k, v in span_spoof.items()]}
     traces = {"resourceSpans": [{"resource": {"attributes": spoof + [{"key": k, "value": {"stringValue": "spoof"}} for k in (
-        "k8s.cluster.name", "k8s_cluster_name", "pod", "business_unit")]}, "scopeSpans": [{"scope": {"name": "test"}, "spans": [{
+        "k8s.cluster.name", "k8s_cluster_name", "pod", "business_unit", "product", "environment", "is_production")]},
+        "scopeSpans": [{"scope": scope, "spans": [{
             "traceId": "5b8efff798038103d269b633813fc60c", "spanId": "eee19b7ec3c1b174", "name": "GET /", "kind": 2,
             "startTimeUnixNano": now, "endTimeUnixNano": now,
             "attributes": [{"key": k, "value": {"stringValue": v}} for k, v in (span_spoof | {"http.route": "/"}).items()],
@@ -487,22 +496,27 @@ def run(directory, configs, servers):
     # As written by the credential init container: aws --output text ends with a newline.
     (directory / "otlp-token").write_text(TOKEN + "\n")
     collectors, receiver_ports = build(directory, configs, servers)
-    for collector in collectors:
-        collector.substitute(servers, directory)
-    metrics, logs, traces = otlp_payloads()
-    deadline = time.time() + 20
-    while time.time() < deadline:
-        time.sleep(2)
-        for _, http in receiver_ports.values():
-            try:
-                otlp(http, "/v1/metrics", metrics)
-                otlp(http, "/v1/logs", logs)
-                otlp(http, "/v1/traces", traces)
-            except HTTPError:
-                raise
-            except OSError:
-                pass  # Not listening yet.
-    return {collector.name: collector.stop() for collector in collectors}
+    with ExitStack() as stack:
+        for collector in collectors:
+            collector.substitute(servers, directory)
+            stack.callback(collector.stop)
+        metrics, logs, traces = otlp_payloads()
+        accepted = set()
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            time.sleep(2)
+            for name, (_, http) in receiver_ports.items():
+                try:
+                    otlp(http, "/v1/metrics", metrics)
+                    otlp(http, "/v1/logs", logs)
+                    otlp(http, "/v1/traces", traces)
+                    accepted.add(name)
+                except URLError as error:
+                    if name in accepted or not isinstance(error.reason, ConnectionRefusedError):
+                        raise
+        # An unreachable receiver is not evidence that unmatched spans were dropped.
+        assert accepted == receiver_ports.keys(), receiver_ports.keys() - accepted
+    return {collector.name: collector for collector in collectors}
 
 
 def main():

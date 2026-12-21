@@ -84,6 +84,7 @@ Mimir and Loki receive at least what ADOT sends to AMP and Fluent Bit sends to
 OpenSearch for this cluster, plus Kubernetes events, probe results, Envoy
 Gateway metrics, in-cluster OTLP, Alloy telemetry and structured pod context.
 Grafana Cloud Traces receives OTLP traces pushed by in-cluster pods.
+Only Grafana Admins have user access to traces.
 
 #### How it is built
 
@@ -184,7 +185,8 @@ processor keeps attributes a client supplies, and the feature identifies pods
 from client-supplied attributes. Instead Alloy:
 
 1. deletes every client-supplied `k8s.*`, `loki.*` hint and access attribute,
-   from resources, data points, log records, spans and span events;
+   from resources, data points, log records, trace instrumentation scopes,
+   spans and span events;
 2. identifies the sending pod only from the connection's source IP;
 3. drops anything that does not match a pod;
 4. sets `namespace` from the matched pod, and `pod` on metrics and traces.
@@ -267,8 +269,9 @@ Before that, it removes any supplied `cluster`, `k8s_cluster_name`,
 
 Traces carry the same values as resource attributes, set in the receiver's
 final stage: `cluster`, `k8s.cluster.name`, `namespace`, `pod` and `is_alloy`.
-They have no tenant attributes. Grafana's traces LBAC can only match resource
-attributes.
+They have no tenant attributes. [Tempo team rules](../observability-platform/docs/grafana-cloud/overview.md#production-loki-mimir-and-tempo-visibility)
+cannot require cluster, namespace and marker together. Neither reader team
+gets Query on Tempo, even for its own pods.
 
 Neither log contents, pod labels, annotations, OTLP attributes nor application
 labels confer access. Job labels can be chosen by applications, so do not use
@@ -292,10 +295,9 @@ source. Collectors request 850m CPU and 1.9Gi memory in total on one node, plus
 1. Leave **both off** through the [OP production bootstrap](../observability-platform/docs/grafana-cloud/overview.md#octo-alloy-first-issuance).
    OP must confirm the writer and both readers are current and complete the
    [mandatory Grafana access checks](../observability-platform/docs/grafana-cloud/overview.md#pre-collection-access-checks)
-   for **both Loki and Mimir** using controlled, non-sensitive canaries
-   before any cluster data flows. Loki permissions do not protect Mimir.
-   Before any application sends traces, OP must complete the same checks on
-   `cp3-traces` and the Cloud traces source.
+   for **Loki, Mimir and Tempo** using controlled, non-sensitive canaries
+   before any cluster data flows. Check that `grafanacloud-traces` and all
+   other Tempo sources are Admin-only for users and review Grafana app grants.
    No evidence or any unexpected access means **stop**.
 2. Confirm the Kubernetes context and check the tenant metadata with
    `kubectl get ns jake-hello-world-dev jake-hello-world-staging --show-labels`.
@@ -323,7 +325,7 @@ source. Collectors request 850m CPU and 1.9Gi memory in total on one node, plus
    evidence URL (GitHub issue or PR in `ministryofjustice/observability-platform`
    or `ministryofjustice/modernisation-platform-environments`, optionally an
    `#issuecomment-<number>`). Terraform checks the URL format, not the evidence:
-   reviewers must confirm the checks cover both signals and still apply.
+   reviewers must confirm the checks cover all three signals and still apply.
    Enable `pod_logs`, `pod_metrics` or both, and apply `cluster-components`.
    Changes are expected only in OCTO non-live.
 
@@ -367,7 +369,7 @@ Check that cluster-scoped KSM series have no namespace or tenant labels, that
 an empty Deployment's namespace has its metadata and that everything from
 `grafana-alloy` is `is_alloy="true"`. Check the Kubernetes Monitoring app in
 Grafana Cloud recognises the cluster. When an application sends traces, check
-as OP on `cp3-traces` that
+as an OP Admin on `grafanacloud-traces` that
 `{ resource.cluster="container-platform-octo-nonlive" } | count() > 0` finds
 them with the sending pod's `resource.namespace` and `resource.is_alloy`.
 
