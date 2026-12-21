@@ -62,8 +62,8 @@ resource "aws_cloudformation_stack" "distributed_load_testing" {
     DeployMCPServer = "No"
   }
 
-  # CloudFormation rejects empty tag values, such as the blank slack-channel tag.
-  tags = { for k, v in local.tags : k => v if v != "" }
+  # CloudFormation rejects empty tag values, and blank default_tags (slack-channel) are sent even if filtered out.
+  tags = { for k, v in local.tags : k => (v == "" ? "none" : tostring(v)) }
 
   timeouts {
     create = "60m"
