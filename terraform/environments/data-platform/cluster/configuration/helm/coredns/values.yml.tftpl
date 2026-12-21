@@ -1,4 +1,9 @@
 ---
+%{ if image_tag != null ~}
+image:
+  tag: "${image_tag}"
+
+%{ endif ~}
 replicaCount: 2
 
 service:
