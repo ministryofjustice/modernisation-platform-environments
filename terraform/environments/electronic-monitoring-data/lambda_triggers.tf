@@ -1239,14 +1239,14 @@ module "daily_cadt_eventbridge" {
   create_bus = false
 
   rules = {
-    crons = {
+    trigger_cadt = {
       description         = "Every morning at 3am"
       schedule_expression = "cron(0 3 * * ? *)"
     }
   }
 
   targets = {
-    crons = [
+    trigger_cadt = [
       {
         name  = "trigger-cadt-lambda"
         arn   = module.trigger_cadt_daily_run.lambda_function_arn
@@ -1274,7 +1274,7 @@ module "count_files_eventbridge" {
   create_bus = false
 
   rules = {
-    crons = {
+    trigger_file_count = {
       description         = "Every morning at 6am"
       schedule_expression = "cron(0 6 * * ? *)"
     }
@@ -1282,7 +1282,7 @@ module "count_files_eventbridge" {
   role_name = "${each.value.supplier}${each.value.feed}EventbridgeRole"
 
   targets = {
-    crons = [
+    trigger_file_count = [
       {
         name  = "count-daily-files-lambda"
         arn   = module.count_daily_files.lambda_function_arn
