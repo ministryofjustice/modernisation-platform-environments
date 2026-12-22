@@ -8,6 +8,9 @@ variable "tenants" {
       # Opt in, for accounts with private data sources. Must match the tenant module's
       # grafana_cloud.pdc_agent.enabled in the account.
       pdc_enabled = optional(bool, false)
+      # Opt in: creates a metrics:write token and secret for the account's CloudWatch metric stream. Must
+      # match the tenant module's grafana_cloud.metric_streams.enabled in the account.
+      metric_streams_enabled = optional(bool, false)
       # Other tenants whose teams can also query the account's data
       shared_with_tenants = optional(list(string), [])
       cloudwatch = optional(object({
