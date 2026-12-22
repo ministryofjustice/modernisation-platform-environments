@@ -468,7 +468,8 @@ locals {
         tags = merge(local.ec2_instances.web.tags, {
           ami                 = "pp-csr-w-2-b"
           description         = "Web Server Region 1 and 2"
-          instance-scheduling = "skip-scheduling"
+          instance-scheduling = "skip-scheduing"
+          "Patch Group"       = "patchgroup1"
           pre-migration       = "PPCWW00002"
         })
       })
@@ -942,6 +943,10 @@ locals {
       OracleLinuxPatchGroup1Baseline = merge(module.baseline_presets.ssm_patch_baselines["OracleLinuxPatchGroup1Baseline"], {
         rule1_approve_after_days = null
         rule1_approve_until_date = "2026-11-04"
+      })
+      WindowsPatchGroup1Baseline = merge(module.baseline_presets.ssm_patch_baselines["WindowsPatchGroup1Baseline"], {
+        rule1_approve_after_days = null
+        rule1_approve_until_date = "2026-12-22"
       })
     }
   }
