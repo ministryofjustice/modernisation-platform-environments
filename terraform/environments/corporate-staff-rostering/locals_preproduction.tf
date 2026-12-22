@@ -468,7 +468,7 @@ locals {
         tags = merge(local.ec2_instances.web.tags, {
           ami                 = "pp-csr-w-2-b"
           description         = "Web Server Region 1 and 2"
-          instance-scheduling = "skip-scheduing"
+          instance-scheduling = "skip-scheduling"
           "Patch Group"       = "patchgroup1"
           pre-migration       = "PPCWW00002"
         })
