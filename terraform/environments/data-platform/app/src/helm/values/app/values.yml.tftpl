@@ -75,8 +75,10 @@ app:
           key: ai-gateway-master-key
     - name: GOOGLE_ANALYTICS_ID
       value: ${app_google_analytics_id}
-    - name: FEATURE_AI_GATEWAY_COSTS
-      value: "${app_feature_ai_gateway_costs}"
+    - name: FEATURE_MODEL_DEPRECATION_EMAILS
+      value: "${app_feature_model_deprecation_emails}"
+    - name: FEATURE_BETA_BANNER
+      value: "${app_feature_beta_banner}"
     - name: NOTIFY_API_KEY
       valueFrom:
         secretKeyRef:

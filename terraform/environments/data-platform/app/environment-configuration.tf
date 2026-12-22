@@ -6,7 +6,8 @@ locals {
     development = {
       app_hostname                 = "development.data-platform.service.justice.gov.uk"
       app_google_analytics_id      = "G-2SDQPC682J"
-      app_feature_ai_gateway_costs = "true"
+      app_feature_model_deprecation_emails = "true"
+      app_feature_beta_banner = "true"
       app_e2e_auth_enabled         = "false"
       app_ingress_allowlist = [
         # VPN
@@ -29,7 +30,8 @@ locals {
     test = {
       app_hostname                 = "test.data-platform.service.justice.gov.uk"
       app_google_analytics_id      = "G-L4KMR1DY8G"
-      app_feature_ai_gateway_costs = "true"
+      app_feature_model_deprecation_emails = "true"
+      app_feature_beta_banner = "true"
       app_e2e_auth_enabled         = "true"
       app_ingress_allowlist = [
         # VPN
@@ -54,7 +56,8 @@ locals {
     preproduction = {
       app_hostname                 = "preproduction.data-platform.service.justice.gov.uk"
       app_google_analytics_id      = "G-LQW8L51Z8E"
-      app_feature_ai_gateway_costs = "true"
+      app_feature_model_deprecation_emails = "true"
+      app_feature_beta_banner = "true"
       app_e2e_auth_enabled         = "true"
       app_ingress_allowlist = [
         # VPN
@@ -79,7 +82,8 @@ locals {
     production = {
       app_hostname                 = "data-platform.service.justice.gov.uk"
       app_google_analytics_id      = "G-KWQSR1Q3VN"
-      app_feature_ai_gateway_costs = "true"
+      app_feature_model_deprecation_emails = "false"
+      app_feature_beta_banner = "false"
       app_e2e_auth_enabled         = "false"
       app_ingress_allowlist = [
         # VPN
