@@ -124,8 +124,8 @@ data "aws_iam_policy_document" "oracledb_backup_bucket_access" {
       "s3:List*"
     ]
     resources = [
-      "arn:aws:s3:::eu-west-2-${var.environment_config.migration_environment_full_name}-oracledb-backups",
-      "arn:aws:s3:::eu-west-2-${var.environment_config.migration_environment_full_name}-oracledb-backups/*"
+      "arn:aws:s3:::eu-west-2-${var.environment_config.migration_environment_full_name == "del-training" ? "dt-training" : var.environment_config.migration_environment_full_name}-oracledb-backups",
+      "arn:aws:s3:::eu-west-2-${var.environment_config.migration_environment_full_name == "del-training" ? "dt-training" : var.environment_config.migration_environment_full_name}-oracledb-backups/*"
     ]
   }
 
