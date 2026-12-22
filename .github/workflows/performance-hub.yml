@@ -34,7 +34,8 @@ permissions:
 jobs:
   strategy:
     uses: ./.github/workflows/reusable_terraform_components_strategy.yml
-    if: inputs.action != 'destroy'
+    # Draft PRs must not trigger the development Terraform apply.
+    if: inputs.action != 'destroy' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     with:
       application: "${{ github.workflow }}"
 

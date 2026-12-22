@@ -27,6 +27,12 @@ Preprod: [https://staging.hmpps-performance-hub.service.justice.gov.uk/](https:/
 
 Office hours, usually 8am-5pm on working days
 
+### **Temporary incident containment:**
+
+The application Auto Scaling groups in development, preproduction and production have their capacity set to zero, with launch and scheduled actions suspended. Restore these settings only when the incident team agrees.
+
+The bastion Auto Scaling group is managed separately by a shared module. Its manual containment settings must be preserved and its Terraform plan reviewed before applying changes.
+
 ### **Incident contact details:**
 
 Email: `performance-hub@digital.justice.gov.uk` or `hubusers@justice.gov.uk`
