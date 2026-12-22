@@ -68,7 +68,6 @@ jobs:
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
       ENVIRONMENT_MANAGEMENT: ${{ needs.fetch-secrets.outputs.environment_management }}
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT: ${{ needs.fetch-secrets.outputs.github_ci_user_environments_repo_pat }}
-      MP_GITHUB_APP_CLIENT_ID: ${{ needs.fetch-secrets.outputs.mp_github_app_client_id }}
       MP_GITHUB_APP_PRIVATE_KEY: ${{ needs.fetch-secrets.outputs.mp_github_app_private_key }}
 
   terraform-main:
@@ -90,5 +89,4 @@ jobs:
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
       ENVIRONMENT_MANAGEMENT: ${{ needs.fetch-secrets.outputs.environment_management }}
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT: ${{ needs.fetch-secrets.outputs.github_ci_user_environments_repo_pat }}
-      MP_GITHUB_APP_CLIENT_ID: ${{ needs.fetch-secrets.outputs.mp_github_app_client_id }}
       MP_GITHUB_APP_PRIVATE_KEY: ${{ needs.fetch-secrets.outputs.mp_github_app_private_key }}

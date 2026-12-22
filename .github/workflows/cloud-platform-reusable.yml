@@ -41,9 +41,6 @@ on:
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT:
         required: false
         description: "Optional: pre-fetched github_ci_user_environments_repo_pat secret, passed down to skip re-fetching in each component's plan/apply workflow."
-      MP_GITHUB_APP_CLIENT_ID:
-        required: false
-        description: "Optional: pre-fetched encrypted GitHub App client ID."
       MP_GITHUB_APP_PRIVATE_KEY:
         required: false
         description: "Optional: pre-fetched encrypted GitHub App private key."
@@ -85,7 +82,6 @@ jobs:
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
       ENVIRONMENT_MANAGEMENT: ${{ secrets.ENVIRONMENT_MANAGEMENT }}
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT: ${{ secrets.GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT }}
-      MP_GITHUB_APP_CLIENT_ID: ${{ secrets.MP_GITHUB_APP_CLIENT_ID }}
       MP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.MP_GITHUB_APP_PRIVATE_KEY }}
 
   root-terraform:
@@ -110,7 +106,6 @@ jobs:
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
       ENVIRONMENT_MANAGEMENT: ${{ secrets.ENVIRONMENT_MANAGEMENT }}
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT: ${{ secrets.GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT }}
-      MP_GITHUB_APP_CLIENT_ID: ${{ secrets.MP_GITHUB_APP_CLIENT_ID }}
       MP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.MP_GITHUB_APP_PRIVATE_KEY }}
 
   network-terraform:
@@ -131,7 +126,6 @@ jobs:
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
       ENVIRONMENT_MANAGEMENT: ${{ secrets.ENVIRONMENT_MANAGEMENT }}
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT: ${{ secrets.GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT }}
-      MP_GITHUB_APP_CLIENT_ID: ${{ secrets.MP_GITHUB_APP_CLIENT_ID }}
       MP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.MP_GITHUB_APP_PRIVATE_KEY }}
 
   cluster-terraform:
@@ -153,7 +147,6 @@ jobs:
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
       ENVIRONMENT_MANAGEMENT: ${{ secrets.ENVIRONMENT_MANAGEMENT }}
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT: ${{ secrets.GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT }}
-      MP_GITHUB_APP_CLIENT_ID: ${{ secrets.MP_GITHUB_APP_CLIENT_ID }}
       MP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.MP_GITHUB_APP_PRIVATE_KEY }}
 
   cluster-base-terraform:
@@ -174,7 +167,6 @@ jobs:
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
       ENVIRONMENT_MANAGEMENT: ${{ secrets.ENVIRONMENT_MANAGEMENT }}
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT: ${{ secrets.GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT }}
-      MP_GITHUB_APP_CLIENT_ID: ${{ secrets.MP_GITHUB_APP_CLIENT_ID }}
       MP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.MP_GITHUB_APP_PRIVATE_KEY }}
 
   cluster-core-terraform:
@@ -195,7 +187,6 @@ jobs:
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
       ENVIRONMENT_MANAGEMENT: ${{ secrets.ENVIRONMENT_MANAGEMENT }}
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT: ${{ secrets.GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT }}
-      MP_GITHUB_APP_CLIENT_ID: ${{ secrets.MP_GITHUB_APP_CLIENT_ID }}
       MP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.MP_GITHUB_APP_PRIVATE_KEY }}
 
   cluster-components-terraform:
@@ -216,5 +207,4 @@ jobs:
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
       ENVIRONMENT_MANAGEMENT: ${{ secrets.ENVIRONMENT_MANAGEMENT }}
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT: ${{ secrets.GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT }}
-      MP_GITHUB_APP_CLIENT_ID: ${{ secrets.MP_GITHUB_APP_CLIENT_ID }}
       MP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.MP_GITHUB_APP_PRIVATE_KEY }}
