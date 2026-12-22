@@ -1,4 +1,4 @@
-"""Plan the Alloy collectors with real workspace locals, the real k8s-monitoring render and mock providers."""
+"""Plan the Alloy collectors and render both pinned charts without installing anything."""
 
 import json
 import os
@@ -11,7 +11,6 @@ ROOT = Path(__file__).resolve().parents[1]
 OCTO = "container-platform-octo-nonlive"
 EVIDENCE = "https://github.com/ministryofjustice/observability-platform/issues/123#issuecomment-456"
 ALLOY_NAMESPACE = "grafana-alloy"
-FORBIDDEN = {"nodes/proxy", "secrets", "configmaps", "services/proxy", "pods/exec", "pods/attach", "pods/portforward"}
 
 
 def fixture(directory):
@@ -26,8 +25,14 @@ variable "enable_cloudwatch_observability" { default = false }
 locals {
   environment_management = { account_ids = { observability-platform-production = "000000000001" } }
 }
-output "alloy_values" {
-  value = { for name, release in helm_release.alloy : name => yamldecode(release.values[0]) }
+output "alloy_releases" {
+  value = { for name, release in helm_release.alloy : name => {
+    repository = release.repository
+    chart      = release.chart
+    version    = release.version
+    namespace  = release.namespace
+    values     = release.values
+  } }
 }
 output "alloy_release_info" {
   value = try(kubernetes_config_map_v1.alloy_release_info[0].data, null)
@@ -41,8 +46,31 @@ resource "helm_release" "kube_state_metrics" {
   chart = "test"
 }
 """)
-    # The helm provider is real so that the k8s-monitoring chart is rendered
-    # exactly as in CI. Only the releases are overridden; nothing is installed.
+    # A template referencing helm_release directly is deferred until apply.
+    # Render the planned inputs in a separate plan using the same Helm provider.
+    render = cluster / "render"
+    render.mkdir()
+    (render / "main.tf").write_text(r"""
+variable "releases" {}
+data "helm_template" "alloy" {
+  for_each   = var.releases
+  name       = each.key
+  namespace  = each.value.namespace
+  repository = each.value.repository
+  chart      = each.value.chart
+  version    = each.value.version
+  values     = each.value.values
+}
+output "alloy_values" {
+  value = { for name, release in var.releases : name => yamldecode(release.values[0]) }
+}
+output "alloy_rbac" {
+  value = { for name, render in data.helm_template.alloy : name => {
+    for doc in [for part in split("\n---\n", render.manifest) : yamldecode("${part}\n")] :
+    doc.kind => doc if contains(["Role", "RoleBinding", "ClusterRole", "ClusterRoleBinding"], doc.kind)
+  } }
+}
+""")
     (cluster / "plan.tftest.hcl").write_text("""
 mock_provider "kubernetes" {}
 mock_provider "aws" {}
@@ -58,6 +86,11 @@ override_resource {
 }
 run "pilot" {
   command = plan
+}
+run "render" {
+  command = plan
+  module { source = "./render" }
+  variables { releases = run.pilot.alloy_releases }
 }
 """)
     env = {"PATH": os.environ["PATH"], "HOME": str(directory), "TF_INPUT": "0"}
@@ -78,26 +111,34 @@ def expected_resources(flags):
     return resources, set(collectors)
 
 
-def check_rbac(values, flags):
+def check_rbac(values, rendered, flags):
     """Least privilege per collector: read-only, no Secrets, ConfigMaps or nodes/proxy."""
+    def rule(resource, group="", verbs=("list", "watch")):
+        return {"apiGroups": [group], "resources": [resource], "verbs": list(verbs)}
+
+    node = [rule("pods", verbs=("get", "list", "watch")) if flags["pod_logs"] else rule("pods")]
+    if flags["pod_metrics"]:
+        node.extend([rule("nodes"), rule("nodes/metrics", verbs=("get",))])
+    if flags["pod_logs"]:
+        node.append(rule("pods/log", verbs=("get",)))
     expected = {
-        "alloy-node": {"namespaces", "pods"} | ({"nodes", "nodes/metrics"} if flags["pod_metrics"] else set())
-        | ({"pods/log"} if flags["pod_logs"] else set()),
-        "alloy-cluster": {"namespaces", "pods", "services", "endpointslices"},
-        "alloy-events": {"namespaces", "events"},
-        "alloy-receiver": {"namespaces", "pods", "replicasets"},
+        "alloy-node": node,
+        "alloy-cluster": [rule("pods"), rule("services"), rule("endpointslices", "discovery.k8s.io"),
+                          {"nonResourceURLs": ["/metrics"], "verbs": ["get"]}],
+        "alloy-events": [rule("events")],
+        "alloy-receiver": [rule("pods"), rule("replicasets", "apps")],
     }
     for name, release in values.items():
         rbac = release["rbac"]
-        rules = rbac["clusterRules"]
-        assert rbac["rules"] == [] and "*" not in json.dumps(rules), (name, rbac)
-        resources = {r for rule in rules for r in rule.get("resources", [])}
-        assert not resources & FORBIDDEN and resources == expected[name], (name, resources)
-        assert all(set(rule["verbs"]) <= {"get", "list", "watch"} for rule in rules), (name, rules)
-        assert [r for r in rules if "nonResourceURLs" in r] == (
-            [{"nonResourceURLs": ["/metrics"], "verbs": ["get"]}] if name == "alloy-cluster" else []), (name, rules)
-        gets = {r for rule in rules if "get" in rule["verbs"] for r in rule.get("resources", [])}
-        assert gets <= {"nodes/metrics", "pods", "pods/log"} and ("pods" not in gets or flags["pod_logs"] and name == "alloy-node")
+        objects = rendered[name]
+        assert set(objects) == {"ClusterRole", "ClusterRoleBinding"}, (name, objects)
+        role, binding = objects["ClusterRole"], objects["ClusterRoleBinding"]
+        assert role["metadata"]["name"] == name and "aggregationRule" not in role, role
+        assert binding["roleRef"] == {"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": name}, binding
+        assert binding["subjects"] == [{"kind": "ServiceAccount", "name": name, "namespace": ALLOY_NAMESPACE}], binding
+        rules = role["rules"]
+        assert rbac["rules"] and rbac["clusterRules"] and rules == rbac["rules"] + rbac["clusterRules"], (name, rules)
+        assert rules == [rule("namespaces"), *expected[name]], (name, rules)
         assert release["alloy"]["stabilityLevel"] == "public-preview"
         assert release["serviceAccount"]["name"] == name
         service = release["service"]
@@ -149,10 +190,10 @@ class Planner:
             assert all(e["summary"] == "Resource precondition failed" and "access_verification" in e["detail"] for e in errors), errors
             return None
         assert result.returncode == 0, (result.stderr, errors)
-        planned, = [e["test_plan"] for e in events if e["type"] == "test_plan"]
+        planned, rendered = [e["test_plan"] for e in events if e["type"] == "test_plan"]
         changes = planned.get("resource_changes", [])
         assert all(c["change"]["actions"] == ["create"] for c in changes), changes
-        outputs = {k: v["after"] for k, v in planned["output_changes"].items()}
+        outputs = {k: v["after"] for plan in (planned, rendered) for k, v in plan["output_changes"].items()}
         return {c["address"] for c in changes}, outputs
 
     def octo(self):
@@ -162,7 +203,7 @@ class Planner:
         assert addresses == resources, {"missing": resources - addresses, "unexpected": addresses - resources}
         values = outputs["alloy_values"]
         assert set(values) == collectors, values.keys()
-        check_rbac(values, self.flags)
+        check_rbac(values, outputs["alloy_rbac"], self.flags)
         policy = outputs["alloy_network_policy"]
         if self.flags["pod_metrics"]:
             check_network_policy(policy)
@@ -187,7 +228,8 @@ def check(directory):
     print(f"Committed configuration: {len(expected_resources(flags)[0])} creates in {OCTO} "
           f"({', '.join(sorted(configs))}) with least-privilege RBAC; 0 changes in {len(workspaces) - 1} other workspaces")
     flags.update(pod_logs=False, pod_metrics=False, access_verification="")
-    assert planner.plan()[0] == set()
+    addresses, outputs = planner.plan()
+    assert not addresses and not outputs["alloy_rbac"]
     print("OCTO both off: 0 changes")
     for logs, metrics in [(True, False), (False, True), (True, True)]:
         flags.update(pod_logs=logs, pod_metrics=metrics)
