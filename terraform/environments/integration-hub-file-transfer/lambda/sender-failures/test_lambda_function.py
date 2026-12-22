@@ -25,7 +25,8 @@ class SenderFailureTests(unittest.TestCase):
         self.parameter = {"Value": json.dumps({"sender/sftp/": self.target}),
                           "LastModifiedDate": datetime.fromisoformat("2025-12-01T00:00:00Z")}
         self.ssm.get_parameter.return_value = {"Parameter": self.parameter}
-        self.secret = {"SecretString": json.dumps({"notifications": {"slack": "products-test"}}),
+        self.secret = {"SecretString": json.dumps({"notifications": {"slack": "pickup-team"},
+                                                   "failure_notifications": {"slack": "products-test"}}),
                        "ARN": "arn:route", "VersionId": "1", "CreatedDate": self.parameter["LastModifiedDate"]}
         self.secrets = Mock()
         self.secrets.get_secret_value.return_value = self.secret
@@ -70,9 +71,10 @@ class SenderFailureTests(unittest.TestCase):
         self.assertEqual(notice(self.event, **self.config)[0], "new-team")
 
     def test_null_slack_or_more_specific_route_does_not_use_parent_channel(self):
-        self.secret["SecretString"] = json.dumps({"notifications": {"slack": None, "email": None, "teams": None}})
+        self.secret["SecretString"] = json.dumps({"notifications": {"slack": "products-test"}})
         self.assertIsNone(notice(self.event, **self.config))
-        self.secret.update(ARN="arn:child", SecretString=json.dumps({"notifications": {"slack": "other"}}))
+        self.secret.update(ARN="arn:child", SecretString=json.dumps({"notifications": {},
+                                                                     "failure_notifications": {"slack": "other"}}))
         self.assertIsNone(notice(self.event, **self.config))
 
     def test_removing_opted_out_child_does_not_notify_parent_for_older_upload(self):
@@ -90,10 +92,11 @@ class SenderFailureTests(unittest.TestCase):
         self.assertEqual(notice(self.event, **self.config)[0], "sender-team")
 
     def test_rejects_unregistered_channel_and_suppresses_changed_secret(self):
-        self.secret["SecretString"] = json.dumps({"notifications": {"slack": "other"}})
+        self.secret["SecretString"] = json.dumps({"notifications": {"slack": "products-test"},
+                                                  "failure_notifications": {"slack": "other"}})
         with self.assertRaisesRegex(ValueError, "authorised route"):
             notice(self.event, **self.config)
-        self.secret.update(SecretString=json.dumps({"notifications": {"slack": "products-test"}}),
+        self.secret.update(SecretString=json.dumps({"notifications": {}, "failure_notifications": {"slack": "products-test"}}),
                            CreatedDate=datetime.fromisoformat(self.receipt["received_at"]))
         self.assertIsNone(notice(self.event, **self.config))
 

@@ -1,7 +1,7 @@
 # File dispatch configuration
 
 Use this module to configure a route for a transfer identity and source prefix.
-The `action` says where a clean file goes. `notifications` identifies recipients.
+The `action` says where a clean file goes. `failure_notifications` identifies who to notify if the transfer fails.
 For presigned pickup, `pickup` specifies which groups may read the retained file.
 Receiving a Slack notice does not grant pickup access.
 
@@ -83,7 +83,7 @@ the ID (or `null`); Terraform uses the method's other settings to connect the
 destination. For example:
 
 ```hcl
-notifications = {
+failure_notifications = {
   email = null
   slack = {
     recipient_id = "partner-alerts"
@@ -98,19 +98,39 @@ The [sender failure notifier](../../README.md#sender-failure-notifications) is
 configured for Slack routes in the development environment. Routes can specify
 other methods independently of Slack, but there is no email or Teams failure
 notifier. Use the same recipient ID, workspace and channel on routes authorised
-to share a destination. Set `slack = null` if no Slack notice is wanted.
+to share a destination. Set `slack = null` if no Slack failure notice is wanted.
 
 **Failure notices only:** keep the route's delivery action and omit `pickup`.
 Connect the authorised workspace to the AWS account and apply the parent
 file-transfer component. It creates the failure topic and subscribes the channel
 if pickup does not already manage it. This route grants no pickup access.
 
-**Presigned pickup:** add `pickup` beside `notifications`. Its `authorised_groups`
-maps group names to Identity Center group IDs already assigned to the web app.
-The pickup component uses the Slack recipient on the route and grants those
-groups read-only access to `<recipient_id>/*`. Upload and delete permissions do
-not change. Keep recipient IDs and group names stable: they identify Terraform
-resources, and the recipient ID is also the pickup folder name.
+**Presigned pickup:** configure the recipient independently inside `pickup`.
+For pickup only, omit `failure_notifications` or set `failure_notifications.slack = null`. To notify both audiences,
+configure both blocks. For example, alongside the sender settings above:
+
+```hcl
+pickup = {
+  recipient_id     = "partner-pickup"
+  slack_team_id    = "<pickup workspace ID>"
+  slack_channel_id = "<pickup channel ID>"
+  authorised_groups = {
+    partner = "<Identity Center group ID>"
+  }
+}
+```
+
+The groups must already be assigned to the web app. Pickup grants them read-only
+access to `<recipient_id>/*`. Keep the pickup recipient ID stable: it names the
+pickup folder and Terraform resources. The failure recipient receives no grants.
+
+**Existing dispatch secrets:** leave `notifications.slack` in Secrets Manager
+set to the **pickup** recipient ID (or `null` without pickup). To enable sender
+notices, set the separate `failure_notifications.slack` field in the same live
+secret to the **sender** recipient ID. For example, with the blocks above the
+two values are `partner-pickup` and `partner-alerts`, respectively. Terraform
+seeds new secrets but ignores subsequent value changes. An existing pickup
+secret without `failure_notifications` does not authorise failure notices.
 
 For a channel shared by pickup and failure notices, authorise it for both
 audiences. Apply the parent first, then the pickup component: the latter owns
@@ -122,6 +142,6 @@ the existing Slack connection and subscribes it to the failure topic.
 | --- | --- |
 | `prefixes` | The parent creates dispatch secrets from each route's `action` and notification recipient IDs. Slack workspace IDs, channel IDs and pickup grants stay out of the secret. |
 | `entries` | Delivery components select actions by identity and source prefix. Changing destination settings preserves the route key; changing the identity or prefix creates a different route. |
-| `notification_routes` | Notifiers select routes by configured method and recipient ID. Routes with no configured method are omitted. |
+| `failure_notification_routes` | Failure notifiers select routes by configured method and sender recipient ID. Routes with no configured method are omitted. |
 | `pickup_recipients` | The pickup component provisions Slack delivery and access grants for routes with a `pickup` block. |
 | `slack_failure_topic_names`, `slack_failure_only_channels` | The parent and pickup components use these to subscribe the intended channel without creating a second connection for a shared destination. |

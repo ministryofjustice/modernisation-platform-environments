@@ -78,17 +78,19 @@ output "slack_failure_topic_names" {
   }
 }
 
-output "notification_routes" {
-  description = "Configured notification methods and their recipient IDs, keyed by route."
-  value = { for prefix, destinations in local.route_destinations : prefix => {
-    for method, destination in destinations : method => destination.recipient_id
-    } if length(destinations) > 0
-  }
+output "failure_notification_routes" {
+  description = "Sender failure notification methods and their recipient IDs, keyed by route."
+  value       = local.failure_notification_routes
+}
+
+output "shared_failure_recipients" {
+  description = "Failure recipient for each pickup connection that uses the same workspace and channel."
+  value       = local.shared_failure_recipients
 }
 
 output "slack_failure_only_channels" {
   description = "Failure destinations for root to subscribe when pickup does not already manage the channel."
   value = { for id, channel in local.slack_failure_recipients : id => channel
-    if !contains(keys(local.pickup_recipients), id)
+    if !contains(values(local.shared_failure_recipients), id)
   }
 }

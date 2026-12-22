@@ -29,7 +29,7 @@ def sender_topic(file_id, correlation_id, key, *, parameters, ssm, workflow, sec
     secret = find_dispatch_secret(secrets, secret_prefix, key)
     if secret is None:
         return None
-    configuration = parse_dispatch_configuration(secret)
+    configuration = parse_dispatch_configuration(secret, for_sender_failures=True)
     slack_recipient = configuration.notifications.get("slack")
     if configuration.secret_arn != target["secret"] or slack_recipient is None:
         return None

@@ -48,7 +48,8 @@ checksum or manifest, where the recipient must detect truncated uploads.
 ## Sender failure notifications
 
 The development configuration uses the `products-poc-slack-test` recipient for
-both pickup and failure notices on `products-poc/uploads/`. The channel must be
+both pickup and failure notices on `products-poc/uploads/`. A route can instead
+configure separate sender and pickup channels. A shared channel must be
 authorised for both audiences. A failure notice contains an MFT support reference
 and a link to `#ask-integration-hub`, not a filename, pickup link or diagnostic.
 Only Slack failure notices are implemented.

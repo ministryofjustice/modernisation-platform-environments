@@ -1,7 +1,7 @@
 locals {
   slack_failure_topic_names = module.file_dispatch_configuration.slack_failure_topic_names
   slack_failure_routes = {
-    for prefix, methods in module.file_dispatch_configuration.notification_routes : prefix => methods.slack
+    for prefix, methods in module.file_dispatch_configuration.failure_notification_routes : prefix => methods.slack
     if local.environment == "development" && contains(keys(methods), "slack")
   }
   sender_failure_enabled  = length(local.slack_failure_routes) > 0
@@ -15,10 +15,10 @@ resource "aws_ssm_parameter" "sender_routes" {
   name     = "/${local.application_name}/${local.environment}/sender-notifications/${each.key}"
   type     = "String"
   value = jsonencode({ for prefix, route in local.file_dispatch_prefixes[each.key] :
-    "${each.key}${prefix}" => lookup(route.notifications, "slack", null) == null ? null : {
-      recipient = route.notifications.slack
+    "${each.key}${prefix}" => try(route.failure_notifications.slack, null) == null ? null : {
+      recipient = route.failure_notifications.slack
       secret    = module.secrets_file_dispatch_prefix["${local.file_dispatch_secret_name_prefix}${each.key}${prefix}"].secret_arn
-      topic     = module.sns_sender_failures[local.slack_failure_topic_names[route.notifications.slack]].topic_arn
+      topic     = module.sns_sender_failures[local.slack_failure_topic_names[route.failure_notifications.slack]].topic_arn
     }
   })
   tags = local.tags

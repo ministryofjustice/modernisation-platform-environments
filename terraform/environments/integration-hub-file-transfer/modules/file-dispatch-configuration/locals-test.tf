@@ -30,7 +30,7 @@ locals {
             kms_key_arn            = local.test_harness_destination_kms_key_arn
           }
         }
-        notifications = {
+        failure_notifications = {
           email = null
           slack = null
           teams = null
@@ -45,7 +45,7 @@ locals {
             retention_days     = 1
           }
         }
-        notifications = {
+        failure_notifications = {
           email = null
           slack = null
           teams = null
@@ -55,16 +55,15 @@ locals {
       "/pull-from-presigned-url/" = {
         # The notification component retains the clean copy for the access-control test.
         action = null
-        notifications = {
+        failure_notifications = {
           email = null
-          slack = {
-            recipient_id = "test-harness-presigned"
-            workspace_id = "T02DYEB3A"   # Justice Digital
-            channel_id   = "C0CEGV299DJ" # integration-hub-test-alerts
-          }
+          slack = null
           teams = null
         }
         pickup = {
+          recipient_id     = "test-harness-presigned"
+          slack_team_id    = "T02DYEB3A"
+          slack_channel_id = "C0CEGV299DJ"
           # Existing web-app membership is managed by root; this grants pickup reads only.
           authorised_groups = {
             azure-aws-sso-integration-hub = "1622e2b4-9011-7000-b2fc-87228b7308cd"
