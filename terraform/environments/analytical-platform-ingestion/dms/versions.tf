@@ -2,7 +2,7 @@ terraform {
   required_providers {
     aws = {
       # 6.69.0 regression: "bufio.Scanner: token too long" on >64KB API bodies (hashicorp/terraform-provider-aws#50472)
-      version = "~> 6.46, != 6.69.0"
+      version = "6.75.0"
       source  = "hashicorp/aws"
     }
     dns = {
