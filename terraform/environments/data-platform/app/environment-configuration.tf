@@ -4,11 +4,11 @@ locals {
 
   environment_configurations = {
     development = {
-      app_hostname                 = "development.data-platform.service.justice.gov.uk"
-      app_google_analytics_id      = "G-2SDQPC682J"
+      app_hostname                         = "development.data-platform.service.justice.gov.uk"
+      app_google_analytics_id              = "G-2SDQPC682J"
       app_feature_model_deprecation_emails = "true"
-      app_feature_beta_banner = "true"
-      app_e2e_auth_enabled         = "false"
+      app_feature_beta_banner              = "true"
+      app_e2e_auth_enabled                 = "false"
       app_ingress_allowlist = [
         # VPN
         "128.77.75.64/26",  # Prisma Corporate
@@ -28,11 +28,11 @@ locals {
       }
     }
     test = {
-      app_hostname                 = "test.data-platform.service.justice.gov.uk"
-      app_google_analytics_id      = "G-L4KMR1DY8G"
+      app_hostname                         = "test.data-platform.service.justice.gov.uk"
+      app_google_analytics_id              = "G-L4KMR1DY8G"
       app_feature_model_deprecation_emails = "true"
-      app_feature_beta_banner = "true"
-      app_e2e_auth_enabled         = "true"
+      app_feature_beta_banner              = "true"
+      app_e2e_auth_enabled                 = "true"
       app_ingress_allowlist = [
         # VPN
         "128.77.75.64/26",  # Prisma Corporate
@@ -54,11 +54,11 @@ locals {
       }
     }
     preproduction = {
-      app_hostname                 = "preproduction.data-platform.service.justice.gov.uk"
-      app_google_analytics_id      = "G-LQW8L51Z8E"
+      app_hostname                         = "preproduction.data-platform.service.justice.gov.uk"
+      app_google_analytics_id              = "G-LQW8L51Z8E"
       app_feature_model_deprecation_emails = "true"
-      app_feature_beta_banner = "true"
-      app_e2e_auth_enabled         = "true"
+      app_feature_beta_banner              = "true"
+      app_e2e_auth_enabled                 = "true"
       app_ingress_allowlist = [
         # VPN
         "128.77.75.64/26",  # Prisma Corporate
@@ -80,11 +80,11 @@ locals {
       }
     }
     production = {
-      app_hostname                 = "data-platform.service.justice.gov.uk"
-      app_google_analytics_id      = "G-KWQSR1Q3VN"
+      app_hostname                         = "data-platform.service.justice.gov.uk"
+      app_google_analytics_id              = "G-KWQSR1Q3VN"
       app_feature_model_deprecation_emails = "false"
-      app_feature_beta_banner = "false"
-      app_e2e_auth_enabled         = "false"
+      app_feature_beta_banner              = "false"
+      app_e2e_auth_enabled                 = "false"
       app_ingress_allowlist = [
         # VPN
         "128.77.75.64/26",  # Prisma Corporate
