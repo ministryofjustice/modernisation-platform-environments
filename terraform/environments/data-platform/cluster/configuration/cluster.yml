@@ -210,7 +210,7 @@ environment:
       karpenter: "1.15.3"
       keda: "2.21.1"
       kube_prometheus_stack: "93.4.0"
-      kyverno: "3.9.0"
+      kyverno: "3.9.2"
       metrics_server: "3.14.0"
     kyverno_policies:
       validation_action: "Audit"
