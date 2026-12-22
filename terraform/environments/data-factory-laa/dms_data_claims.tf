@@ -14,7 +14,7 @@ module "data_claims_mapping_bucket" {
 
   bucket_prefix       = "data-claims-mapping"
   bucket_namespace    = "account-regional"
-  versioning_enabled  = false
+  versioning_enabled  = true
   ownership_controls  = "BucketOwnerEnforced"
   replication_enabled = false
   sse_algorithm       = "aws:kms"
