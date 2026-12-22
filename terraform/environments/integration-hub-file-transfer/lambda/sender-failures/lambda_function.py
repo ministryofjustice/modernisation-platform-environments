@@ -7,12 +7,14 @@ from datetime import datetime
 from uuid import UUID
 
 import boto3
+from botocore.config import Config
 from botocore.exceptions import ClientError
 from dispatcher import find_dispatch_secret, parse_dispatch_configuration
 
 
 RETENTION = 14 * 86400
 SUPPORT_CHANNEL = "https://slack.com/app_redirect?team=T02DYEB3A&channel=ask-integration-hub"
+SNS_THROTTLES = {"Throttled", "Throttling", "ThrottlingException", "TooManyRequestsException", "KMSThrottling"}
 
 
 def sender_topic(file_id, correlation_id, key, *, parameters, ssm, workflow, secrets, secret_prefix,
@@ -46,9 +48,13 @@ def sender_topic(file_id, correlation_id, key, *, parameters, ssm, workflow, sec
     received = datetime.fromisoformat(receipt["received_at"])
     if received.tzinfo is None or received.timestamp() > now:
         raise ValueError("Invalid original upload time")
-    # SSM returns the value and its modification time together. The failure or
-    # replay time cannot establish who was authorised when the file landed.
-    if received <= max(parameter["LastModifiedDate"], secret["CreatedDate"]):
+    # An old version can become AWSCURRENT again. Check the secret's metadata,
+    # not just the creation date of the value we read.
+    metadata = secrets.describe_secret(SecretId=configuration.secret_arn)
+    stages = metadata["VersionIdsToStages"].get(configuration.secret_version_id, [])
+    if "AWSCURRENT" not in stages or received <= max(
+        parameter["LastModifiedDate"], metadata["LastChangedDate"], secret["CreatedDate"]
+    ):
         print(json.dumps({"outcome": "suppressed", "reason": "sender-routing-changed-since-upload"}))
         return None
     return target["topic"]
@@ -116,7 +122,8 @@ def publish_once(table, sns, topic, message, now, owner):
     try:
         table.put_item(
             Item={**key, "owner": owner, "expiration": now + RETENTION},
-            ConditionExpression="attribute_not_exists(id)",
+            ConditionExpression="attribute_not_exists(id) OR retryable = :true",
+            ExpressionAttributeValues={":true": True},
         )
     except ClientError as error:
         if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
@@ -127,7 +134,17 @@ def publish_once(table, sns, topic, message, now, owner):
 
     # Keep the claim if SNS or the completion write times out: a retry cannot
     # establish whether the first request reached SNS.
-    sns.publish(TopicArn=topic, Message=json.dumps(message))
+    try:
+        sns.publish(TopicArn=topic, Message=json.dumps(message))
+    except ClientError as error:
+        if error.response["Error"]["Code"] in SNS_THROTTLES:
+            table.update_item(
+                Key=key, UpdateExpression="SET retryable = :true",
+                ConditionExpression="#owner = :owner AND attribute_not_exists(sent)",
+                ExpressionAttributeNames={"#owner": "owner"},
+                ExpressionAttributeValues={":true": True, ":owner": owner},
+            )
+        raise
     table.update_item(
         Key=key, UpdateExpression="SET sent = :sent",
         ConditionExpression="#owner = :owner", ExpressionAttributeNames={"#owner": "owner"},
@@ -152,4 +169,6 @@ def lambda_handler(event, context):
     if target is None:
         return "not-published"
     table = dynamodb.Table(os.environ["IDEMPOTENCY_TABLE"])
-    return publish_once(table, boto3.client("sns"), *target, now, context.aws_request_id)
+    # A final throttle after an SDK retry cannot rule out acceptance of an earlier attempt.
+    sns = boto3.client("sns", config=Config(retries={"total_max_attempts": 1}))
+    return publish_once(table, sns, *target, now, context.aws_request_id)

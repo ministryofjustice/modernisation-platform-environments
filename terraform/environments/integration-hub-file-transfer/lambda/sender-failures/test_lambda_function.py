@@ -30,6 +30,9 @@ class SenderFailureTests(unittest.TestCase):
                        "ARN": "arn:route", "VersionId": "1", "CreatedDate": self.parameter["LastModifiedDate"]}
         self.secrets = Mock()
         self.secrets.get_secret_value.return_value = self.secret
+        self.metadata = {"VersionIdsToStages": {"1": ["AWSCURRENT"]},
+                         "LastChangedDate": self.secret["CreatedDate"]}
+        self.secrets.describe_secret.return_value = self.metadata
         resolver = partial(sender_topic, parameters={"sender": "/dev/sender"}, ssm=self.ssm,
                            secrets=self.secrets, secret_prefix="mft/dispatch/",
                            workflow=self.workflow, incoming_bucket="dev-incoming", now=1767225600)
@@ -108,6 +111,14 @@ class SenderFailureTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "original upload receipt"):
             notice(self.event, **self.config)
 
+    def test_promoted_old_version_cannot_authorise_an_earlier_upload(self):
+        self.metadata["LastChangedDate"] = datetime.fromisoformat("2025-12-31T18:00:00Z")
+        self.assertIsNone(notice(self.event, **self.config))
+        self.receipt["received_at"] = "2025-12-31T18:00:01Z"
+        self.assertEqual(notice(self.event, **self.config)[0], "sender-team")
+        self.metadata["VersionIdsToStages"] = {"1": ["AWSPREVIOUS"], "2": ["AWSCURRENT"]}
+        self.assertIsNone(notice(self.event, **self.config))
+
     def test_canonical_reasons_use_expected_bucket_and_hide_diagnostics(self):
         self.event["detail-type"] = "FileManualInterventionRequired.v1"
         self.event["detail"]["metadata"]["idempotencyKey"] = "manual-intervention:" + self.data["fileId"]
@@ -159,9 +170,22 @@ class SenderFailureTests(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             publish_once(table, sns, topic, message, 100, "request")
         table.update_item.assert_not_called()
-        self.assertEqual(table.put_item.call_args.kwargs["ConditionExpression"], "attribute_not_exists(id)")
         table.put_item.side_effect = ClientError({"Error": {"Code": "ConditionalCheckFailedException"}}, "PutItem")
         table.get_item.return_value = {"Item": {"owner": "request"}}
         with self.assertRaisesRegex(RuntimeError, "unconfirmed"):
             publish_once(table, sns, topic, message, 200, "retry")
         sns.publish.assert_called_once()
+
+    def test_explicit_sns_throttle_marks_only_this_attempt_retryable(self):
+        topic, message = notice(self.event, **self.config)
+        table, sns = Mock(), Mock()
+        sns.publish.side_effect = [ClientError({"Error": {"Code": "Throttled"}}, "Publish"), {}]
+        with self.assertRaises(ClientError):
+            publish_once(table, sns, topic, message, 100, "first")
+        update = table.update_item.call_args.kwargs
+        self.assertEqual(update["ExpressionAttributeValues"], {":true": True, ":owner": "first"})
+        self.assertIn("#owner = :owner", update["ConditionExpression"])
+        self.assertEqual(publish_once(table, sns, topic, message, 200, "retry"), "published")
+        claim = table.put_item.call_args.kwargs
+        self.assertIn("retryable = :true", claim["ConditionExpression"])
+        self.assertNotIn("retryable", claim["Item"])

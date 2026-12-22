@@ -143,7 +143,7 @@ module "lambda_sender_failures" {
       resources = [for parameter in aws_ssm_parameter.sender_routes : parameter.arn]
     }
     read_dispatch = {
-      actions = ["secretsmanager:GetSecretValue"]
+      actions = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
       resources = [for identity in local.sender_identities :
         "arn:aws:secretsmanager:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:secret:${local.file_dispatch_secret_name_prefix}${identity}/*"
       ]

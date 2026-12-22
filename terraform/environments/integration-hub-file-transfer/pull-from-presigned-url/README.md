@@ -62,7 +62,7 @@ PYTHONPATH=terraform/environments/integration-hub-file-transfer/pull-from-presig
 ```
 
 
-### Customer filenames
+## Customer filenames
 
 New pickup copies use the exact clean object's `original-file-name` S3 metadata,
 which the upload API supplies and the file mover preserves. For example:

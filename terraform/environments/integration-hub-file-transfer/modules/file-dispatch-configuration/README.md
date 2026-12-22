@@ -148,6 +148,10 @@ and group names stable: Terraform uses them as resource keys.
    A delayed failure for a file uploaded before the routing change is not a
    valid test: the notifier suppresses it rather than alert a newly assigned channel.
 
-If publication is unconfirmed, preserve the DynamoDB record and investigate the
+Moving the current-version label back to an older dispatch secret version also
+counts as a routing change. Only uploads after the change can use that version.
+
+An explicit SNS throttle allows a subsequent attempt. If publication is
+unconfirmed (for example, the request timed out), preserve the DynamoDB record and investigate the
 workflow DLQ rather than forcing another send. SNS acceptance does not prove a
 message appeared in Slack.
