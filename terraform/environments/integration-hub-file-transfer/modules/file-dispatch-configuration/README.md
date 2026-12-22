@@ -81,6 +81,25 @@ Keep the SSH client keypair in the delivery component's separate private/public 
 
 Configure the ready-to-collect message under `notifications.on_pickup_ready.slack`: set `workspace_id`, `channel_id` and `recipient_id`. In the separate `pickup` block, set the same `recipient_id` and provide `authorised_groups` (group name to Identity Center group ID). For a route without pickup or notifications, use `notifications = {}`.
 
+Terraform rejects `notifications.on_pickup_ready` without a `pickup` block on the same route. A failure alert on its own does not require pickup.
+
 `pickup_recipients` exports those settings with the source prefix, keyed by the recipient ID. The pickup component uses them to configure Slack delivery and read-only grants to `<recipient_id>/*`. The `pickup` block is not written to the dispatch secret. Existing web-app assignments remain in the root configuration; the group IDs here must refer to groups already assigned to that application.
 
 Keep recipient IDs and group names stable: they form resource keys and pickup folder paths. Adding pickup access does not grant upload/delete permission or change the existing incoming-folder grants.
+
+## Slack failure alerts (development)
+
+Set `notifications.on_failure.slack` with its own `recipient_id`, `workspace_id`
+and `channel_id` to notify a sender of confirmed quarantine, investigation or
+failed delivery. Omit it for no alerts. It grants no pickup access and never
+falls back to the pickup channel. Share a channel only if authorised for both audiences.
+
+New dispatch secrets include `failure_notifications.slack` with the sender
+recipient ID. For an existing route, update this field through the usual secret
+management process; Terraform does not overwrite live secret values. Leave
+`notifications.slack` unchanged for pickup. For a shared channel, apply the
+parent component (failure topic) before pickup (Slack subscription).
+
+If publication is unconfirmed, preserve the DynamoDB record and investigate the
+workflow DLQ rather than forcing another send. SNS acceptance does not prove a
+message appeared in Slack.

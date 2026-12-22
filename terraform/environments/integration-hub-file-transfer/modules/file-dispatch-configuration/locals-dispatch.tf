@@ -9,13 +9,15 @@ locals {
   # Preserve the flat dispatch-secret contract; only recipient IDs belong there.
   dispatch_prefixes = {
     for identity, prefixes in local.file_dispatch_prefixes[var.environment] : identity => {
-      for prefix, configuration in prefixes : prefix => {
+      for prefix, configuration in prefixes : prefix => merge({
         action = configuration.action
         notifications = merge(
           { email = null, slack = null, teams = null },
-          { for method, destination in try(configuration.notifications.on_pickup_ready, {}) : method => destination.recipient_id }
+          { for method, destination in try(configuration.notifications.on_pickup_ready, {}) : method => destination.recipient_id if destination != null }
         )
-      }
+        }, contains(keys(local.failure_slack_routes), "${identity}${prefix}") ? {
+        failure_notifications = { slack = local.failure_slack_routes["${identity}${prefix}"].recipient_id }
+      } : {})
     }
   }
 

@@ -162,11 +162,11 @@ module "sqs_eventbridge_file_transfer_workflow_dlq" {
         {
           test     = "ArnEquals"
           variable = "aws:SourceArn"
-          values = [
+          values = concat([
             module.eventbridge_file_transfer_bus.eventbridge_rule_arns["file-action-dispatch-workflow"],
             module.eventbridge_file_transfer_bus.eventbridge_rule_arns["file-transfer-workflow"],
             module.eventbridge_file_transfer_bus.eventbridge_rule_arns["file-routing-workflow"],
-          ]
+          ], aws_cloudwatch_event_rule.sender_failures[*].arn)
         },
         {
           test     = "StringEquals"

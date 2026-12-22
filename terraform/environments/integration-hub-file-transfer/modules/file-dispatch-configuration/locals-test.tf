@@ -49,11 +49,13 @@ locals {
         action = null
         notifications = {
           on_pickup_ready = {
+            email = null
             slack = {
               recipient_id = "test-harness-presigned"
               workspace_id = "T02DYEB3A"   # Justice Digital
               channel_id   = "C0CEGV299DJ" # integration-hub-test-alerts
             }
+            teams = null
           }
         }
         pickup = {

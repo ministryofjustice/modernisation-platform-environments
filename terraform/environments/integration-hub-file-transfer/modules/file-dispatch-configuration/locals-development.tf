@@ -6,10 +6,19 @@ locals {
         action = null
         notifications = {
           on_pickup_ready = {
+            email = null
             slack = {
               recipient_id = "products-poc-slack-test"
               workspace_id = "T02DYEB3A"   # Justice Digital
               channel_id   = "C0CAB9Q6S2U" # integration-hub-alerts
+            }
+            teams = null
+          }
+          on_failure = {
+            slack = {
+              recipient_id = "products-poc-slack-test"
+              workspace_id = "T02DYEB3A"
+              channel_id   = "C0CAB9Q6S2U"
             }
           }
         }
