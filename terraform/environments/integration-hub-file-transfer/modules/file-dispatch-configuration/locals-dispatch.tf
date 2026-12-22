@@ -6,12 +6,15 @@ locals {
     production    = local.production
   }
 
-  # Keep Terraform-only pickup settings out of the runtime dispatch secret.
+  # Secrets contain recipient IDs; delivery settings stay in Terraform.
   dispatch_prefixes = {
     for identity, prefixes in local.file_dispatch_prefixes[var.environment] : identity => {
       for prefix, configuration in prefixes : prefix => {
-        action        = configuration.action
-        notifications = configuration.notifications
+        action = configuration.action
+        notifications = {
+          for method, destination in configuration.notifications :
+          method => destination == null ? null : destination.recipient_id
+        }
       }
     }
   }
@@ -44,22 +47,11 @@ locals {
     if entry.action != null ? entry.action.name == "push-to-sftp" : false
   ]
 
-  pickup_entries = flatten([
-    for identity, prefixes in local.file_dispatch_prefixes[var.environment] : [
-      for source_prefix, configuration in prefixes : {
-        prefix        = "${identity}${source_prefix}"
-        notifications = configuration.notifications
-        pickup        = configuration.pickup
-      } if try(configuration.pickup, null) != null
-    ]
-  ])
-
-  pickup_recipients = {
-    for entry in local.pickup_entries : entry.pickup.recipient_id => {
-      prefix            = entry.prefix
-      authorised_groups = entry.pickup.authorised_groups
-      slack_channel_id  = entry.pickup.slack_channel_id
-      slack_team_id     = entry.pickup.slack_team_id
+  route_destinations = merge({}, [
+    for identity, prefixes in local.file_dispatch_prefixes[var.environment] : {
+      for prefix, route in prefixes : "${identity}${prefix}" => {
+        for method, destination in route.notifications : method => destination if destination != null
+      }
     }
-  }
+  ]...)
 }

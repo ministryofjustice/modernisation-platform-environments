@@ -62,10 +62,33 @@ output "pickup_recipients" {
   description = "Slack pickup destinations keyed by the stable recipient directory name."
   value       = local.pickup_recipients
 
+}
+
+output "slack_failure_topic_names" {
+  description = "Maps each Slack recipient ID to the name of its SNS topic for failure notices."
+  value = { for id, recipient in local.slack_failure_recipients : id =>
+    "sender-failure-${lower(recipient.slack_team_id)}-${lower(recipient.slack_channel_id)}"
+  }
+
   precondition {
-    condition = alltrue([
-      for entry in local.pickup_entries : entry.notifications.slack == entry.pickup.recipient_id
-    ])
-    error_message = "The Slack dispatch destination must match its pickup recipient ID."
+    condition = length(distinct([
+      for channel in local.slack_channels : "${channel.slack_team_id}/${channel.slack_channel_id}"
+    ])) == length(local.slack_channels)
+    error_message = "Use one recipient ID per Slack workspace/channel pair. Reference that ID from each authorised route."
+  }
+}
+
+output "notification_routes" {
+  description = "Configured notification methods and their recipient IDs, keyed by route."
+  value = { for prefix, destinations in local.route_destinations : prefix => {
+    for method, destination in destinations : method => destination.recipient_id
+    } if length(destinations) > 0
+  }
+}
+
+output "slack_failure_only_channels" {
+  description = "Failure destinations for root to subscribe when pickup does not already manage the channel."
+  value = { for id, channel in local.slack_failure_recipients : id => channel
+    if !contains(keys(local.pickup_recipients), id)
   }
 }

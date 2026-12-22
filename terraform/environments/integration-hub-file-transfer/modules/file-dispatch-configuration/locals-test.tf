@@ -57,17 +57,18 @@ locals {
         action = null
         notifications = {
           email = null
-          slack = "test-harness-presigned"
+          slack = {
+            recipient_id = "test-harness-presigned"
+            workspace_id = "T02DYEB3A"   # Justice Digital
+            channel_id   = "C0CEGV299DJ" # integration-hub-test-alerts
+          }
           teams = null
         }
         pickup = {
-          recipient_id = "test-harness-presigned"
           # Existing web-app membership is managed by root; this grants pickup reads only.
           authorised_groups = {
             azure-aws-sso-integration-hub = "1622e2b4-9011-7000-b2fc-87228b7308cd"
           }
-          slack_channel_id = "C0CEGV299DJ" # integration-hub-test-alerts
-          slack_team_id    = "T02DYEB3A"   # Justice Digital
         }
       }
     }

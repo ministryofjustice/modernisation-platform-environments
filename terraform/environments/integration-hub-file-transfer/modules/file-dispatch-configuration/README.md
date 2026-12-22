@@ -1,20 +1,17 @@
 # File dispatch configuration
 
-This module keeps file dispatch configuration in one place. The parent file-transfer component uses it to create dispatch secrets, while each delivery pattern uses it to create only the resources needed for that pattern.
+Use this module to configure a route for a transfer identity and source prefix.
+The `action` says where a clean file goes. `notifications` identifies recipients.
+For presigned pickup, `pickup` specifies which groups may read the retained file.
+Receiving a Slack notice does not grant pickup access.
 
-These components have separate Terraform state. Keeping the configuration in a local module means each component can read the same source directly. We do not have to copy the configuration between components or make one deployment depend on another component's state.
-
-Sensitive notification values and credentials must not be committed here. Terraform creates each dispatch secret with an initial value and ignores subsequent secret-value changes so that operators can populate sensitive values directly in AWS Secrets Manager.
-
-## Outputs
-
-`prefixes` exports the runtime `action` and `notifications` settings only: identities contain source prefixes, and each prefix contains its dispatch settings. This shape is easier to read and edit, and the parent component uses it when creating secrets.
-
-`entries` presents the same non-sensitive action settings in a form suited to Terraform resources. Each entry is keyed by a short identifier derived from its identity and source prefix. Delivery patterns can filter this map by action and use it directly with `for_each`.
-
-The identifier keeps resource addresses stable when destination settings change and avoids putting identity names or path characters into AWS resource names. Changing the identity or source prefix creates a new logical entry, which is intentional because it changes which files the entry applies to.
-
-Only information needed by delivery-pattern resources is included in each entry: the identity, source prefix, and action. Secret names and other derived values are built where they are used instead of being repeated in this module's interface.
+Edit the route in the file for its environment, for example
+[locals-development.tf](locals-development.tf) or [locals-test.tf](locals-test.tf).
+The parent component and delivery components read the same module but have
+separate Terraform states. The parent seeds each dispatch secret on creation.
+**For an existing route, update the live secret in AWS Secrets Manager through
+the approved configuration process:** Terraform ignores later secret-value
+changes. Keep credentials and sensitive notification values out of the repository.
 
 ## Action configuration
 
@@ -37,7 +34,8 @@ action = {
 
 `destination_account_id` must be the 12-digit AWS account ID that owns `bucket_id`. The `push-to-s3` component enforces it in IAM (`aws:ResourceAccount`) and on destination S3 API calls (`ExpectedBucketOwner`), which supports buckets outside our AWS organisation while preventing delivery if a bucket moves to another account.
 
-`push-to-s3-with-hosted-pickup` delivers a clean object to an Integration Hub managed bucket. The customer pickup role is intentionally not part of the initial implementation until its trusted principal contract is agreed.
+`push-to-s3-with-hosted-pickup` delivers a clean object to an Integration Hub
+managed bucket. This action does not provision a customer pickup role.
 
 ```hcl
 action = {
@@ -77,10 +75,53 @@ Replace the example CIDR with the recipient's approved IPv4 CIDRs and the host-k
 Keep the SSH client keypair in the delivery component's separate private/public Secrets Manager secrets, not in this action. The shared SFTP pipeline is always enabled, including when there are no configured entries; requests without an authorised entry are rejected. Complete recipient onboarding and interoperability checks before sending files through a configured route. See the
 [SFTP component](../../push-to-sftp/README.md) for deployment and credential handling.
 
-## Slack pickup configuration
+## Notifications and pickup
 
-Add a `pickup` block beside `action` and `notifications` in the relevant source prefix entry. Set `recipient_id` to the same value as `notifications.slack`, and provide `authorised_groups` (group name to Identity Center group ID), `slack_channel_id` and `slack_team_id`.
+Each configured notification method has a `recipient_id`. This is the service's
+name for the destination, not a Slack channel name. The dispatch secret stores
+the ID (or `null`); Terraform uses the method's other settings to connect the
+destination. For example:
 
-`pickup_recipients` exports those settings with the source prefix, keyed by the recipient ID. The pickup component uses them to configure Slack delivery and read-only grants to `<recipient_id>/*`. The `pickup` block is not written to the dispatch secret. Existing web-app assignments remain in the root configuration; the group IDs here must refer to groups already assigned to that application.
+```hcl
+notifications = {
+  email = null
+  slack = {
+    recipient_id = "partner-alerts"
+    workspace_id = "<workspace ID>"
+    channel_id   = "<channel ID>"
+  }
+  teams = null
+}
+```
 
-Keep recipient IDs and group names stable: they form resource keys and pickup folder paths. Adding pickup access does not grant upload/delete permission or change the existing incoming-folder grants.
+The [sender failure notifier](../../README.md#sender-failure-notifications) is
+configured for Slack routes in the development environment. Routes can specify
+other methods independently of Slack, but there is no email or Teams failure
+notifier. Use the same recipient ID, workspace and channel on routes authorised
+to share a destination. Set `slack = null` if no Slack notice is wanted.
+
+**Failure notices only:** keep the route's delivery action and omit `pickup`.
+Connect the authorised workspace to the AWS account and apply the parent
+file-transfer component. It creates the failure topic and subscribes the channel
+if pickup does not already manage it. This route grants no pickup access.
+
+**Presigned pickup:** add `pickup` beside `notifications`. Its `authorised_groups`
+maps group names to Identity Center group IDs already assigned to the web app.
+The pickup component uses the Slack recipient on the route and grants those
+groups read-only access to `<recipient_id>/*`. Upload and delete permissions do
+not change. Keep recipient IDs and group names stable: they identify Terraform
+resources, and the recipient ID is also the pickup folder name.
+
+For a channel shared by pickup and failure notices, authorise it for both
+audiences. Apply the parent first, then the pickup component: the latter owns
+the existing Slack connection and subscribes it to the failure topic.
+
+## Outputs
+
+| Output | Used for |
+| --- | --- |
+| `prefixes` | The parent creates dispatch secrets from each route's `action` and notification recipient IDs. Slack workspace IDs, channel IDs and pickup grants stay out of the secret. |
+| `entries` | Delivery components select actions by identity and source prefix. Changing destination settings preserves the route key; changing the identity or prefix creates a different route. |
+| `notification_routes` | Notifiers select routes by configured method and recipient ID. Routes with no configured method are omitted. |
+| `pickup_recipients` | The pickup component provisions Slack delivery and access grants for routes with a `pickup` block. |
+| `slack_failure_topic_names`, `slack_failure_only_channels` | The parent and pickup components use these to subscribe the intended channel without creating a second connection for a shared destination. |
