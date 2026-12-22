@@ -923,7 +923,7 @@ data "aws_iam_policy_document" "load_gems_lambda_role_policy_document" {
 
     ]
   }
-    statement {
+  statement {
     sid    = "S3ManifestMarkers"
     effect = "Allow"
     actions = [
