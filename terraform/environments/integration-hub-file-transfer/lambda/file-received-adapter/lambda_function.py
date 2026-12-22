@@ -10,11 +10,15 @@ from aws_lambda_powertools.utilities.idempotency import (
     IdempotencyConfig,
     idempotent,
 )
+from aws_lambda_powertools.utilities.idempotency.exceptions import (
+    IdempotencyItemNotFoundError,
+)
 
 
 eventbridge = boto3.client("events")
 s3 = boto3.client("s3")
 logger = Logger(service="integration-hub-file-transfer-file-received-adapter")
+KEY_PREFIX = "managed-file-transfer/file-received-adapter"
 persistence_layer = DynamoDBPersistenceLayer(
     table_name=os.environ["IDEMPOTENCY_TABLE"]
 )
@@ -23,6 +27,19 @@ idempotency_config = IdempotencyConfig(
     payload_validation_jmespath='[source, "detail-type", detail.bucket.name, detail.object.key, detail.object."version-id", detail.object.size]',
     raise_on_no_idempotency_key=True,
     expires_after_seconds=int(os.environ["IDEMPOTENCY_EXPIRY_SECONDS"]),
+)
+legacy_idempotency_config = IdempotencyConfig(
+    event_key_jmespath="id",
+    payload_validation_jmespath='[source, "detail-type", detail]',
+    raise_on_no_idempotency_key=False,
+    expires_after_seconds=int(os.environ["IDEMPOTENCY_EXPIRY_SECONDS"]),
+)
+legacy_persistence_layer = DynamoDBPersistenceLayer(
+    table_name=os.environ["IDEMPOTENCY_TABLE"]
+)
+legacy_persistence_layer.configure(
+    config=legacy_idempotency_config,
+    key_prefix=KEY_PREFIX,
 )
 
 
@@ -107,16 +124,36 @@ def _event_time(event):
         raise ValueError("Event time must be an ISO 8601 timestamp") from error
 
 
+def _legacy_completed_result(event):
+    try:
+        record = legacy_persistence_layer.get_record(data=event)
+    except IdempotencyItemNotFoundError:
+        return None
+
+    if record is None or record.is_expired or record.status != "COMPLETED":
+        return None
+
+    return record.response_json_as_dict()
+
+
 @logger.inject_lambda_context(clear_state=True, log_event=False)
 @idempotent(
     persistence_store=persistence_layer,
     config=idempotency_config,
-    key_prefix="managed-file-transfer/file-received-adapter",
+    key_prefix=KEY_PREFIX,
 )
 def lambda_handler(event, _context):
     source_event_id = event.get("id")
 
     try:
+        legacy_result = _legacy_completed_result(event)
+        if legacy_result is not None:
+            logger.info(
+                "Reused completed legacy idempotency record",
+                extra={"source_event_id": source_event_id},
+            )
+            return legacy_result
+
         response = eventbridge.put_events(
             Entries=[
                 {

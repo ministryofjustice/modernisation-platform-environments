@@ -31,6 +31,29 @@ class FakeIdempotencyConfig:
         self.options = kwargs
 
 
+class FakeIdempotencyItemNotFoundError(Exception):
+    pass
+
+
+LEGACY_IDEMPOTENCY_CACHE = {}
+
+
+class FakePersistenceLayer:
+    def __init__(self, **_kwargs):
+        self.configured_config = None
+        self.configured_prefix = None
+
+    def configure(self, config=None, key_prefix=None):
+        self.configured_config = config
+        self.configured_prefix = key_prefix
+
+    def get_record(self, data):
+        event_id = data.get("id")
+        if event_id not in LEGACY_IDEMPOTENCY_CACHE:
+            raise FakeIdempotencyItemNotFoundError(event_id)
+        return LEGACY_IDEMPOTENCY_CACHE[event_id]
+
+
 IDEMPOTENCY_CACHE = {}
 
 
@@ -69,15 +92,19 @@ class FileReceivedAdapterTest(unittest.TestCase):
 
         powertools = SimpleNamespace(Logger=FakeLogger)
         powertools_idempotency = SimpleNamespace(
-            DynamoDBPersistenceLayer=lambda **_kwargs: SimpleNamespace(),
+            DynamoDBPersistenceLayer=FakePersistenceLayer,
             IdempotencyConfig=FakeIdempotencyConfig,
             idempotent=fake_idempotent,
+        )
+        powertools_idempotency_exceptions = SimpleNamespace(
+            IdempotencyItemNotFoundError=FakeIdempotencyItemNotFoundError,
         )
         cls.modules_patch = patch.dict(
             sys.modules,
             {
                 "aws_lambda_powertools": powertools,
                 "aws_lambda_powertools.utilities.idempotency": powertools_idempotency,
+                "aws_lambda_powertools.utilities.idempotency.exceptions": powertools_idempotency_exceptions,
                 "boto3": boto3,
             },
         )
@@ -94,6 +121,7 @@ class FileReceivedAdapterTest(unittest.TestCase):
 
     def setUp(self):
         IDEMPOTENCY_CACHE.clear()
+        LEGACY_IDEMPOTENCY_CACHE.clear()
         self.events_client.reset_mock()
         self.s3_client.reset_mock()
         self.s3_client.head_object.side_effect = None
@@ -205,6 +233,20 @@ class FileReceivedAdapterTest(unittest.TestCase):
         self.assertEqual(first_result, second_result)
         self.s3_client.head_object.assert_called_once()
         self.events_client.put_events.assert_called_once()
+
+    def test_reuses_completed_legacy_event_id_record_without_reading_s3(self):
+        LEGACY_IDEMPOTENCY_CACHE[self.event["id"]] = SimpleNamespace(
+            status="COMPLETED",
+            is_expired=False,
+            response_json_as_dict=lambda: {"eventId": "legacy-canonical-event-id"},
+        )
+        self.s3_client.head_object.side_effect = RuntimeError("404 Not Found")
+
+        result = self.adapter.lambda_handler(self.event, None)
+
+        self.assertEqual(result, {"eventId": "legacy-canonical-event-id"})
+        self.s3_client.head_object.assert_not_called()
+        self.events_client.put_events.assert_not_called()
 
     def test_configures_object_version_as_required_idempotency_key(self):
         self.assertEqual(
