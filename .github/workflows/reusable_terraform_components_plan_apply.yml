@@ -55,7 +55,7 @@ name: terraform plan apply
         type: boolean
         required: false
         default: false
-        description: "Optional: set to true when the caller already fetched secrets and is passing them in via ENVIRONMENT_MANAGEMENT/GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT secrets, to skip fetching them again here."
+        description: "Optional: set to true when the caller passes the pre-fetched environment, CI user and GitHub App secrets, to skip fetching them again here."
       mint_grafana_token:
         type: boolean
         required: false
@@ -77,8 +77,12 @@ name: terraform plan apply
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT:
         required: false
         description: "Optional: pre-fetched github_ci_user_environments_repo_pat secret, passed down from a caller that already ran fetch-secrets. When omitted, this workflow fetches it itself."
+      MP_GITHUB_APP_PRIVATE_KEY:
+        required: false
+        description: "Optional: pre-fetched encrypted GitHub App private key."
 
 env:
+  APP_ID: 2013696
   ACCOUNT_NAME: "${{ inputs.account_name || format('{0}-{1}', inputs.application, inputs.environment) }}"
   WORKSPACE_NAME: "${{ inputs.account_name || format('{0}-{1}', inputs.application, inputs.environment) }}"
   SKIP_PLAN_EVALUATOR: "[]"
@@ -166,14 +170,40 @@ jobs:
           terraform_version: "${{ inputs.terraform_version }}"
           terraform_wrapper: false
 
+      - name: Decrypt GitHub App credentials
+        uses: ministryofjustice/modernisation-platform-github-actions/decrypt-secrets@5ec14e836f3de882a84f1c0b919645846a9d4f8e # v6.2.13
+        with:
+          mp_github_app_private_key: ${{ needs.fetch-secrets.outputs.mp_github_app_private_key || secrets.MP_GITHUB_APP_PRIVATE_KEY }}
+          PASSPHRASE: ${{ secrets.PASSPHRASE }}
+
+      - name: Create GitHub App token
+        id: module-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ env.APP_ID }}
+          private-key: ${{ env.MP_GITHUB_APP_PRIVATE_KEY }}
+          owner: ministryofjustice
+          permission-contents: read
+
+      - name: Clear GitHub App credentials
+        run: |
+          echo "MP_GITHUB_APP_PRIVATE_KEY=" >> "$GITHUB_ENV"
+
       #
       # Terraform Init
       #
       - name: Terraform Init
         working-directory: "${{ inputs.component != 'root' && format('terraform/environments/{0}/{1}', inputs.application, inputs.component) || format('terraform/environments/{0}', inputs.application) }}"
+        env:
+          MODULE_TOKEN: ${{ steps.module-token.outputs.token }}
         run: |
           terraform --version
           echo "terraform init"
+          auth=$(printf 'x-access-token:%s' "$MODULE_TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/ministryofjustice/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
           terraform init
 
       #
@@ -401,11 +431,37 @@ jobs:
           terraform_version: "${{ inputs.terraform_version }}"
           terraform_wrapper: false
 
+      - name: Decrypt GitHub App credentials
+        uses: ministryofjustice/modernisation-platform-github-actions/decrypt-secrets@5ec14e836f3de882a84f1c0b919645846a9d4f8e # v6.2.13
+        with:
+          mp_github_app_private_key: ${{ needs.fetch-secrets.outputs.mp_github_app_private_key || secrets.MP_GITHUB_APP_PRIVATE_KEY }}
+          PASSPHRASE: ${{ secrets.PASSPHRASE }}
+
+      - name: Create GitHub App token
+        id: module-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ env.APP_ID }}
+          private-key: ${{ env.MP_GITHUB_APP_PRIVATE_KEY }}
+          owner: ministryofjustice
+          permission-contents: read
+
+      - name: Clear GitHub App credentials
+        run: |
+          echo "MP_GITHUB_APP_PRIVATE_KEY=" >> "$GITHUB_ENV"
+
       - name: Terraform Init
         working-directory: "${{ inputs.component != 'root' && format('terraform/environments/{0}/{1}', inputs.application, inputs.component) || format('terraform/environments/{0}', inputs.application) }}"
+        env:
+          MODULE_TOKEN: ${{ steps.module-token.outputs.token }}
         run: |
           terraform --version
           echo "terraform init"
+          auth=$(printf 'x-access-token:%s' "$MODULE_TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/ministryofjustice/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
           terraform init
 
       - name: Terraform Workspace Select
