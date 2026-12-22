@@ -409,14 +409,16 @@ python3 cluster-components/tests/run_alloy_plan_tests.py
 python3 cluster-components/tests/run_alloy_tests.py
 ```
 
-Delete the generated `.terraform.lock.hcl` afterwards. Both tests plan this
-root with the real chart render and mock providers, so they use the exact
-configuration CI would apply:
+Delete the generated `.terraform.lock.hcl` afterwards. Both tests use the
+real Helm provider to render `k8s-monitoring`, then render the pinned `alloy`
+chart in a second plan using each release's generated values. The tests do
+not install anything or contact a cluster.
 
 - `run_alloy_plan_tests.py` checks the activation gate in every workspace and
-  each switch combination, the resources created, each collector's RBAC,
-  Service, NetworkPolicy and controller, and the `ClusterNetworkPolicy`
-  selectors and single named port.
+  each switch combination, the resources created, each rendered ClusterRole's
+  exact grants and ServiceAccount binding, the Service, NetworkPolicy and
+  controller settings, and the `ClusterNetworkPolicy` selectors and single
+  named port.
 - `run_alloy_tests.py` runs every planned collector with real Alloy against
   local endpoints: synthetic kubelet and API server endpoints behind a test
   CA, KSM, node-exporter, annotated pods and services, a fake Kubernetes API
