@@ -29,9 +29,9 @@ Office hours, usually 8am-5pm on working days
 
 ### **Temporary incident containment:**
 
-The application Auto Scaling groups in development, preproduction and production have their capacity set to zero, with launch and scheduled actions suspended. Restore these settings only when the incident team agrees.
+The application and bastion Auto Scaling groups in development, preproduction and production are configured with capacity set to zero and launch and scheduled actions suspended. Restore these settings only when the incident team agrees.
 
-The bastion Auto Scaling group is managed separately by a shared module. Its manual containment settings must be preserved and its Terraform plan reviewed before applying changes.
+The bastion uses a pinned maintenance version of the shared module. Its scheduled scale-up remains configured but is suspended during containment. Review Terraform plans before applying changes to ensure containment is preserved.
 
 ### **Incident contact details:**
 

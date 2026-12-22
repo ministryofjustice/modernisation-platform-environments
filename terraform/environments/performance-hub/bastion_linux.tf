@@ -4,7 +4,7 @@ locals {
 
 # tfsec:ignore:aws-s3-enable-bucket-encryption tfsec:ignore:aws-s3-encryption-customer-key tfsec:ignore:aws-s3-enable-bucket-logging tfsec:ignore:aws-s3-enable-versioning
 module "bastion_linux" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-bastion-linux?ref=e4a3840d4b7b327228d1397bb684bc79cd4e76cb"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-bastion-linux?ref=11c4fee80729676bfa8a6e291a49a0fd8ba75a8f"
 
   providers = {
     aws.share-host   = aws.core-vpc # core-vpc-(environment) holds the networking for all accounts
@@ -21,7 +21,8 @@ module "bastion_linux" {
   log_glacier_days     = 60  # days before moving to Glacier
   log_expiry_days      = 180 # days before log expiration
   # bastion
-  allow_ssh_commands = false
+  allow_ssh_commands              = false
+  autoscaling_containment_enabled = true
 
   app_name      = var.networking[0].application
   business_unit = local.vpc_name
