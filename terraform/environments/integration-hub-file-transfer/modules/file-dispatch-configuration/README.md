@@ -8,7 +8,7 @@ Sensitive notification values and credentials must not be committed here. Terraf
 
 ## Outputs
 
-`prefixes` exports the runtime `action` and `notifications` settings only: identities contain source prefixes, and each prefix contains its dispatch settings. This shape is easier to read and edit, and the parent component uses it when creating secrets.
+`prefixes` supplies the parent component with each route's `action`, pickup `notifications` and, for opted-in routes, `failure_notifications`. Notification destinations in the dispatch secret are recipient IDs; Slack workspace and channel IDs stay in Terraform.
 
 `entries` presents the same non-sensitive action settings in a form suited to Terraform resources. Each entry is keyed by a short identifier derived from its identity and source prefix. Delivery patterns can filter this map by action and use it directly with `for_each`.
 
@@ -77,28 +77,76 @@ Replace the example CIDR with the recipient's approved IPv4 CIDRs and the host-k
 Keep the SSH client keypair in the delivery component's separate private/public Secrets Manager secrets, not in this action. The shared SFTP pipeline is always enabled, including when there are no configured entries; requests without an authorised entry are rejected. Complete recipient onboarding and interoperability checks before sending files through a configured route. See the
 [SFTP component](../../push-to-sftp/README.md) for deployment and credential handling.
 
-## Slack pickup configuration
+## Notifications
 
-Configure the ready-to-collect message under `notifications.on_pickup_ready.slack`: set `workspace_id`, `channel_id` and `recipient_id`. In the separate `pickup` block, set the same `recipient_id` and provide `authorised_groups` (group name to Identity Center group ID). For a route without pickup or notifications, use `notifications = {}`.
+For each source prefix, choose who needs to hear about which outcome:
 
-Terraform rejects `notifications.on_pickup_ready` without a `pickup` block on the same route. A failure alert on its own does not require pickup.
+- `on_pickup_ready` tells the **recipient** that a clean file is ready to collect.
+  It requires a `pickup` block on the same route, with a matching `recipient_id`.
+- `on_failure` tells the **sender** that the file was quarantined, sent for
+  investigation, or could not be delivered after retries. This is available in
+  development only. It does not require or grant pickup access.
 
-`pickup_recipients` exports those settings with the source prefix, keyed by the recipient ID. The pickup component uses them to configure Slack delivery and read-only grants to `<recipient_id>/*`. The `pickup` block is not written to the dispatch secret. Existing web-app assignments remain in the root configuration; the group IDs here must refer to groups already assigned to that application.
+Slack is the only supported channel. In the example below, pickup links go to
+one channel and failure alerts go to another. `recipient_id` is MFT's name for
+the destination; `workspace_id` and `channel_id` identify it in Slack.
 
-Keep recipient IDs and group names stable: they form resource keys and pickup folder paths. Adding pickup access does not grant upload/delete permission or change the existing incoming-folder grants.
+```hcl
+notifications = {
+  on_pickup_ready = {
+    email = null
+    slack = {
+      recipient_id = "partner-pickup"
+      workspace_id = "<workspace ID>"
+      channel_id   = "<pickup channel ID>"
+    }
+    teams = null
+  }
+  on_failure = {
+    slack = {
+      recipient_id = "partner-alerts"
+      workspace_id = "<workspace ID>"
+      channel_id   = "<sender channel ID>"
+    }
+  }
+}
 
-## Slack failure alerts (development)
+pickup = {
+  recipient_id      = "partner-pickup"
+  authorised_groups = { partner = "<Identity Center group ID>" }
+}
+```
 
-Set `notifications.on_failure.slack` with its own `recipient_id`, `workspace_id`
-and `channel_id` to notify a sender of confirmed quarantine, investigation or
-failed delivery. Omit it for no alerts. It grants no pickup access and never
-falls back to the pickup channel. Share a channel only if authorised for both audiences.
+Adapt the example to the route:
 
-New dispatch secrets include `failure_notifications.slack` with the sender
-recipient ID. For an existing route, update this field through the usual secret
-management process; Terraform does not overwrite live secret values. Leave
-`notifications.slack` unchanged for pickup. For a shared channel, apply the
-parent component (failure topic) before pickup (Slack subscription).
+- **Pickup only:** leave out `on_failure`, as in the [test pickup route](./locals-test.tf).
+  Failures will not be sent to the pickup channel as a fallback.
+- **Failure alerts only:** keep `on_failure` and the existing delivery `action`;
+  leave out `on_pickup_ready` and `pickup`.
+- **Both notices in one channel:** use the same workspace and channel IDs for
+  both events, as in the [development route](./locals-development.tf). Only
+  share a channel if its members are authorised to receive both messages.
+- **Neither:** for a delivery route with no notices, use `notifications = {}`.
+
+The `pickup` block controls access, not where messages go. Its groups must
+already be assigned to the web app. They get read-only access to
+`<recipient_id>/*`, not upload or delete access. Keep the pickup recipient ID
+and group names stable: Terraform uses them as resource keys.
+
+### Enabling failure alerts on an existing route
+
+1. Apply the parent file-transfer component to create the failure topic. For a
+   shared channel, apply the pickup component **after the parent succeeds** so
+   it can subscribe the existing Slack connection to the new topic.
+2. Terraform seeds new dispatch secrets but does not overwrite existing secret
+   values. For an existing route, use the approved secret-management process to
+   add `"failure_notifications": {"slack": "partner-alerts"}` to the live secret,
+   using the actual sender recipient ID. Leave the existing `action` and
+   `notifications.slack` (pickup) unchanged. A secret without the new field
+   authorises no failure notice.
+3. Use a **new upload** for the [development check](../../README.md#sender-failure-alerts-development).
+   A delayed failure for a file uploaded before the routing change is not a
+   valid test: the notifier suppresses it rather than alert a newly assigned channel.
 
 If publication is unconfirmed, preserve the DynamoDB record and investigate the
 workflow DLQ rather than forcing another send. SNS acceptance does not prove a

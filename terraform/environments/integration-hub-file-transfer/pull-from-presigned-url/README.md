@@ -12,12 +12,18 @@ AWS commands are disabled for this notification integration.
 
 Pickup recipients are configured beside their source prefixes in
 `modules/file-dispatch-configuration/locals-<environment>.tf`. The `pickup` block
-contains the recipient ID, authorised group IDs and Slack destination. Root keeps
+contains the pickup recipient ID and authorised group IDs. The Slack destination
+is under `notifications.on_pickup_ready.slack` and must use the same recipient ID.
+Opting into sender failure alerts does not give the sender pickup access or
+change where the pickup notice goes. See the [notification settings](../modules/file-dispatch-configuration/README.md#notifications).
+Root keeps
 the existing Transfer web app identity configuration and application assignments.
 This component adds a `READ` grant for each configured group to its recipient's
 pickup directory; it does not expand the existing incoming-folder grant.
 
-Apply the root dispatch configuration before this component. After applying, upload
+Apply the root dispatch configuration before this component. If both notices
+use the same Slack channel, root creates the failure topic and this component
+adds it to the existing Slack connection. After applying, upload
 a fresh harmless file through the API. Check the retained S3 copy, SNS publication
 and the actual Slack message. A `published` worker outcome confirms SNS accepted
 it; it does not prove Slack delivery. The message includes the portal link and a
