@@ -6,12 +6,15 @@ locals {
     production    = local.production
   }
 
-  # Keep Terraform-only pickup settings out of the runtime dispatch secret.
+  # Preserve the flat dispatch-secret contract; only recipient IDs belong there.
   dispatch_prefixes = {
     for identity, prefixes in local.file_dispatch_prefixes[var.environment] : identity => {
       for prefix, configuration in prefixes : prefix => {
-        action        = configuration.action
-        notifications = configuration.notifications
+        action = configuration.action
+        notifications = merge(
+          { email = null, slack = null, teams = null },
+          { for method, destination in try(configuration.notifications.on_pickup_ready, {}) : method => destination.recipient_id }
+        )
       }
     }
   }
@@ -47,9 +50,9 @@ locals {
   pickup_entries = flatten([
     for identity, prefixes in local.file_dispatch_prefixes[var.environment] : [
       for source_prefix, configuration in prefixes : {
-        prefix        = "${identity}${source_prefix}"
-        notifications = configuration.notifications
-        pickup        = configuration.pickup
+        prefix = "${identity}${source_prefix}"
+        slack  = configuration.notifications.on_pickup_ready.slack
+        pickup = configuration.pickup
       } if try(configuration.pickup, null) != null
     ]
   ])
@@ -58,8 +61,8 @@ locals {
     for entry in local.pickup_entries : entry.pickup.recipient_id => {
       prefix            = entry.prefix
       authorised_groups = entry.pickup.authorised_groups
-      slack_channel_id  = entry.pickup.slack_channel_id
-      slack_team_id     = entry.pickup.slack_team_id
+      slack_channel_id  = entry.slack.channel_id
+      slack_team_id     = entry.slack.workspace_id
     }
   }
 }

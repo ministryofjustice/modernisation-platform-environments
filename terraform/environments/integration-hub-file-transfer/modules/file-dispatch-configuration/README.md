@@ -79,7 +79,7 @@ Keep the SSH client keypair in the delivery component's separate private/public 
 
 ## Slack pickup configuration
 
-Add a `pickup` block beside `action` and `notifications` in the relevant source prefix entry. Set `recipient_id` to the same value as `notifications.slack`, and provide `authorised_groups` (group name to Identity Center group ID), `slack_channel_id` and `slack_team_id`.
+Configure the ready-to-collect message under `notifications.on_pickup_ready.slack`: set `workspace_id`, `channel_id` and `recipient_id`. In the separate `pickup` block, set the same `recipient_id` and provide `authorised_groups` (group name to Identity Center group ID). For a route without pickup or notifications, use `notifications = {}`.
 
 `pickup_recipients` exports those settings with the source prefix, keyed by the recipient ID. The pickup component uses them to configure Slack delivery and read-only grants to `<recipient_id>/*`. The `pickup` block is not written to the dispatch secret. Existing web-app assignments remain in the root configuration; the group IDs here must refer to groups already assigned to that application.
 

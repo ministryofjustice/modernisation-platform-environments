@@ -64,7 +64,7 @@ output "pickup_recipients" {
 
   precondition {
     condition = alltrue([
-      for entry in local.pickup_entries : entry.notifications.slack == entry.pickup.recipient_id
+      for entry in local.pickup_entries : entry.slack.recipient_id == entry.pickup.recipient_id
     ])
     error_message = "The Slack dispatch destination must match its pickup recipient ID."
   }
