@@ -146,16 +146,24 @@ resource "aws_workspacesweb_browser_settings" "main" {
   browser_policy = jsonencode({
     "chromePolicies" = {
       "ManagedBookmarks" = {
-        "value" = [
-          {
-            "name" = "PUI"
-            "url"  = "https://${local.pui_url}/civil"
-          },
-          {
-            "name" = "OIA Hub"
-            "url"  = "https://${local.oia_url}"
-          }
-        ]
+        "value" = concat(
+          [
+            {
+              "name" = "PUI"
+              "url"  = "https://${local.pui_url}/civil"
+            },
+            {
+              "name" = "OIA Hub"
+              "url"  = "https://${local.oia_url}"
+            }
+          ],
+          local.pui_feasibility_enabled ? [
+            {
+              "name" = "PUI Feasibility"
+              "url"  = "https://${local.pui_feasibility_url}"
+            }
+          ] : []
+        )
       }
       "BookmarkBarEnabled" = {
         "value" = true
@@ -178,7 +186,7 @@ resource "aws_workspacesweb_browser_settings" "main" {
         ]
       }
       "URLAllowlist" = {
-        "value" = [
+        "value" = concat([
           "[*.]accessmycloudpc.com",
           "[*.]auth.microsoft.com",
           "[*.]authpoint.deu.cloud.watchguard.com",
@@ -251,7 +259,7 @@ resource "aws_workspacesweb_browser_settings" "main" {
           "www.gov.uk",
           "www.justice.gov.uk",
           "www.smartsurvey.co.uk"
-        ]
+        ], local.pui_feasibility_enabled ? [local.pui_feasibility_url] : [])
       }
       "AlwaysOpenPdfExternally" = {
         "value" = false
