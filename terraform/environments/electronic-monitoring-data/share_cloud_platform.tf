@@ -179,6 +179,11 @@ resource "aws_lakeformation_resource" "data_bucket" {
   role_arn = module.lakeformation_registration_iam_role.arn
 }
 
+resource "aws_lakeformation_resource" "raw_formatted_data_bucket" {
+  arn      = module.s3-raw-formatted-data-bucket.bucket.arn
+  role_arn = module.lakeformation_registration_iam_role.arn
+}
+
 module "emd_ears_sars_cp_role" {
   #checkov:skip=CKV_TF_1:Module registry does not support commit hashes for versions
   #checkov:skip=CKV_TF_2:Module registry does not support tags for versions
@@ -756,7 +761,7 @@ module "specials_cmt_front_end_assumable_role" {
 #     data.aws_iam_role.github_actions_role.arn,
 #     data.aws_iam_session_context.current.issuer_arn
 #   ]
-#   data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
+#   data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
 #   role_arn                = module.cmt_front_end_assumable_role.iam_role_arn
 # }
 
@@ -771,7 +776,7 @@ module "specials_cmt_front_end_assumable_role" {
 #     data.aws_iam_role.github_actions_role.arn,
 #     data.aws_iam_session_context.current.issuer_arn
 #   ]
-#   data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
+#   data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
 #   role_arn                = module.specials_cmt_front_end_assumable_role.iam_role_arn
 # }
 
@@ -1048,6 +1053,29 @@ resource "aws_iam_role_policy_attachment" "standard_athena_access_ac" {
 
 resource "aws_iam_role_policy_attachment" "ac_specific_access" {
   policy_arn = aws_iam_policy.emac_di_permissions.arn
+  role       = module.acquisitive_crime_assumable_role.iam_role_name
+}
+
+data "aws_iam_policy_document" "ac_readiness_health_invoke" {
+  statement {
+    sid    = "InvokeAcReadinessHealth"
+    effect = "Allow"
+    actions = [
+      "execute-api:Invoke",
+    ]
+    resources = [
+      "${aws_api_gateway_rest_api.ops_api.execution_arn}/*/GET/health/acquisitive_crime",
+    ]
+  }
+}
+
+resource "aws_iam_policy" "ac_readiness_health_invoke" {
+  name   = "ac_readiness_health_invoke_${local.environment_shorthand}"
+  policy = data.aws_iam_policy_document.ac_readiness_health_invoke.json
+}
+
+resource "aws_iam_role_policy_attachment" "ac_readiness_health_invoke" {
+  policy_arn = aws_iam_policy.ac_readiness_health_invoke.arn
   role       = module.acquisitive_crime_assumable_role.iam_role_name
 }
 

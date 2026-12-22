@@ -491,7 +491,10 @@ data "aws_iam_policy_document" "redshift_federated_query" {
     actions = [
       "secretsmanager:GetSecretValue"
     ]
-    resources = [for s in module.probation_source_secret : s.secret_arn]
+    resources = concat(
+      [for s in module.probation_source_secret : s.secret_arn],
+      [for name, secret in module.dps_source_secret : secret.secret_arn if local.dps_domains[name].share_with_cloud_platform]
+    )
   }
 }
 

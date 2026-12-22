@@ -55,12 +55,17 @@ name: terraform plan apply
         type: boolean
         required: false
         default: false
-        description: "Optional: set to true when the caller already fetched secrets and is passing them in via ENVIRONMENT_MANAGEMENT/GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT secrets, to skip fetching them again here."
+        description: "Optional: set to true when the caller passes the pre-fetched environment, CI user and GitHub App secrets, to skip fetching them again here."
       mint_grafana_token:
         type: boolean
         required: false
         default: false
         description: "Optional: set to true when the component manages Amazon Managed Grafana objects with the Grafana provider. Mints a short-lived AMG service account token into GRAFANA_AUTH and sets TF_VAR_grafana_url. No-op when the workspace has no AMG workspace."
+      aws_max_attempts:
+        type: number
+        required: false
+        default: 0
+        description: "Optional: set AWS CLI maximum attempts for this workflow run."
     secrets:
       MODERNISATION_PLATFORM_ACCOUNT_ID:
         required: true
@@ -72,8 +77,12 @@ name: terraform plan apply
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT:
         required: false
         description: "Optional: pre-fetched github_ci_user_environments_repo_pat secret, passed down from a caller that already ran fetch-secrets. When omitted, this workflow fetches it itself."
+      MP_GITHUB_APP_PRIVATE_KEY:
+        required: false
+        description: "Optional: pre-fetched encrypted GitHub App private key."
 
 env:
+  APP_ID: 2013696
   ACCOUNT_NAME: "${{ inputs.account_name || format('{0}-{1}', inputs.application, inputs.environment) }}"
   WORKSPACE_NAME: "${{ inputs.account_name || format('{0}-{1}', inputs.application, inputs.environment) }}"
   SKIP_PLAN_EVALUATOR: "[]"
@@ -143,26 +152,58 @@ jobs:
           echo "BACKEND_NUMBER=${BACKEND_NUMBER}" >> $GITHUB_ENV
 
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd  # v6.3.0
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           role-to-assume: "arn:aws:iam::${{ env.ACCOUNT_NUMBER }}:role/github-actions-plan"
           role-session-name: "githubactionsplanrolesession"
           aws-region: "eu-west-2"
 
+      - name: Configure AWS CLI retries
+        if: inputs.aws_max_attempts > 0
+        run: |
+          echo "AWS_RETRY_MODE=standard" >> "$GITHUB_ENV"
+          echo "AWS_MAX_ATTEMPTS=${{ inputs.aws_max_attempts }}" >> "$GITHUB_ENV"
+
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e  # v4.0.1
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: "${{ inputs.terraform_version }}"
           terraform_wrapper: false
+
+      - name: Decrypt GitHub App credentials
+        uses: ministryofjustice/modernisation-platform-github-actions/decrypt-secrets@5ec14e836f3de882a84f1c0b919645846a9d4f8e # v6.2.13
+        with:
+          mp_github_app_private_key: ${{ needs.fetch-secrets.outputs.mp_github_app_private_key || secrets.MP_GITHUB_APP_PRIVATE_KEY }}
+          PASSPHRASE: ${{ secrets.PASSPHRASE }}
+
+      - name: Create GitHub App token
+        id: module-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ env.APP_ID }}
+          private-key: ${{ env.MP_GITHUB_APP_PRIVATE_KEY }}
+          owner: ministryofjustice
+          permission-contents: read
+
+      - name: Clear GitHub App credentials
+        run: |
+          echo "MP_GITHUB_APP_PRIVATE_KEY=" >> "$GITHUB_ENV"
 
       #
       # Terraform Init
       #
       - name: Terraform Init
         working-directory: "${{ inputs.component != 'root' && format('terraform/environments/{0}/{1}', inputs.application, inputs.component) || format('terraform/environments/{0}', inputs.application) }}"
+        env:
+          MODULE_TOKEN: ${{ steps.module-token.outputs.token }}
         run: |
           terraform --version
           echo "terraform init"
+          auth=$(printf 'x-access-token:%s' "$MODULE_TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/ministryofjustice/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
           terraform init
 
       #
@@ -176,7 +217,7 @@ jobs:
       - name: Validate Tags
         id: validate
         if: github.event.ref != 'refs/heads/main' && (startsWith(env.WORKSPACE_NAME, 'ccms') || startsWith(env.WORKSPACE_NAME, 'laa-ccms-soa'))
-        uses: ministryofjustice/coat-tag-validator@36b20fd9ac821edef470e2613a66ed3c40535b91 # v2.2.5
+        uses: ministryofjustice/coat-tag-validator@5542390f2196634a02ea0ed210ac661c4a2331af # v2.2.6
         continue-on-error: true
         with:
           terraform_directory: ${{ inputs.component != 'root' && format('terraform/environments/{0}/{1}', inputs.application, inputs.component) || format('terraform/environments/{0}', inputs.application) }}
@@ -378,23 +419,49 @@ jobs:
           echo "BACKEND_NUMBER=${BACKEND_NUMBER}" >> $GITHUB_ENV
 
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd  # v6.3.0
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           role-to-assume: "arn:aws:iam::${{ env.ACCOUNT_NUMBER }}:role/github-actions-apply"
           role-session-name: "githubactionsrolesession"
           aws-region: "eu-west-2"
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e  # v4.0.1
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: "${{ inputs.terraform_version }}"
           terraform_wrapper: false
 
+      - name: Decrypt GitHub App credentials
+        uses: ministryofjustice/modernisation-platform-github-actions/decrypt-secrets@5ec14e836f3de882a84f1c0b919645846a9d4f8e # v6.2.13
+        with:
+          mp_github_app_private_key: ${{ needs.fetch-secrets.outputs.mp_github_app_private_key || secrets.MP_GITHUB_APP_PRIVATE_KEY }}
+          PASSPHRASE: ${{ secrets.PASSPHRASE }}
+
+      - name: Create GitHub App token
+        id: module-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ env.APP_ID }}
+          private-key: ${{ env.MP_GITHUB_APP_PRIVATE_KEY }}
+          owner: ministryofjustice
+          permission-contents: read
+
+      - name: Clear GitHub App credentials
+        run: |
+          echo "MP_GITHUB_APP_PRIVATE_KEY=" >> "$GITHUB_ENV"
+
       - name: Terraform Init
         working-directory: "${{ inputs.component != 'root' && format('terraform/environments/{0}/{1}', inputs.application, inputs.component) || format('terraform/environments/{0}', inputs.application) }}"
+        env:
+          MODULE_TOKEN: ${{ steps.module-token.outputs.token }}
         run: |
           terraform --version
           echo "terraform init"
+          auth=$(printf 'x-access-token:%s' "$MODULE_TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/ministryofjustice/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
           terraform init
 
       - name: Terraform Workspace Select

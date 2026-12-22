@@ -335,7 +335,7 @@ resource "aws_security_group" "cluster_ec2" {
     from_port       = 3389
     to_port         = 3389
     protocol        = "tcp"
-    security_groups = [module.bastion_linux.bastion_security_group]
+    security_groups = [module.bastion_linux.bastion_security_group.id]
   }
 
   egress {
@@ -450,6 +450,16 @@ resource "aws_autoscaling_group" "cluster-scaling-group" {
     version = aws_launch_template.ec2-launch-template.latest_version
   }
 
+  # Replace hosts when the launch template changes, launching new instances before
+  # terminating old ones so capacity is never reduced (max 200% stays within ec2_max_size)
+  instance_refresh {
+    strategy = "Rolling"
+    preferences {
+      min_healthy_percentage = 100
+      max_healthy_percentage = 200
+      instance_warmup        = 300
+    }
+  }
 
   tag {
     key                 = "Name"

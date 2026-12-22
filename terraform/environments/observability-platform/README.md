@@ -1,81 +1,108 @@
-# Service Runbook
+# Observability Platform
 
-<!-- This is a template that should be populated by the development team when moving to the modernisation platform, but also reviewed and kept up to date.
-To ensure that people looking at your runbook can get the information they need quickly, your runbook should be short but clear. Throughout, only use acronyms if you’re confident that someone who has just been woken up at 3am would understand them. -->
+This environment runs the Observability Platform's central Grafana estate on
+the Modernisation Platform. It manages the Amazon Managed Grafana (AMG)
+workspace and the Grafana Cloud stack, and connects them to tenant AWS
+accounts. See the
+[user guide](https://user-guide.observability-platform.service.justice.gov.uk/)
+for tenant documentation.
 
-_If you have any questions surrounding this page please post in the `#team-name` channel._
+It is owned by `@ministryofjustice/observability-platform` (see `CODEOWNERS`).
+Development alerts go to `#observability-platform-development-alerts` and
+production alerts to `#observability-platform-production-alerts`.
 
-## Mandatory Information
+## Environments
 
-### **Last review date:**
+| | Development | Production |
+| --- | --- | --- |
+| AMG Grafana version | 12.4 | 10.4 |
+| AMG API key rotator | 1.2.3 (service account tokens) | 1.0.10 (legacy API keys) |
+| Grafana Cloud stack | `mojobservabilitydevelopment` | `mojobservabilityproduction` |
 
-<!-- Adding the last date this page was reviewed, with any accompanying information -->
+## Amazon Managed Grafana
 
-### **Description:**
+| File | Contents |
+| --- | --- |
+| `amg-tenant-environment-configurations.tf` | Tenants, their AWS accounts and data source flags. The header comment lists the flag defaults. |
+| `amg-tenants.tf` | Tenant lookups and the tenant-configuration module call. |
+| `amg-workspace.tf` | The workspace, its SSO roles, the default Prometheus and GitHub data sources, the remote CloudWatch IAM policy and the Amazon Managed Service for Prometheus workspace. |
+| `amg-dashboards.tf` | Dashboards loaded from [`dashboards/`](dashboards/README.md). |
+| `amg-api-key-rotator.tf` | The API key rotator Lambda and its weekly schedule. |
 
-<!-- A short (less than 50 word) description of what your service does, and who it’s for.-->
+If rotation fails, follow
+[API key rotation recovery](docs/amazon-managed-grafana/api-key-rotation-recovery.md).
 
-### **Service URLs:**
+## Grafana Cloud
 
-<!--  The URL(s) of the service’s production environment, and test environments if possible-->
+| File | Contents |
+| --- | --- |
+| `grafana-cloud-tenant-environment-configurations.tf` | Grafana Cloud tenants and their AWS accounts. |
+| `grafana-cloud-stack.tf` | The stack, and the Terraform service account and token used by its providers. |
+| `grafana-cloud-sso.tf` | GitHub SSO, tenant teams and folders, and platform team query access. |
+| `grafana-cloud-data-sources.tf` | GitHub and per-account AWS data sources. |
+| `grafana-cloud-cloudwatch.tf` | Pilot CloudWatch role for the Observability Platform account. |
+| `grafana-cloud-cp3-ingest.tf` | Production write policy, encrypted secret and [automatic first issuance](docs/grafana-cloud/overview.md#octo-alloy-first-issuance) for the [OCTO non-live Alloy pilot](../cloud-platform/README.md#octo-non-live-grafana-alloy-pilot). |
+| `grafana-cloud-cp3-access.tf` | Production GitHub team sync and label-based access control (LBAC) on `cp3-logs` and `cp3-metrics`. All Tempo sources are Admin-only for users. Review [source dependencies](docs/grafana-cloud/overview.md#before-approving-production-access-changes) before approval. |
+| `grafana-cloud-cp3-readers.tf` | Automatic first reader connections after permissions and LBAC checks. Follow the [pre-collection checks](docs/grafana-cloud/overview.md#pre-collection-access-checks) before enabling either signal. |
+| `grafana-cloud-git-sync.tf` | Git Sync of dashboards. |
+| `grafana-cloud-pdc-*.tf` | Private Data Source Connect networks, token rotation and the rotator Lambda. |
 
-### **Incident response hours:**
+Documentation:
 
-<!-- When your service receives support for urgent issues. This should be written in a clear, unambiguous way. For example: 24/7/365, Office hours, usually 9am-6pm on working days, or 7am-10pm, 365 days a year. -->
+- [Grafana Cloud overview](docs/grafana-cloud/overview.md): deployment order,
+  credential prerequisites and data sources.
+- [Git Sync](docs/grafana-cloud/git-sync.md).
+- [PDC token rotation runbook](docs/grafana-cloud/pdc-token-rotation.md):
+  onboarding, monitoring, failure and rollback.
 
-### **Incident contact details:**
+## Other resources
 
-<!-- How people can raise an urgent issue with your service. This must not be the email address or phone number of an individual on your team, it should be a shared email address, phone number, or website that allows someone with an urgent issue to raise it quickly. -->
+- `securityhub-metrics.tf` and `lambda/securityhub_metrics/`: a central event bus
+  and a Lambda that publishes new high and critical Security Hub findings as
+  CloudWatch metrics.
+- `observability-platform.tf`: the observability-platform-tenant module for
+  this account.
+- `secrets-manager.tf` and `data.tf`: secret containers and lookups. Secret
+  values are populated outside Terraform.
+- `contrib/`: operational scripts:
+  - `delete-contact-point.sh`: removes an AMG contact point from the
+    notification policy tree, then deletes it.
+  - `bootstrap-pdc-secret.py`: the PDC first-token bootstrap.
+  - `bootstrap-cp3-grafana.py`: first issuance only for the OCTO Alloy writer and the production Loki and Mimir readers.
+  - `check-pdc-readiness.sh`: read-only PDC readiness checks.
 
-### **Service team contact:**
+Identity Centre groups are resolved by display name using `ListGroups`, as the
+read-only SSO role does not permit the alternative `GetGroupId` lookup.
 
-<!-- How people with non-urgent issues or questions can get in touch with your team. As with incident contact details, this must not be the email address or phone number of an individual on the team, it should be a shared email address or a ticket tracking system.-->
+## Tests
 
-### **Hosting environment:**
+The `observability-platform` workflow runs these tests on every pull request
+and push to `main` that changes this environment. They need Terraform and
+Python 3, and no AWS credentials.
 
-Modernisation Platform
+```bash
+cd terraform/environments/observability-platform
+python3 -u tests/run_amg_prometheus_tests.py
+python3 -u tests/run_git_sync_tests.py
+python3 -u tests/run_pdc_rotation_tests.py
 
-<!-- If your service is hosted on another MOJ team’s infrastructure, link to their runbook. If your service has another arrangement or runs its own infrastructure, you should list the supplier of that infrastructure (ideally linking to your account’s login page) and describe, simply and briefly, how to raise an issue with them. -->
+for module in modules/grafana-cloud/{account-ownership,aws-account-data-sources,tenant-configuration}; do
+  terraform -chdir="${module}" init -backend=false && terraform -chdir="${module}" test
+done
+```
 
-## Optional
+The same workflow plans both environments on pull requests and applies them
+from `main`.
 
-### **Other URLs:**
+### Local CP3 bootstrap and access checks
 
-<!--  If you can, provide links to the service’s monitoring dashboard(s), health checks, documentation (ideally describing how to run/work with the service), and main GitHub repository. -->
+Before changing a bootstrap or CP3 Grafana access, run these checks locally
+from `terraform/environments/observability-platform`. They do not run in CI.
+Initialise the provider cache once; the tests run offline using disposable
+Terraform roots, mock providers and synthetic credentials.
 
-### **Expected speed and frequency of releases:**
-
-<!-- How often are you able to release changes to your service, and how long do those changes take? -->
-
-### **Automatic alerts:**
-
-<!-- List, briefly, problems (or types of problem) that will automatically alert your team when they occur. -->
-
-### **Impact of an outage:**
-
-<!-- A short description of the risks if your service is down for an extended period of time. -->
-
-### **Out of hours response types:**
-
-<!-- Describe how incidents that page a person on call are responded to. How long are out-of-hours responders expected to spend trying to resolve issues before they stop working, put the service into maintenance mode, and hand the issue to in-hours support? -->
-
-### **Consumers of this service:**
-
-<!-- List which other services (with links to their runbooks) rely on this service. If your service is considered a platform, these may be too numerous to reasonably list. -->
-
-### **Services consumed by this:**
-
-<!-- List which other services (with links to their runbooks) this service relies on. -->
-
-### **Restrictions on access:**
-
-<!-- Describe any conditions which restrict access to the service, such as if it’s IP-restricted or only accessible from a private network.-->
-
-### **How to resolve specific issues:**
-
-<!-- Describe the steps someone might take to resolve a specific issue or incident, often for use when on call. This may be a large amount of information, so may need to be split out into multiple pages, or link to other documents.-->
-
-### **Grafana Cloud:**
-
-Grafana Cloud deployment and credential prerequisites are documented in
-[Grafana Cloud](docs/grafana-cloud/overview.md).
+```bash
+terraform init -backend=false
+python3 -u tests/run_cp3_ingest_tests.py
+python3 -u tests/run_cp3_access_tests.py
+```

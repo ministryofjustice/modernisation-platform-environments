@@ -152,8 +152,8 @@ module "load_alcohol_monitoring_database" {
   count  = local.is-production ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "alcohol-monitoring"
   environment        = local.environment
@@ -171,8 +171,8 @@ module "load_orca_database" {
   count  = local.is-production ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "orca"
   environment        = local.environment
@@ -189,8 +189,8 @@ module "load_atrium_database" {
   count  = local.is-production ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "atrium"
   environment        = local.environment
@@ -208,8 +208,8 @@ module "load_atv_database" {
   count  = local.is-production ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "atv"
   environment        = local.environment
@@ -226,8 +226,8 @@ module "load_cap_dw_database" {
   count  = local.is-production ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name                 = "cap-dw"
   environment          = local.environment
@@ -246,8 +246,8 @@ module "load_emsys_mvp_database" {
   count  = local.is-production ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name                 = "emsys-mvp"
   environment          = local.environment
@@ -266,8 +266,8 @@ module "load_emsys_tpims_database" {
   count  = local.is-production ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name                 = "emsys-tpims"
   environment          = local.environment
@@ -288,8 +288,8 @@ module "load_lcm_archive_database" {
   count  = local.is-production ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name                 = "lcm-archive"
   environment          = local.environment
@@ -309,8 +309,8 @@ module "load_centurion_database" {
   count  = local.is-production ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name                 = "centurion"
   environment          = local.environment
@@ -330,8 +330,8 @@ module "load_fep_database" {
   count  = local.is-production ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "fep"
   environment        = local.environment
@@ -349,8 +349,8 @@ module "load_rf_hours_database" {
   count  = local.is-production ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "rf-hours"
   environment        = local.environment
@@ -367,8 +367,8 @@ module "load_subject_history_database" {
   count  = local.is-production ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "subject-history"
   environment        = local.environment
@@ -385,8 +385,8 @@ module "load_tasking_database" {
   count  = local.is-production ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "g4s-tasking"
   environment        = local.environment
@@ -404,8 +404,8 @@ module "load_telephony_database" {
   count  = local.is-production ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "telephony"
   environment        = local.environment
@@ -422,8 +422,8 @@ module "load_fms" {
   count  = local.is-development ? 0 : 1
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "fms"
   environment        = local.environment
@@ -443,8 +443,8 @@ module "load_mdss" {
   count  = local.is-development ? 0 : 1
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "mdss"
   environment        = local.environment
@@ -462,8 +462,8 @@ module "load_scram_alcohol_monitoring_database" {
   count  = local.is-production || local.is-test ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "scram-alcohol-monitoring"
   environment        = local.environment
@@ -481,8 +481,8 @@ module "full_reload_fms" {
   count  = local.is-development ? 0 : 1
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "fms"
   environment        = local.environment
@@ -502,8 +502,8 @@ module "load_gps" {
   count  = local.is-development ? 0 : 1
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "gps"
   environment        = local.environment
@@ -522,8 +522,8 @@ module "inc_load_gps" {
   count  = local.is-development ? 0 : 1
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "gps"
   environment        = local.environment
@@ -542,8 +542,8 @@ module "full_reload_mdss" {
   count  = local.is-development ? 0 : 1
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "mdss"
   environment        = local.environment
@@ -565,8 +565,8 @@ module "load_capita_blob_storage" {
   count  = local.is-production || local.is-development ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "capita-blob-storage"
   environment        = local.environment
@@ -583,8 +583,8 @@ module "load_g4s_atrium_unstructured" {
   count  = local.is-production || local.is-development ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "g4s-atrium-unstructured"
   environment        = local.environment
@@ -601,8 +601,8 @@ module "load_g4s_x_drive" {
   count  = local.is-production || local.is-development ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "g4s-x-drive"
   environment        = local.environment
@@ -619,8 +619,8 @@ module "load_integrity_database" {
   count  = local.is-production ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name                 = "integrity"
   environment          = local.environment
@@ -640,8 +640,8 @@ module "load_integrity_customdb_database" {
   count  = local.is-production ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name                 = "integrity-customdb"
   environment          = local.environment
@@ -661,8 +661,8 @@ module "load_buddi_database" {
   count  = local.is-production || local.is-test ? 1 : 0
   source = "./modules/ap_airflow_load_data_iam_role"
 
-  data_bucket_lf_resource = aws_lakeformation_resource.data_bucket.arn
-  de_role_arn             = try(one(data.aws_iam_roles.mod_plat_roles.arns))
+  data_bucket_lf_resources = toset([aws_lakeformation_resource.data_bucket.arn])
+  de_role_arn              = try(one(data.aws_iam_roles.mod_plat_roles.arns))
 
   name               = "buddi"
   environment        = local.environment

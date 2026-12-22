@@ -4,8 +4,8 @@ locals {
   environment_configurations = {
     development = {
       # Optionally set a private image tag independently of the Helm chart version.
-      litellm_image_tag                    = "v1.112.1-enterprise.1"
-      litellm_version                      = "1.110.2"
+      litellm_image_tag                    = "v1.114.0-enterprise.1"
+      litellm_version                      = "1.110.4"
       litellm_registry_credentials_enabled = true
       litellm_private_registry_enabled     = true
       litellm_gemini_live_defer_setup      = true
@@ -66,8 +66,8 @@ locals {
     }
     test = {
       # Optionally set a private image tag independently of the Helm chart version.
-      litellm_image_tag                    = "v1.112.1-enterprise.1"
-      litellm_version                      = "1.110.2"
+      litellm_image_tag                    = "v1.114.0-enterprise.1"
+      litellm_version                      = "1.110.4"
       litellm_registry_credentials_enabled = true
       litellm_private_registry_enabled     = true
       litellm_entra_client_secret_expiry   = "17-04-2027"
@@ -110,12 +110,12 @@ locals {
       elasticache_node_type = "cache.t4g.medium"
 
       ai_gateway_egress_policy_enabled = true
-      ai_gateway_ide_block             = "count"
+      ai_gateway_ide_block             = "block"
     }
     preproduction = {
       # Optionally set a private image tag independently of the Helm chart version.
-      litellm_image_tag                    = "v1.112.1-enterprise.1"
-      litellm_version                      = "1.110.2"
+      litellm_image_tag                    = "v1.114.0-enterprise.1"
+      litellm_version                      = "1.110.4"
       litellm_registry_credentials_enabled = true
       litellm_private_registry_enabled     = true
       litellm_entra_client_secret_expiry   = "08-05-2027"
@@ -154,12 +154,12 @@ locals {
       elasticache_node_type                     = "cache.t4g.medium"
 
       ai_gateway_egress_policy_enabled = true
-      ai_gateway_ide_block             = "count"
+      ai_gateway_ide_block             = "block"
     }
     production = {
       # Optionally set a private image tag independently of the Helm chart version.
-      litellm_image_tag                    = "v1.112.1-enterprise.1"
-      litellm_version                      = "1.110.2"
+      litellm_image_tag                    = "v1.114.0-enterprise.1"
+      litellm_version                      = "1.110.4"
       litellm_registry_credentials_enabled = true
       litellm_private_registry_enabled     = true
       litellm_gemini_live_defer_setup      = true
@@ -239,7 +239,7 @@ locals {
       elasticache_node_type                     = "cache.t4g.medium"
 
       ai_gateway_egress_policy_enabled = true
-      ai_gateway_ide_block             = "count"
+      ai_gateway_ide_block             = "block"
     }
   }
 }

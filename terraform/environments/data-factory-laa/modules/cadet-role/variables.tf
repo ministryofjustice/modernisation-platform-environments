@@ -3,6 +3,12 @@ variable "identity_provider_arn" {
   description = "Identity provider used to trust AP Compute account"
 }
 
+variable "extra_role_arns" {
+  description = "Optional list of IAM role ARNs allowed to assume this role."
+  type        = list(string)
+  default     = []
+}
+
 variable "kms_key_arn" {
   type = string
 }

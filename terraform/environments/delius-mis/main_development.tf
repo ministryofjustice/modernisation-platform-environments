@@ -49,6 +49,8 @@ module "environment_dev" {
 
   create_backup_role = true
 
+  ssm_patching = local.ssm_patching_dev
+
   tags = local.tags
 
   db_backup_config = local.db_backup_config_dev

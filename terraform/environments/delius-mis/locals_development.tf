@@ -4,6 +4,7 @@ locals {
   environment_config_dev = {
     legacy_engineering_vpc_cidr            = "10.161.98.0/25"
     legacy_counterpart_vpc_cidr            = "10.162.32.0/20"
+    data_factory_sandbox_vpc_cidr          = "10.26.16.0/21"
     legacy_ad_domain_name                  = null
     legacy_dns_ip_addrs                    = []
     legacy_resolver_ip_addrs               = ["10.162.33.11", "10.162.38.123", "10.162.43.195"]
@@ -68,7 +69,10 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = { backup = true }
+      tags = {
+        backup  = true
+        os-type = "linux"
+      }
     }
   }
 
@@ -96,7 +100,10 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = { backup = true }
+      tags = {
+        backup  = true
+        os-type = "linux"
+      }
     }
   }
 
@@ -124,7 +131,10 @@ locals {
       monitoring                   = true
       ebs_block_device_inline      = true
 
-      tags = { backup = true }
+      tags = {
+        backup  = true
+        os-type = "linux"
+      }
     }
   }
 
@@ -169,7 +179,10 @@ locals {
         hostname_type                        = "resource-name"
       }
 
-      tags = { backup = true }
+      tags = {
+        backup  = true
+        os-type = "windows"
+      }
     }
   }
   # automation test instance only - do not use
@@ -212,6 +225,7 @@ locals {
       tags = {
         backup      = false
         server-type = "MISDis"
+        os-type     = "windows"
       }
     }
   }
@@ -254,7 +268,10 @@ locals {
         hostname_type                        = "resource-name"
       }
 
-      tags = { backup = true }
+      tags = {
+        backup  = true
+        os-type = "windows"
+      }
     }
   }
 
@@ -301,6 +318,7 @@ locals {
       ansible_repo_basedir = "ansible"
       ansible_args         = "oracle_19c_install"
     }
+    tags = { os-type = "linux" }
   }
 
   # use slightly different config for each database
@@ -351,5 +369,9 @@ locals {
     expire_noncurrent_after_days = 10
   }
 
+  ssm_patching_dev = {
+    bip1_baseline_approve_until_date  = "2026-12-11"
+    bods1_baseline_approve_until_date = "2026-12-11"
+  }
 }
 

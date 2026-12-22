@@ -6,7 +6,7 @@
       "WAM_ALB": "WAM-ALB-DEV",
       "patch_group": "dev_win_patch",
       "patch_maintenance_window_name": "dev_patch_maintenance_window",
-      "patch_maintenance_schedule_cron": "cron(0 19 ? * 6#2 *)",
+      "patch_maintenance_schedule_cron": "cron(5 15 ? * 6#2 *)",
       "patch_maintenance_window_duration": 3,
       "maintenance_window_target_name": "development_maintenance_window_target",
       "maintenance_window_target_description": "This is the dev patch maintenance window target",
@@ -15,6 +15,7 @@
       "post_healthcheck_Priority": 20,
       "ssm_health_check_reports_s3": "moj-general-logs-dev",
       "cloudwatch_sns_topic_name": "ppud-dev-cw-alerts",
+      "cloudwatch_sns_std_and_sms_topic_name": "unused",
       "ses_iam_user": "ppud-development-email_user",
       "ses_secret_name": "ppud-development-ses-access-key"
     },
@@ -39,6 +40,7 @@
       "post_healthcheck_Priority": 20,
       "ssm_health_check_reports_s3": "moj-general-logs-uat",
       "cloudwatch_sns_topic_name": "ppud-uat-cw-alerts",
+      "cloudwatch_sns_std_and_sms_topic_name": "unused",
       "ses_iam_user": "ppud-preproduction-email_user",
       "ses_secret_name": "ppud-preproduction-ses-access-key"
     },
@@ -49,7 +51,7 @@
       "PPUD_Target": "PPUD",
       "patch_group": "prod_win_patch",
       "patch_maintenance_window_name": "prod_patch_maintenance_window",
-      "patch_maintenance_schedule_cron": "cron(0 20 ? * 3#3 *)",
+      "patch_maintenance_schedule_cron": "cron(5 15 ? * 6#2 *)",
       "patch_maintenance_window_duration": 4,
       "maintenance_window_target_name": "prod_patch_maintenance_window_target",
       "maintenance_window_target_description": "This is the production patch maintenance window target",

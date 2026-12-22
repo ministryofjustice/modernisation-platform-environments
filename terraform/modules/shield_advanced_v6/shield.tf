@@ -5,14 +5,14 @@ data "aws_iam_role" "srt_access" {
 data "external" "shield_protections" {
   program = [
     "bash", "-c",
-    "aws shield list-protections --output json | jq -c '.Protections | map({(.Id): (. | tostring)}) | add'"
+    "set -euo pipefail; aws shield list-protections --output json | jq -c '(.Protections // []) | map({(.Id): (. | tostring)}) | add // {}'"
   ]
 }
 
 data "external" "shield_waf" {
   program = [
     "bash", "-c",
-    "aws wafv2 list-web-acls --scope REGIONAL --output json | jq -c '[.WebACLs[] | select(.Name | startswith(\"FMManagedWebACL\"))] | sort_by(.Name) | .[0] | {arn: .ARN, name: .Name}'"
+    "set -euo pipefail; aws wafv2 list-web-acls --scope REGIONAL --output json | jq -c '[.WebACLs[] | select(.Name | startswith(\"FMManagedWebACL\"))] | sort_by(.Name) | .[0] | {arn: .ARN, name: .Name}'"
   ]
 }
 
@@ -184,6 +184,44 @@ resource "aws_wafv2_web_acl" "main" {
       visibility_config {
         cloudwatch_metrics_enabled = true
         metric_name                = rule.value["action"]
+        sampled_requests_enabled   = true
+      }
+    }
+  }
+  dynamic "rule" {
+    for_each = var.managed_rule_groups
+    content {
+      name     = rule.value["name"]
+      priority = rule.value["priority"]
+      override_action {
+        none {}
+      }
+      statement {
+        managed_rule_group_statement {
+          name        = rule.value["name"]
+          vendor_name = rule.value["vendor_name"]
+          version     = rule.value["version"]
+          dynamic "rule_action_override" {
+            for_each = rule.value["rule_action_overrides"]
+            content {
+              name = rule_action_override.key
+              action_to_use {
+                dynamic "block" {
+                  for_each = rule_action_override.value == "block" ? [1] : []
+                  content {}
+                }
+                dynamic "count" {
+                  for_each = rule_action_override.value == "count" ? [1] : []
+                  content {}
+                }
+              }
+            }
+          }
+        }
+      }
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = rule.value["name"]
         sampled_requests_enabled   = true
       }
     }

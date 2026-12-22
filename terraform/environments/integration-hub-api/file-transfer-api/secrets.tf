@@ -46,6 +46,16 @@ module "api_system_bearer_token_secret" {
   tags = local.tags
 }
 
+# Only the container is managed here; an authorised operator supplies its JSON value.
+resource "aws_secretsmanager_secret" "api_docs_entra" {
+  count = local.docs_entra_enabled ? 1 : 0
+
+  name                    = "${local.resource_name_prefix}-${local.environment}-docs-entra"
+  description             = "Staff sign-in for the File Transfer API documentation"
+  recovery_window_in_days = 7
+  tags                    = local.tags
+}
+
 module "api_docs_basic_auth_secret" {
   #checkov:skip=CKV_TF_1:Module registry does not support commit hashes for pinned versions
   source  = "terraform-aws-modules/secrets-manager/aws"

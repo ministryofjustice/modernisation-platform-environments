@@ -383,6 +383,8 @@ module "load_gems_lambda" {
     SCHEMA_PATH             = "schemas/allied/gems/",
     MOD_PLAT_ACCOUNT_ALIAS  = terraform.workspace
     MOD_PLAT_ACCOUNT_NUMBER = local.env_account_id
+    GEMS_MANIFEST_BUCKET    = module.s3-metadata-bucket.bucket.id
+    GEMS_MANIFEST_PREFIX    = "gems-manifest/current"
   }
 }
 
@@ -1259,6 +1261,7 @@ module "trigger_cadt" {
     TASK_DEFINITION_FAMILY = "create-a-derived-table"
     SUBNET_IDS             = jsonencode(data.aws_subnets.shared-private.ids)
     SECURITY_GROUPS        = jsonencode([aws_security_group.gdpr_batch_sg[0].id])
+    ENVIRONMENT_NAME       = local.environment_shorthand
   }
 }
 
@@ -1396,6 +1399,42 @@ module "trigger_api_integration" {
   environment_variables = {
     API_BASE_URL     = local.is-development || local.is-test ? "https://electronic-monitoring-data-person-match-api-dev.internal-non-prod.cloud-platform.service.justice.gov.uk" : local.is-preproduction ? "https://electronic-monitoring-data-person-match-api-preprod.internal-non-prod.cloud-platform.service.justice.gov.uk" : "https://electronic-monitoring-data-person-match-api.internal.cloud-platform.service.justice.gov.uk"
     ENVIRONMENT_NAME = local.environment_shorthand
+  }
+}
+
+# ------------------------------------------------------------------------------
+# AC readiness health
+# ------------------------------------------------------------------------------
+
+module "ac_readiness_health" {
+  source                         = "./modules/lambdas"
+  is_image                       = true
+  function_name                  = "ac_readiness_health"
+  role_name                      = aws_iam_role.ac_readiness_health.name
+  role_arn                       = aws_iam_role.ac_readiness_health.arn
+  handler                        = "ac_readiness_health.handler"
+  memory_size                    = 256
+  timeout                        = 10
+  reserved_concurrent_executions = 5
+
+  core_shared_services_id = local.environment_management.account_ids[
+    "core-shared-services-production"
+  ]
+
+  production_dev = local.is-production ? "prod" : (
+    local.is-preproduction ? "preprod" : (
+      local.is-test ? "test" : "dev"
+    )
+  )
+
+  cloudwatch_retention_days = 7
+
+  environment_variables = {
+    ENVIRONMENT_NAME            = local.environment_shorthand
+    POWERTOOLS_LOG_LEVEL        = "INFO"
+    POWERTOOLS_SERVICE_NAME     = "ac-readiness-health"
+    RECONCILIATION_STATE_BUCKET = module.s3-logging-bucket.bucket.id
+    RECONCILIATION_STATE_PREFIX = "downstream-reconciliation"
   }
 }
 
@@ -1604,6 +1643,10 @@ module "merge_redrive_planner" {
 
     CADT_ECS_CLUSTER_NAME = aws_ecs_cluster.cadt.name
     CADT_ECS_TASK_FAMILY  = aws_ecs_task_definition.create_a_derived_table.family
+    CADT_ARTEFACT_BUCKET  = module.s3-create-a-derived-table-bucket.bucket.id
+    CADT_RUN_RESULTS_PREFIX = (
+      "em_data_artefacts/${local.environment_shorthand}/run_artifacts/cadet-em-${local.environment_shorthand}/latest/target"
+    )
 
     STAGED_RECONCILIATION_STATE_MACHINE_ARN = (
       "arn:aws:states:${data.aws_region.current.name}:${local.env_account_id}:stateMachine:merge_into_mdss_staged_position"

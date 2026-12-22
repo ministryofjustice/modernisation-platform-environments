@@ -341,6 +341,18 @@ resource "aws_security_group" "all" {
   }
 }
 
+# Preproduction only: security group with no inbound or outbound rules, attached to s618358rgvw201
+resource "aws_security_group" "wam_portal_no_traffic" {
+  count       = local.is-preproduction == true ? 1 : 0
+  vpc_id      = data.aws_vpc.shared.id
+  name        = "wam-portal-no-traffic"
+  description = "WAM portal server with no inbound or outbound traffic"
+
+  tags = {
+    Name = "${var.networking[0].business-unit}-${local.environment}"
+  }
+}
+
 resource "aws_security_group_rule" "all_ingress" {
   for_each          = local.sg_all_ingress
   description       = each.value.description

@@ -5,7 +5,7 @@ module "managed_grafana" {
   #checkov:skip=CKV2_AWS_5:AMG doesn't run in a VPC, so it doesn't need a security group
 
   source  = "terraform-aws-modules/managed-service-grafana/aws"
-  version = "2.2.0"
+  version = "2.3.1"
 
   name = local.application_name
 
@@ -31,10 +31,10 @@ module "managed_grafana" {
 
   role_associations = {
     "ADMIN" = {
-      "group_ids" = [for group in data.aws_identitystore_group.observability_platform_admins : group.id]
+      "group_ids" = [for name in ["observability-platform", "operations-engineering", "azure-aws-sso-modernisation-platform"] : local.amg_identity_centre_group_ids[name]]
     }
     "EDITOR" = {
-      "group_ids" = [for team in data.aws_identitystore_group.amg_identity_centre_teams : team.id]
+      "group_ids" = [for name in local.amg_identity_centre_teams : local.amg_identity_centre_group_ids[name]]
     }
   }
 
@@ -123,10 +123,10 @@ resource "grafana_data_source" "observability_platform_prometheus" {
 }
 
 /* GitHub Source */
+# The GitHub plugin calls the GitHub API, so the data source has no URL.
 resource "grafana_data_source" "github" {
   type = "grafana-github-datasource"
   name = "ministryofjustice-github"
-  url  = module.managed_prometheus.workspace_prometheus_endpoint
   json_data_encoded = jsonencode({
     owner            = "ministryofjustice"
     selectedAuthType = "github-app"
@@ -136,4 +136,47 @@ resource "grafana_data_source" "github" {
   secure_json_data_encoded = jsonencode({
     privateKey = data.aws_secretsmanager_secret_version.github_app_private_key.secret_string
   })
+}
+
+/* Remote CloudWatch IAM Policy */
+data "aws_iam_policy_document" "amazon_managed_grafana_remote_cloudwatch" {
+  statement {
+    sid     = "AllowAssumeRole"
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
+    resources = [
+      for account in local.amg_aws_accounts : format(
+        "arn:aws:iam::%s:role/observability-platform",
+        account == "modernisation-platform" ? local.environment_management.modernisation_platform_account_id : local.environment_management.account_ids[account]
+      )
+    ]
+  }
+}
+
+module "amazon_managed_grafana_remote_cloudwatch_iam_policy" {
+  #checkov:skip=CKV_TF_1:Module is from Terraform registry
+  #checkov:skip=CKV_TF_2:Module registry does not support tags for versions
+
+  source  = "terraform-aws-modules/iam/aws//modules/iam-policy"
+  version = "6.12.0"
+
+  name_prefix = "amazon-managed-grafana-remote-cloudwatch"
+  description = "IAM Policy"
+
+  policy = data.aws_iam_policy_document.amazon_managed_grafana_remote_cloudwatch.json
+}
+
+/* Amazon Managed Service for Prometheus Workspace */
+# Legacy workspace, kept because the default AMG Prometheus data source above still queries it.
+# Retire it only after that data source has been removed or repointed.
+module "managed_prometheus" {
+  #checkov:skip=CKV_TF_1:Module registry does not support commit hashes for versions
+  #checkov:skip=CKV_TF_2:Module registry does not support tags for versions
+
+  source  = "terraform-aws-modules/managed-service-prometheus/aws"
+  version = "4.3.1"
+
+  workspace_alias = local.application_name
+
+  tags = local.tags
 }

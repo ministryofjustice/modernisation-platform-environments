@@ -219,9 +219,9 @@ resource "aws_workspaces_workspace" "this" {
   }
 
   tags = merge(var.tags, {
-      "Name" = "${var.application_name}-${var.environment}-workspace-${each.key}"
-      "User" = replace(each.value, "'", "")
-    })
+    "Name" = "${var.application_name}-${var.environment}-workspace-${each.key}"
+    "User" = replace(each.value, "'", "")
+  })
 
   lifecycle {
     ignore_changes = [bundle_id, workspace_properties]

@@ -609,6 +609,18 @@ resource "aws_lambda_function_event_invoke_config" "merge_ac_position" {
 }
 
 
+# ------------------------------------------------------------------------------
+# AC readiness health API
+# ------------------------------------------------------------------------------
+
+resource "aws_lambda_permission" "ac_readiness_health_api_gateway" {
+  statement_id  = "AllowAPIGatewayInvokeAcReadinessHealth"
+  action        = "lambda:InvokeFunction"
+  function_name = module.ac_readiness_health.lambda_function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_api_gateway_rest_api.ops_api.execution_arn}/*/GET/health/acquisitive_crime"
+}
+
 # --------------------------------------------------------
 # update_p1_export
 # --------------------------------------------------------

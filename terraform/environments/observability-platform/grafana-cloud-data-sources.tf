@@ -7,10 +7,10 @@ resource "grafana_cloud_plugin_installation" "github" {
 
   stack_slug = grafana_cloud_stack.observability_platform.slug
   slug       = "grafana-github-datasource"
-  version    = "2.10.0"
+  version    = "2.12.0"
 }
 
-# Uses the same GitHub App as the Amazon Managed Grafana data source in managed-grafana.tf.
+# Uses the same GitHub App as the Amazon Managed Grafana data source in amg-workspace.tf.
 resource "grafana_data_source" "cloud_github" {
   provider = grafana.stack
 
@@ -57,11 +57,11 @@ locals {
   # CloudWatch is a core data source.
   gc_aws_plugins = {
     "grafana-x-ray-datasource" = {
-      version = "2.17.7"
+      version = "2.17.9"
       used    = anytrue([for account in values(local.gc_accounts) : account.xray.enabled])
     }
     "grafana-amazonprometheus-datasource" = {
-      version = "3.3.5"
+      version = "3.3.6"
       used    = anytrue([for account in values(local.gc_accounts) : account.amazon_prometheus != null])
     }
   }
