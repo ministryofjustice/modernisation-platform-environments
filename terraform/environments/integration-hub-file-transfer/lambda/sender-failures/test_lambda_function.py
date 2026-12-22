@@ -75,6 +75,20 @@ class SenderFailureTests(unittest.TestCase):
         self.secret.update(ARN="arn:child", SecretString=json.dumps({"notifications": {"slack": "other"}}))
         self.assertIsNone(notice(self.event, **self.config))
 
+    def test_removing_opted_out_child_does_not_notify_parent_for_older_upload(self):
+        self.obj["key"] = self.receipt["source_key"] = "sender/sftp/private/report.csv"
+        routes = {"sender/sftp/": self.target, "sender/sftp/private/": None}
+        self.parameter["Value"] = json.dumps(routes)
+        self.assertIsNone(notice(self.event, **self.config))
+        self.secrets.get_secret_value.assert_not_called()
+
+        del routes["sender/sftp/private/"]
+        self.parameter.update(Value=json.dumps(routes),
+                              LastModifiedDate=datetime.fromisoformat("2025-12-31T18:00:00Z"))
+        self.assertIsNone(notice(self.event, **self.config))
+        self.receipt["received_at"] = "2025-12-31T18:00:01Z"
+        self.assertEqual(notice(self.event, **self.config)[0], "sender-team")
+
     def test_rejects_unregistered_channel_and_suppresses_changed_secret(self):
         self.secret["SecretString"] = json.dumps({"notifications": {"slack": "other"}})
         with self.assertRaisesRegex(ValueError, "authorised route"):

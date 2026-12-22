@@ -66,8 +66,10 @@ multipart session is not evidence that a delivery failed.
 The notifier checks the original `STAGE` receipt against the sender's routing
 map in Systems Manager Parameter Store and the matched secret version. If the
 file arrived at or before either revision, it suppresses the notice rather than
-send information about an earlier upload to a new audience. A routing map update
-affects all prefixes for that identity. A missing or inconsistent receipt is an
+send information about an earlier upload to a new audience. The map includes
+prefixes with no Slack destination: removing one must not send an older
+upload's notice to its parent channel. A routing map update affects all
+prefixes for that identity. A missing or inconsistent receipt is an
 error; do not reconstruct it to force a notification.
 
 The notifier cannot read or copy files. It records completed publishes to

@@ -9,17 +9,17 @@ locals {
   sender_identities       = toset([for prefix in keys(local.slack_failure_routes) : split("/", prefix)[0]])
 }
 
-# A channel reassignment changes the revision checked against the upload receipt.
+# Keep opted-out prefixes so removing one changes the revision checked against the upload receipt.
 resource "aws_ssm_parameter" "sender_routes" {
   for_each = local.sender_identities
   name     = "/${local.application_name}/${local.environment}/sender-notifications/${each.key}"
   type     = "String"
-  value = jsonencode({ for prefix, id in local.slack_failure_routes :
-    prefix => {
-      recipient = id
-      secret    = module.secrets_file_dispatch_prefix["${local.file_dispatch_secret_name_prefix}${prefix}"].secret_arn
-      topic     = module.sns_sender_failures[local.slack_failure_topic_names[id]].topic_arn
-    } if startswith(prefix, "${each.key}/")
+  value = jsonencode({ for prefix, route in local.file_dispatch_prefixes[each.key] :
+    "${each.key}${prefix}" => lookup(route.notifications, "slack", null) == null ? null : {
+      recipient = route.notifications.slack
+      secret    = module.secrets_file_dispatch_prefix["${local.file_dispatch_secret_name_prefix}${each.key}${prefix}"].secret_arn
+      topic     = module.sns_sender_failures[local.slack_failure_topic_names[route.notifications.slack]].topic_arn
+    }
   })
   tags = local.tags
 }
