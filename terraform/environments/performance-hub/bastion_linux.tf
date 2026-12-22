@@ -4,7 +4,7 @@ locals {
 
 # tfsec:ignore:aws-s3-enable-bucket-encryption tfsec:ignore:aws-s3-encryption-customer-key tfsec:ignore:aws-s3-enable-bucket-logging tfsec:ignore:aws-s3-enable-versioning
 module "bastion_linux" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-bastion-linux?ref=11c4fee80729676bfa8a6e291a49a0fd8ba75a8f"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-bastion-linux?ref=edfee3e93389a46122cd9ebd89c5e000625aff7e"
 
   providers = {
     aws.share-host   = aws.core-vpc # core-vpc-(environment) holds the networking for all accounts

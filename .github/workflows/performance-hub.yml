@@ -9,6 +9,7 @@ on:
       - '.github/workflows/performance-hub.yml'
 
   pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
     branches:
       - main
     paths:
@@ -21,21 +22,19 @@ on:
         description: 'Set either [deploy|destroy].'
         default: 'deploy'
         required: true
-        type: string
+        type: choice
         options:
           - deploy
           - destroy
 
-permissions:
-  pull-requests: write
-  id-token: write  # This is required for requesting the JWT
-  contents: read  # This is required for actions/checkout
+permissions: {}
 
 jobs:
   strategy:
     uses: ./.github/workflows/reusable_terraform_components_strategy.yml
-    # Draft PRs must not trigger the development Terraform apply.
-    if: inputs.action != 'destroy' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    if: inputs.action != 'destroy'
+    permissions:
+      contents: read
     with:
       application: "${{ github.workflow }}"
 
@@ -46,10 +45,14 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJson(needs.strategy.outputs.matrix) }}
     uses: ./.github/workflows/reusable_terraform_components_plan_apply.yml
+    permissions:
+      pull-requests: write
+      id-token: write
+      contents: read
     with:
       application: "${{ github.workflow }}"
       environment: "${{ matrix.target }}"
-      action: "${{ matrix.action }}"
+      action: "${{ github.event_name == 'pull_request' && 'plan' || matrix.action }}"
     secrets:
       MODERNISATION_PLATFORM_ACCOUNT_ID: ${{ secrets.MODERNISATION_PLATFORM_ACCOUNT_ID }}
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
@@ -57,6 +60,10 @@ jobs:
   destroy-development:
     if: inputs.action == 'destroy'
     uses: ./.github/workflows/reusable_terraform_components_plan_apply.yml
+    permissions:
+      pull-requests: write
+      id-token: write
+      contents: read
     with:
       application: "${{ github.workflow }}"
       environment: "development"
