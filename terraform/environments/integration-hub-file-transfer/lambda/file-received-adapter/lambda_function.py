@@ -19,8 +19,8 @@ persistence_layer = DynamoDBPersistenceLayer(
     table_name=os.environ["IDEMPOTENCY_TABLE"]
 )
 idempotency_config = IdempotencyConfig(
-    event_key_jmespath="id",
-    payload_validation_jmespath='[source, "detail-type", detail]',
+    event_key_jmespath='[detail.bucket.name, detail.object.key, detail.object."version-id"]',
+    payload_validation_jmespath='[source, "detail-type", detail.bucket.name, detail.object.key, detail.object."version-id", detail.object.size]',
     raise_on_no_idempotency_key=True,
     expires_after_seconds=int(os.environ["IDEMPOTENCY_EXPIRY_SECONDS"]),
 )

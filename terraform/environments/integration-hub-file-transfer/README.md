@@ -125,4 +125,4 @@ For push and pull request events, the workflow only includes `root` in its plan/
 
 When you change Lambda code, also update the date below so the workflow runs and deploys the new code:
 
-Lambda last changed: 2026-12-21
+Lambda last changed: 2026-12-22

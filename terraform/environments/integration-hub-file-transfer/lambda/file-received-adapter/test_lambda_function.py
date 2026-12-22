@@ -37,12 +37,18 @@ IDEMPOTENCY_CACHE = {}
 def fake_idempotent(**_kwargs):
     def decorator(function):
         def wrapped(event, context):
-            event_id = event.get("id")
-            if event_id in IDEMPOTENCY_CACHE:
-                return IDEMPOTENCY_CACHE[event_id]
+            detail = event.get("detail") or {}
+            bucket = (detail.get("bucket") or {}).get("name")
+            obj = detail.get("object") or {}
+            key = obj.get("key")
+            version_id = obj.get("version-id")
+            cache_key = (bucket, key, version_id) if (bucket and key and version_id) else None
+            if cache_key is not None and cache_key in IDEMPOTENCY_CACHE:
+                return IDEMPOTENCY_CACHE[cache_key]
 
             result = function(event, context)
-            IDEMPOTENCY_CACHE[event_id] = result
+            if cache_key is not None:
+                IDEMPOTENCY_CACHE[cache_key] = result
             return result
 
         return wrapped
@@ -189,8 +195,26 @@ class FileReceivedAdapterTest(unittest.TestCase):
             second_detail["metadata"]["correlationId"],
         )
 
-    def test_configures_source_event_id_as_required_idempotency_key(self):
-        self.assertEqual(self.adapter.idempotency_config.options["event_key_jmespath"], "id")
+    def test_duplicate_notification_with_new_event_id_skips_head_object_after_deletion(self):
+        first_result = self.adapter.lambda_handler(self.event, None)
+        self.s3_client.head_object.side_effect = RuntimeError("404 Not Found")
+        duplicate_event = dict(self.event, id="a-new-native-event-id")
+
+        second_result = self.adapter.lambda_handler(duplicate_event, None)
+
+        self.assertEqual(first_result, second_result)
+        self.s3_client.head_object.assert_called_once()
+        self.events_client.put_events.assert_called_once()
+
+    def test_configures_object_version_as_required_idempotency_key(self):
+        self.assertEqual(
+            self.adapter.idempotency_config.options["event_key_jmespath"],
+            '[detail.bucket.name, detail.object.key, detail.object."version-id"]',
+        )
+        self.assertEqual(
+            self.adapter.idempotency_config.options["payload_validation_jmespath"],
+            '[source, "detail-type", detail.bucket.name, detail.object.key, detail.object."version-id", detail.object.size]',
+        )
         self.assertTrue(
             self.adapter.idempotency_config.options["raise_on_no_idempotency_key"]
         )
