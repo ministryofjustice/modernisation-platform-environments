@@ -16,6 +16,7 @@ from aws_lambda_powertools.utilities.idempotency.exceptions import (
 
 
 eventbridge = boto3.client("events")
+dynamodb = boto3.client("dynamodb")
 s3 = boto3.client("s3")
 logger = Logger(service="integration-hub-file-transfer-file-received-adapter")
 KEY_PREFIX = "managed-file-transfer/file-received-adapter"
@@ -77,7 +78,7 @@ def _provenance(bucket_name, object_key, version_id):
     return {"ingressMethod": "s3"}
 
 
-def _build_detail(event):
+def _parse_source_event(event):
     if event.get("source") != "aws.s3":
         raise ValueError("Event source must be aws.s3")
     if event.get("detail-type") != "Object Created":
@@ -96,6 +97,40 @@ def _build_detail(event):
     )
     size_bytes = _required(object_detail.get("size"), "detail.object.size")
     file_id = _file_id(bucket_name, object_key, version_id)
+
+    return {
+        "bucket_name": bucket_name,
+        "object_key": object_key,
+        "version_id": version_id,
+        "size_bytes": size_bytes,
+        "file_id": file_id,
+    }
+
+
+def _is_stage_completed(file_id):
+    workflow_table = os.environ.get("WORKFLOW_IDEMPOTENCY_TABLE")
+    if not workflow_table:
+        return False
+
+    response = dynamodb.get_item(
+        TableName=workflow_table,
+        Key={
+            "concurrencyId": {"S": file_id},
+            "operation": {"S": "STAGE"},
+        },
+        ConsistentRead=True,
+    )
+    item = response.get("Item")
+    return bool(item and item.get("status", {}).get("S") == "COMPLETED")
+
+
+def _build_detail(event, parsed=None):
+    parsed = parsed or _parse_source_event(event)
+    bucket_name = parsed["bucket_name"]
+    object_key = parsed["object_key"]
+    version_id = parsed["version_id"]
+    size_bytes = parsed["size_bytes"]
+    file_id = parsed["file_id"]
 
     return {
         "metadata": {
@@ -154,15 +189,28 @@ def lambda_handler(event, _context):
             )
             return legacy_result
 
+        parsed = _parse_source_event(event)
+        if _is_stage_completed(parsed["file_id"]):
+            logger.info(
+                "Skipped already-staged object version",
+                extra={
+                    "file_id": parsed["file_id"],
+                    "source_event_id": source_event_id,
+                },
+            )
+            return {"eventId": None, "alreadyStaged": True}
+
         response = eventbridge.put_events(
             Entries=[
                 {
                     "Source": "uk.gov.justice.service.managed-file-transfer",
                     "DetailType": "FileReceived.v1",
-                    "Detail": json.dumps(_build_detail(event), separators=(",", ":")),
+                    "Detail": json.dumps(
+                        _build_detail(event, parsed=parsed), separators=(",", ":")
+                    ),
                     "EventBusName": os.environ["EVENT_BUS_ARN"],
                     "Resources": [
-                        f"arn:aws:s3:::{event['detail']['bucket']['name']}/{event['detail']['object']['key']}"
+                        f"arn:aws:s3:::{parsed['bucket_name']}/{parsed['object_key']}"
                     ],
                     "Time": _event_time(event),
                 }

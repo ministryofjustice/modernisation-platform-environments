@@ -83,9 +83,11 @@ class FileReceivedAdapterTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.events_client = MagicMock()
+        cls.dynamodb_client = MagicMock()
         cls.s3_client = MagicMock()
         boto3 = MagicMock()
         boto3.client.side_effect = lambda service: {
+            "dynamodb": cls.dynamodb_client,
             "events": cls.events_client,
             "s3": cls.s3_client,
         }[service]
@@ -113,6 +115,7 @@ class FileReceivedAdapterTest(unittest.TestCase):
         os.environ["IDEMPOTENCY_EXPIRY_SECONDS"] = "2592000"
         os.environ["IDEMPOTENCY_TABLE"] = "file-transfer-idempotency"
         os.environ["INCOMING_BUCKET_NAME"] = INCOMING_BUCKET
+        os.environ["WORKFLOW_IDEMPOTENCY_TABLE"] = "workflow-idempotency"
         cls.adapter = importlib.import_module("lambda_function")
 
     @classmethod
@@ -123,6 +126,8 @@ class FileReceivedAdapterTest(unittest.TestCase):
         IDEMPOTENCY_CACHE.clear()
         LEGACY_IDEMPOTENCY_CACHE.clear()
         self.events_client.reset_mock()
+        self.dynamodb_client.reset_mock()
+        self.dynamodb_client.get_item.return_value = {}
         self.s3_client.reset_mock()
         self.s3_client.head_object.side_effect = None
         self.s3_client.head_object.return_value = {"Metadata": {}}
@@ -245,6 +250,18 @@ class FileReceivedAdapterTest(unittest.TestCase):
         result = self.adapter.lambda_handler(self.event, None)
 
         self.assertEqual(result, {"eventId": "legacy-canonical-event-id"})
+        self.s3_client.head_object.assert_not_called()
+        self.events_client.put_events.assert_not_called()
+
+    def test_skips_head_object_and_publish_when_stage_already_completed(self):
+        self.dynamodb_client.get_item.return_value = {
+            "Item": {"status": {"S": "COMPLETED"}}
+        }
+        self.s3_client.head_object.side_effect = RuntimeError("404 Not Found")
+
+        result = self.adapter.lambda_handler(self.event, None)
+
+        self.assertEqual(result, {"eventId": None, "alreadyStaged": True})
         self.s3_client.head_object.assert_not_called()
         self.events_client.put_events.assert_not_called()
 
