@@ -24,6 +24,8 @@ resource "aws_lambda_function" "securityhub_finding_issue" {
 
   environment {
     variables = {
+      CHECK_DUPLICATE                 = tostring(var.check_duplicate)
+      GITHUB_DUPLICATE_FILTER         = var.github_duplicate_filter
       GITHUB_IDENTITY                 = var.github_identity
       GITHUB_PROJECT_FIELDS_PAGE_SIZE = tostring(var.github_project_fields_page_size)
       GITHUB_ISSUE_SOURCE             = var.github_issue_source
