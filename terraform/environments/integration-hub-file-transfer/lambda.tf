@@ -47,11 +47,6 @@ module "lambda_file_received_adapter" {
       ]
       resources = ["${module.s3_bucket["incoming"].s3_bucket_arn}/*"]
     }
-    decrypt_incoming_object_metadata = {
-      effect    = "Allow"
-      actions   = ["kms:Decrypt"]
-      resources = [module.kms_s3_bucket["incoming"].key_arn]
-    }
     use_idempotency_table = {
       effect = "Allow"
       actions = [
