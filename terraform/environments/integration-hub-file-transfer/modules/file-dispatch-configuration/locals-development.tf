@@ -44,5 +44,22 @@ locals {
         notifications = {}
       }
     }
+
+    waquas-moj = {
+      "/" = {
+        action = {
+          name = "push-to-s3-with-hosted-pickup"
+          push_to_s3_with_hosted_pickup = {
+            destination_prefix = "pickup/"
+            retention_days     = 7
+          }
+        }
+        notifications = {
+          email = null
+          slack = null
+          teams = null
+        }
+      }
+    }
   }
 }
