@@ -21,7 +21,7 @@ name: terraform plan apply
         type: string
         required: false
         description: "The terraform version to use"
-        default: "~1"
+        default: "1.17.3"
       plan_apply_tfargs:
         type: string
         required: false
