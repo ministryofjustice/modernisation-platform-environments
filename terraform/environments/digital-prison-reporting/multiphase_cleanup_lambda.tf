@@ -7,7 +7,6 @@ module "multiphase_cleanup_lambda" {
   s3_key        = local.lambda_multiphase_cleanup_code_s3_key
   handler       = local.lambda_multiphase_cleanup_handler
   runtime       = local.lambda_multiphase_cleanup_runtime
-  # policies       = local.lambda_multiphase_cleanup_policies
   policies = [
     "arn:aws:iam::${local.account_id}:policy/${local.s3_read_access_policy}",
     "arn:aws:iam::${local.account_id}:policy/${local.kms_read_access_policy}",
@@ -26,7 +25,7 @@ module "multiphase_cleanup_lambda" {
   env_vars = {
     "REDSHIFT_CLUSTER_ID"   = local.lambda_multiphase_cleanup_cluster_id
     "DB_NAME"               = local.lambda_multiphase_cleanup_database_name
-    "CREDENTIAL_SECRET_ARN" = aws_secretsmanager_secret.redshift_lambda_user["multiphase_lambda"]
+    "CREDENTIAL_SECRET_ARN" = aws_secretsmanager_secret.redshift_lambda_user["multiphase_lambda"].arn
   }
 
   vpc_settings = {
