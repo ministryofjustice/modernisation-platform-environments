@@ -5110,6 +5110,6 @@ resource "aws_lakeformation_permissions" "dq_lambda_table_access" {
   permissions = ["SELECT"]
   table {
     database_name = "derived${local.dbt_suffix}"
-    table_name    = "data_quality_device_wearer"
+    name          = "data_quality_device_wearer"
   }
 }
