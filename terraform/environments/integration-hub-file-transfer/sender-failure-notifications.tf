@@ -104,6 +104,9 @@ module "lambda_sender_failures" {
   create_async_event_config         = true
   maximum_event_age_in_seconds      = 21600
   maximum_retry_attempts            = 2
+
+  create_current_version_async_event_config = false
+
   environment_variables = {
     EXPECTED_ACCOUNT            = data.aws_caller_identity.current.account_id
     BUCKET_PREFIX               = "${local.application_name}-${local.environment}-"
