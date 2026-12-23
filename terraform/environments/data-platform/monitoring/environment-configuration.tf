@@ -5,7 +5,7 @@ locals {
       monitoring_stack_enabled = true
       monitoring_hostname      = "monitoring.development.data-platform.service.justice.gov.uk"
       grafana_namespace        = "data-platform-monitoring-development"
-      grafana_chart_version    = "12.11.0"
+      grafana_chart_version    = "15.5.3"
 
       # Enable dashboard management in grafana-dashboards.tf (keep false until monitoring/grafana-api-token is populated).
       grafana_dashboards_enabled = true
