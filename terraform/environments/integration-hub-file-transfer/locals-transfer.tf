@@ -52,6 +52,15 @@ locals {
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMfYzM1SJj6ja/G3x7bUcciaD1YP3VF0swR4ld5+UYpK"
       ]
     }
+
+    waquas-moj = {
+      environments         = ["development"]
+      server_id_allow_list = []
+      cidr_blocks          = ["128.77.72.0/22"]
+      ssh_public_keys = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILVUHLC8+Zcu92kL/WcHr1MhOE5XRVvai4dVQICQWJvp"
+      ]
+    }
   }
 
   environment_transfer_server_users = {
