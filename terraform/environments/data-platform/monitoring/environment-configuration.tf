@@ -60,6 +60,10 @@ locals {
       # Enable dashboard management in grafana-dashboards.tf (keep false until monitoring/grafana-api-token is populated).
       grafana_dashboards_enabled = true
 
+      # Dashboards ("<folder>/<file name without .json>") not provisioned in this Grafana.
+      # Tetragon only runs in development and test, so its dashboard is development-only.
+      grafana_dashboards_excluded = ["kubernetes/data-platform-tetragon"]
+
       grafana_monitored_accounts = [
         { name = "data-platform-development", prometheus_workspace_id = "ws-1103e531-1155-4d18-ad5f-87ba29e2a38b7a" },
         { name = "data-platform-test", prometheus_workspace_id = "ws-80d995fc-475d-4232-ad3f-80e2342e428902" },
