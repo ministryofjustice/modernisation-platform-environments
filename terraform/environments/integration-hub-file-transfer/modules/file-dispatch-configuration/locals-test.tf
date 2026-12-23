@@ -30,7 +30,15 @@ locals {
             kms_key_arn            = local.test_harness_destination_kms_key_arn
           }
         }
-        notifications = {}
+        notifications = {
+          on_failure = {
+            slack = {
+              recipient_id = "test-harness-failures"
+              workspace_id = "T02DYEB3A"   # Justice Digital
+              channel_id   = "C0CEGV299DJ" # integration-hub-test-alerts
+            }
+          }
+        }
       }
 
       "/hosted-pickup/" = {

@@ -85,7 +85,7 @@ For each source prefix, choose who needs to hear about which outcome:
   It requires a `pickup` block on the same route, with a matching `recipient_id`.
 - `on_failure` tells the **sender** that the file was quarantined, sent for
   investigation, or could not be delivered after retries. This is available in
-  development only. It does not require or grant pickup access.
+  development and on the test harness push-to-S3 route. It does not require or grant pickup access.
 
 Slack is the only supported channel. In the example below, pickup links go to
 one channel and failure alerts go to another. `recipient_id` is MFT's name for
@@ -144,7 +144,7 @@ and group names stable: Terraform uses them as resource keys.
    using the actual sender recipient ID. Leave the existing `action` and
    `notifications.slack` (pickup) unchanged. A secret without the new field
    authorises no failure notice.
-3. Use a **new upload** for the [development check](../../README.md#sender-failure-alerts-development).
+3. Use a **new upload** for the [sender failure check](../../README.md#sender-failure-alerts).
    A delayed failure for a file uploaded before the routing change is not a
    valid test: the notifier suppresses it rather than alert a newly assigned channel.
 
