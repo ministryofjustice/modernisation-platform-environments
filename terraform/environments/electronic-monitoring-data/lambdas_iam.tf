@@ -5090,7 +5090,7 @@ module "send_data_quality_tables_to_serco_iam_role" {
 
 
 resource "aws_lakeformation_permissions" "dq_lambda_bucket_access" {
-  principal   = module.send_data_quality_tables_to_serco_iam_role.iam_role.arn
+  principal   = module.send_data_quality_tables_to_serco_iam_role.arn
   permissions = ["DATA_LOCATION_ACCESS"]
   data_location {
     arn = aws_lakeformation_resource.data_bucket.arn
@@ -5098,7 +5098,7 @@ resource "aws_lakeformation_permissions" "dq_lambda_bucket_access" {
 }
 
 resource "aws_lakeformation_permissions" "dq_lambda_database_access" {
-  principal   = module.send_data_quality_tables_to_serco_iam_role.iam_role.arn
+  principal   = module.send_data_quality_tables_to_serco_iam_role.arn
   permissions = ["DESCRIBE"]
   database {
     name = "derived${local.dbt_suffix}"
@@ -5106,7 +5106,7 @@ resource "aws_lakeformation_permissions" "dq_lambda_database_access" {
 }
 
 resource "aws_lakeformation_permissions" "dq_lambda_table_access" {
-  principal   = module.send_data_quality_tables_to_serco_iam_role.iam_role.arn
+  principal   = module.send_data_quality_tables_to_serco_iam_role.arn
   permissions = ["SELECT"]
   table {
     database_name = "derived${local.dbt_suffix}"
