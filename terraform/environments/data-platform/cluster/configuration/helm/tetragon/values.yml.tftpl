@@ -25,6 +25,9 @@ tetragon:
     {"namespace":[""],"binary_regex":["(?:^|/)runc$"]}
     {"namespace":["kube-system"],"binary_regex":["(?:^|/)cilium-agent$"],"event_set":["PROCESS_KPROBE"]}
     {"namespace":["amazon-network-flow-monitor"],"binary_regex":["^/usr/sbin/(ip|ethtool)$"],"event_set":["PROCESS_EXEC","PROCESS_EXIT"]}
+  # Per-agent cap (events per minute) so a noisy workload cannot flood CloudWatch; drops are counted by
+  # tetragon_export_ratelimit_events_dropped_total. Observed peaks are below this across a whole cluster.
+  exportRateLimit: 10000
   # Keeps events within the 200 fields Logs Insights discovers; a parent's pod is always the process's pod.
   # Omit command lines and ancestor data because arguments can contain secrets that regexes miss.
   # Exit events repeat their exec event, so only the fields needed to correlate them are kept.
