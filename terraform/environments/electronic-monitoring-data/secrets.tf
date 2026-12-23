@@ -174,6 +174,7 @@ data "aws_secretsmanager_secret_version" "gov_notify_details" {
 
 module "cpr_api_trigger" {
   source = "terraform-aws-modules/secrets-manager/aws"
+  version = "2.2.0"
 
   name        = "cpr/trigger-pipeline/key"
   description = "API key for CPR"
@@ -206,6 +207,32 @@ module "cpr_api_trigger" {
     }
   }
 
+
+  tags = local.tags
+}
+
+module "send_data_quality_tables_to_serco_secret" {
+  source  = "terraform-aws-modules/secrets-manager/aws"
+  version = "2.2.0"
+
+  name        = "send-dq-issues/gov-notify"
+  description = "Gov notify details for em dq processes"
+
+  create_policy       = true
+  block_public_policy = true
+  policy_statements = {
+    read = {
+      sid = "AllowAccountRead"
+      principals = [{
+        type        = "AWS"
+        identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
+      }]
+      actions   = ["secretsmanager:DescribeSecret"]
+      resources = ["*"]
+    }
+  }
+
+  create_secret_version = false
 
   tags = local.tags
 }

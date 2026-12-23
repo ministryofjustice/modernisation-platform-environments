@@ -5023,7 +5023,6 @@ module "environment_permissions_iam_policy" {
 }
 
 
-
 data "aws_iam_policy_document" "count_daily_files" {
   statement {
     effect = "Allow"
@@ -5061,4 +5060,56 @@ module "count_daily_files_iam_policy" {
   policy = data.aws_iam_policy_document.count_daily_files.json
 
   tags = local.tags
+}
+
+# dq_tables
+
+module "send_data_quality_tables_to_serco_iam_role" {
+  source  = "terraform-aws-modules/iam/aws//modules/iam-role"
+
+  name = "send_data_quality_tables_to_serco"
+
+  trust_policy_permissions = {
+    AssumeLambda = {
+      actions = [
+        "sts:AssumeRole",
+      ]
+      principals = [{
+        type = "Service",
+        identifiers = ["lambda.amazonaws.com"]
+    }]
+    }
+  }
+
+  policies = {
+    StandardAthena = aws_iam_policy.standard_athena_access.arn
+  }
+
+  tags = local.tags
+}
+
+
+resource "aws_lakeformation_permissions" "dq_lambda_bucket_access" {
+  principal   = module.send_data_quality_tables_to_serco_iam_role.iam_role.arn
+  permissions = ["DATA_LOCATION_ACCESS"]
+  data_location {
+    arn = aws_lakeformation_resource.data_bucket.arn
+  }
+}
+
+resource "aws_lakeformation_permissions" "dq_lambda_database_access" {
+  principal   = module.send_data_quality_tables_to_serco_iam_role.iam_role.arn
+  permissions = ["DESCRIBE"]
+  database {
+    name = "derived${local.dbt_suffix}"
+  }
+}
+
+resource "aws_lakeformation_permissions" "dq_lambda_table_access" {
+  principal   = module.send_data_quality_tables_to_serco_iam_role.iam_role.arn
+  permissions = ["SELECT"]
+  table {
+    database_name = "derived${local.dbt_suffix}"
+    table_name    = "data_quality_device_wearer"
+  }
 }
