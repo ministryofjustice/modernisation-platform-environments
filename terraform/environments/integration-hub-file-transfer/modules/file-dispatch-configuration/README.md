@@ -84,8 +84,7 @@ For each source prefix, choose who needs to hear about which outcome:
 - `on_pickup_ready` tells the **recipient** that a clean file is ready to collect.
   It requires a `pickup` block on the same route, with a matching `recipient_id`.
 - `on_failure` tells the **sender** that the file was quarantined, sent for
-  investigation, or could not be delivered after retries. This is available in
-  development and on the test harness push-to-S3 route. It does not require or grant pickup access.
+  investigation, or could not be delivered after retries. 
 
 Slack is the only supported channel. In the example below, pickup links go to
 one channel and failure alerts go to another. `recipient_id` is MFT's name for

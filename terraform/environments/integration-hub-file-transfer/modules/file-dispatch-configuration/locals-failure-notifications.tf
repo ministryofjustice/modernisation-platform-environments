@@ -10,7 +10,7 @@ locals {
     for slack in distinct(values(local.failure_slack_routes)) : slack.recipient_id => {
       slack_team_id    = slack.workspace_id
       slack_channel_id = slack.channel_id
-    } if contains(["development", "test"], var.environment)
+    }
   }
 
   # A physical Slack channel has one Chatbot connection, even if its recipients have different IDs.
