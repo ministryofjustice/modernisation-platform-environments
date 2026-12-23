@@ -1,6 +1,15 @@
 output "prefixes" {
   description = "File dispatch configuration grouped by transfer identity and source prefix."
   value       = local.dispatch_prefixes
+
+  precondition {
+    condition = alltrue(flatten([
+      for routes in local.file_dispatch_prefixes[var.environment] : [
+        for route in routes : try(route.notifications.on_pickup_ready, null) == null || try(route.pickup, null) != null
+      ]
+    ]))
+    error_message = "A route with notifications.on_pickup_ready must also define a pickup block."
+  }
 }
 
 output "entries" {
@@ -64,8 +73,32 @@ output "pickup_recipients" {
 
   precondition {
     condition = alltrue([
-      for entry in local.pickup_entries : entry.notifications.slack == entry.pickup.recipient_id
+      for entry in local.pickup_entries : entry.slack.recipient_id == entry.pickup.recipient_id
     ])
     error_message = "The Slack dispatch destination must match its pickup recipient ID."
+  }
+}
+
+output "slack_failure_topic_names" {
+  description = "Sender failure SNS topic names, keyed by Slack recipient ID."
+  value = { for id, channel in local.failure_channels : id =>
+    "sender-failure-${lower(channel.slack_team_id)}-${lower(channel.slack_channel_id)}"
+  }
+
+  precondition {
+    condition     = length(distinct(values(local.failure_channels))) == length(local.failure_channels)
+    error_message = "Use one failure recipient ID per Slack workspace/channel pair."
+  }
+}
+
+output "shared_failure_recipients" {
+  description = "Failure recipient IDs keyed by the pickup recipient managing their Slack connection."
+  value       = local.shared_failure_recipients
+}
+
+output "slack_failure_only_channels" {
+  description = "Slack channels that need a dedicated sender failure connection."
+  value = { for id, channel in local.failure_channels : id => channel
+    if !contains(values(local.shared_failure_recipients), id)
   }
 }

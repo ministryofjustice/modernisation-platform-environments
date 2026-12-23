@@ -5,9 +5,22 @@ locals {
         # The notification component retains the clean copy for this API trial.
         action = null
         notifications = {
-          email = null
-          slack = "products-poc-slack-test"
-          teams = null
+          on_pickup_ready = {
+            email = null
+            slack = {
+              recipient_id = "products-poc-slack-test"
+              workspace_id = "T02DYEB3A"   # Justice Digital
+              channel_id   = "C0CAB9Q6S2U" # integration-hub-alerts
+            }
+            teams = null
+          }
+          on_failure = {
+            slack = {
+              recipient_id = "products-poc-slack-test"
+              workspace_id = "T02DYEB3A"
+              channel_id   = "C0CAB9Q6S2U"
+            }
+          }
         }
         pickup = {
           recipient_id = "products-poc-slack-test"
@@ -15,8 +28,6 @@ locals {
           authorised_groups = {
             azure-aws-sso-integration-hub = "1622e2b4-9011-7000-b2fc-87228b7308cd"
           }
-          slack_channel_id = "C0CAB9Q6S2U" # integration-hub-alerts
-          slack_team_id    = "T02DYEB3A"   # Justice Digital
         }
       }
     }
@@ -30,11 +41,7 @@ locals {
             retention_days     = 7
           }
         }
-        notifications = {
-          email = null
-          slack = null
-          teams = null
-        }
+        notifications = {}
       }
     }
   }

@@ -16,7 +16,10 @@ module "chatbot_slack" {
   application_name = "${local.pattern_name}-${each.key}"
   slack_channel_id = each.value.slack_channel_id
   slack_team_id    = each.value.slack_team_id
-  sns_topic_arns   = [module.sns_slack[each.key].topic_arn]
+  sns_topic_arns = concat([module.sns_slack[each.key].topic_arn], [
+    for pickup_id, sender_id in module.dispatch_configuration.shared_failure_recipients :
+    "arn:aws:sns:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:${module.dispatch_configuration.slack_failure_topic_names[sender_id]}" if pickup_id == each.key
+  ])
   # Notifications only: no AWS command permissions for channel users.
   managed_policy_arns = []
   guardrail_policies  = [aws_iam_policy.slack_notifications_only.arn]
