@@ -44,8 +44,16 @@ locals {
       }
 
       "/quarantine/" = {
-        action        = null
-        notifications = local.test_harness_failure_notifications
+        action = null
+        notifications = {
+          on_failure = {
+            slack = {
+              recipient_id = "test-harness-quarantine"
+              workspace_id = "T02DYEB3A"
+              channel_id   = "C0CV19B4FDZ"
+            }
+          }
+        }
       }
 
       "/hosted-pickup/" = {
