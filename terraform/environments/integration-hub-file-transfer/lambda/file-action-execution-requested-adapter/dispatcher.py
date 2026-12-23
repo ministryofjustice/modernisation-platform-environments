@@ -14,7 +14,7 @@ class DispatchConfiguration:
     secret_arn: str
     secret_version_id: str
     action_name: Optional[str]
-    notifications: tuple[str, ...]
+    notifications: dict[str, str]
 
 
 @dataclass(frozen=True)
@@ -61,6 +61,11 @@ def _is_invalid_secret_name(error):
 
 
 def find_dispatch_configuration(secret_client, secret_name_prefix, object_key):
+    response = find_dispatch_secret(secret_client, secret_name_prefix, object_key)
+    return parse_dispatch_configuration(response) if response is not None else None
+
+
+def find_dispatch_secret(secret_client, secret_name_prefix, object_key):
     secret_name_prefix = _required_string(secret_name_prefix, "secretNamePrefix")
     for candidate in secret_name_candidates(object_key):
         secret_name = f"{secret_name_prefix}{candidate}"
@@ -71,12 +76,12 @@ def find_dispatch_configuration(secret_client, secret_name_prefix, object_key):
                 continue
             raise
 
-        return parse_dispatch_configuration(response)
+        return response
 
     return None
 
 
-def parse_dispatch_configuration(response):
+def parse_dispatch_configuration(response, *, for_sender_failures=False):
     secret_arn = _required_string(response.get("ARN"), "secret.ARN")
     secret_version_id = _required_string(
         response.get("VersionId"), "secret.VersionId"
@@ -100,24 +105,26 @@ def parse_dispatch_configuration(response):
         else None
     )
 
-    notifications = configuration.get("notifications")
-    if not isinstance(notifications, dict):
-        raise ValueError("secret.notifications must be an object")
-
-    configured_notifications = []
-    for notification_name, destination in notifications.items():
-        if destination is None:
-            continue
-        _required_string(notification_name, "secret.notifications key")
-        _required_string(destination, f"secret.notifications.{notification_name}")
-        configured_notifications.append(notification_name)
+    configured_notifications = _recipient_ids(configuration.get("notifications"), "notifications")
+    if for_sender_failures:
+        # Older secrets authorise pickup only, never sender failure notices.
+        configured_notifications = _recipient_ids(configuration.get("failure_notifications", {}), "failure_notifications")
 
     return DispatchConfiguration(
         secret_arn=secret_arn,
         secret_version_id=secret_version_id,
         action_name=action_name,
-        notifications=tuple(configured_notifications),
+        notifications=configured_notifications,
     )
+
+
+def _recipient_ids(notifications, field):
+    if not isinstance(notifications, dict):
+        raise ValueError(f"secret.{field} must be an object")
+    return {
+        _required_string(method, f"secret.{field} key"): _required_string(destination, f"secret.{field}.{method}")
+        for method, destination in notifications.items() if destination is not None
+    }
 
 
 def parse_file_routed_event(event):

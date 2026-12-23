@@ -2,4 +2,4 @@ apiVersion: v2
 name: tetragon-policies
 description: Observability-only Tetragon TracingPolicies for Data Platform clusters
 type: application
-version: 0.2.0
+version: 0.3.0

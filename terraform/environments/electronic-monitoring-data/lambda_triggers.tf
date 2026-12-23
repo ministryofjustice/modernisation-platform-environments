@@ -1239,14 +1239,14 @@ module "daily_cadt_eventbridge" {
   create_bus = false
 
   rules = {
-    crons = {
+    trigger_cadt = {
       description         = "Every morning at 3am"
       schedule_expression = "cron(0 3 * * ? *)"
     }
   }
 
   targets = {
-    crons = [
+    trigger_cadt = [
       {
         name  = "trigger-cadt-lambda"
         arn   = module.trigger_cadt_daily_run.lambda_function_arn
@@ -1261,6 +1261,53 @@ resource "aws_lambda_permission" "allow_cadt_trigger_eventbridge" {
   action        = "lambda:InvokeFunction"
   function_name = module.trigger_cadt_daily_run.lambda_function_arn
   principal     = "events.amazonaws.com"
-  source_arn    = module.daily_cadt_eventbridge.eventbridge_rule_arns.crons
+  source_arn    = module.daily_cadt_eventbridge.eventbridge_rule_arns.trigger_cadt
 }
 
+
+# daily trigger for count files
+
+module "count_files_eventbridge" {
+  source = "terraform-aws-modules/eventbridge/aws"
+
+  create_bus = false
+
+  rules = {
+    trigger_file_count = {
+      description         = "Every morning at 6am"
+      schedule_expression = "cron(0 6 * * ? *)"
+    }
+  }
+  role_name = "CountDailyFilesEventbridgeRole"
+
+  targets = {
+    trigger_file_count = [
+      {
+        name  = "count-daily-fms-files-lambda"
+        arn   = module.count_daily_files.lambda_function_arn
+        input = jsonencode({
+          "job"     : "cron-by-rate",
+          "supplier": "serco"
+          "feed": "fms"
+        })
+      },
+      {
+        name  = "count-daily-mdss-files-lambda"
+        arn   = module.count_daily_files.lambda_function_arn
+        input = jsonencode({
+          "job"     : "cron-by-rate",
+          "supplier": "allied"
+          "feed": "mdss"
+        })
+      }
+    ]
+  }
+}
+
+resource "aws_lambda_permission" "count_daily_files_eventbridge_serco" {
+  statement_id  = "AllowSercoFMSCountExecutionFromEventBridge"
+  action        = "lambda:InvokeFunction"
+  function_name = module.count_daily_files.lambda_function_arn
+  principal     = "events.amazonaws.com"
+  source_arn = module.count_files_eventbridge.eventbridge_rule_arns.trigger_file_count
+}

@@ -18,11 +18,16 @@ tetragon:
   exportFileCompress: true
   # Narrower than the chart default, which also drops host and kube-system kprobe events (kernel module, BPF).
   # Host runc raises privileges on every container start and exec; Cilium loads BPF for every pod.
+  # Network Flow Monitor polls interfaces with ip and ethtool, producing most exec events; their kprobe events are kept.
   exportDenyList: |-
     {"health_check":true}
     {"namespace":["", "kube-system"],"event_set":["PROCESS_EXEC","PROCESS_EXIT"]}
     {"namespace":[""],"binary_regex":["(?:^|/)runc$"]}
     {"namespace":["kube-system"],"binary_regex":["(?:^|/)cilium-agent$"],"event_set":["PROCESS_KPROBE"]}
+    {"namespace":["amazon-network-flow-monitor"],"binary_regex":["^/usr/sbin/(ip|ethtool)$"],"event_set":["PROCESS_EXEC","PROCESS_EXIT"]}
+  # Per-agent cap (events per minute) so a noisy workload cannot flood CloudWatch; drops are counted by
+  # tetragon_export_ratelimit_events_dropped_total. Observed peaks are below this across a whole cluster.
+  exportRateLimit: 10000
   # Keeps events within the 200 fields Logs Insights discovers; a parent's pod is always the process's pod.
   # Omit command lines and ancestor data because arguments can contain secrets that regexes miss.
   # Exit events repeat their exec event, so only the fields needed to correlate them are kept.
