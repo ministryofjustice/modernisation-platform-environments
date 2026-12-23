@@ -25,7 +25,7 @@ module "multiphase_query_lambda" {
   env_vars = {
     "CLUSTER_ID"            = local.lambda_multiphase_query_cluster_id
     "DB_NAME"               = local.lambda_multiphase_query_database_name
-    "CREDENTIAL_SECRET_ARN" = aws_secretsmanager_secret.redshift_lambda_user["multiphase_lambda"]
+    "CREDENTIAL_SECRET_ARN" = aws_secretsmanager_secret.redshift_lambda_user["multiphase_lambda"].arn
   }
 
   vpc_settings = {
