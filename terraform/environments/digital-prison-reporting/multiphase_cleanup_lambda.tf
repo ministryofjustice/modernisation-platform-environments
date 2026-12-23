@@ -7,7 +7,13 @@ module "multiphase_cleanup_lambda" {
   s3_key         = local.lambda_multiphase_cleanup_code_s3_key
   handler        = local.lambda_multiphase_cleanup_handler
   runtime        = local.lambda_multiphase_cleanup_runtime
-  policies       = local.lambda_multiphase_cleanup_policies
+  # policies       = local.lambda_multiphase_cleanup_policies
+  policies = [
+    "arn:aws:iam::${local.account_id}:policy/${local.s3_read_access_policy}",
+    "arn:aws:iam::${local.account_id}:policy/${local.kms_read_access_policy}",
+    "arn:aws:iam::${local.account_id}:policy/${local.project}-reporting-${each.key}-access",
+    "arn:aws:iam::${local.account_id}:policy/${each.key}-redshift-secret-access-policy",
+  ]
   tracing        = local.lambda_multiphase_cleanup_tracing
   timeout        = local.lambda_multiphase_cleanup_timeout_seconds
   memory_size    = local.lambda_multiphase_cleanup_memory_size

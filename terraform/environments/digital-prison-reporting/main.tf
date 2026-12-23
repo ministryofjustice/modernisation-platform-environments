@@ -984,6 +984,62 @@ module "datamart" {
   )
 }
 
+resource "aws_iam_policy" "redshift_dataapi_query_execution_access" {
+  name        = "${local.project}-redshift-dataapi-query-execution-access"
+  description = "Specific redshift dataapi access needed for redshift expiry lambda"
+  policy      = data.aws_iam_policy_document.redshift_dataapi_query_execution_access.json
+}
+
+data "aws_iam_policy_document" "redshift_dataapi_query_execution_access" {
+  statement {
+    actions = [
+      "redshift-data:ExecuteStatement",
+    ]
+    resources = [
+      "arn:aws:redshift:${local.account_region}:${local.account_id}:cluster:${local.redshift_cluster_name}"
+    ]
+  }
+
+  statement {
+    actions = [
+      "redshift-data:GetStatementResult",
+      "redshift-data:DescribeStatement",
+    ]
+    resources = [
+      module.datamart.cluster_arn
+    ]
+  }
+}
+
+
+# Each statement runs when it's created and again whenever it's replaced, which any change to its SQL
+# does, so all of them must be safe to run more than once. Redshift has no CREATE USER IF NOT EXISTS,
+# so a procedure creates the user if it's missing, with its password disabled, and ALTER USER sets the
+# password. The password is passed as an MD5 hash, so it never appears in plain text in Redshift's logs
+# or system tables, or in the Data API's statement history.
+
+resource "aws_redshiftdata_statement" "create_user_if_missing_procedure" {
+  cluster_identifier = module.datamart.cluster_identifier
+  database           = "datamart"
+  db_user            = "dpruser"
+  statement_name     = "create-user-if-missing-procedure-${local.environment}"
+
+  sql = <<-SQL
+    CREATE OR REPLACE PROCEDURE create_user_if_missing(user_name VARCHAR(128))
+    LANGUAGE plpgsql
+    AS $$
+    BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_user WHERE usename = user_name) THEN
+        EXECUTE 'CREATE USER ' || quote_ident(user_name) || ' PASSWORD DISABLE';
+        RAISE INFO 'User % created', user_name;
+      ELSE
+        RAISE INFO 'User % already exists', user_name;
+      END IF;
+    END;
+    $$;
+  SQL
+}
+
 # Dynamo DB Tables
 # Dynamo DB for DomainRegistry, DPR-306/DPR-218
 module "dynamo_tab_domain_registry" {
