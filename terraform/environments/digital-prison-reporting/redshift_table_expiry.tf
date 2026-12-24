@@ -45,7 +45,11 @@ module "redshift_table_expiry_lambda" {
       dpr-resource-type  = "lambda"
     }
   )
+}
 
+moved {
+  from = aws_iam_policy.redshift_expiry_lambda_dataapi_access
+  to   = aws_iam_policy.redshift_dataapi_query_execution_access
 }
 
 module "redshift_table_expiry_lambda_split" {
