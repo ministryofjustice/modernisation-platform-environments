@@ -1928,5 +1928,6 @@ module "count_daily_files" {
     MOD_PLAT_ACCOUNT_ALIAS       = terraform.workspace
     MOD_PLAT_ACCOUNT_NUMBER      = local.env_account_id
     POWERTOOLS_METRICS_NAMESPACE = "EMD/raw-against-data"
+    METRIC_NAMESPACE             = local.count_daily_files_metric_namespace
   }
 }
