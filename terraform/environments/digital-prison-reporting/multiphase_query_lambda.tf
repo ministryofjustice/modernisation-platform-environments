@@ -37,6 +37,96 @@ module "multiphase_query_lambda" {
   )
 }
 
+resource "aws_iam_policy" "athena_glue_multiphase_query" {
+  name        = "${local.project}-athena-glue-multiphase-query"
+  description = "Multiphase query lambda Athena and Glue policy"
+  policy      = data.aws_iam_policy_document.athena_glue_multiphase_query.json
+}
+
+data "aws_iam_policy_document" "athena_glue_multiphase_query" {
+  statement {
+    sid = "RunQueriesInOwnWorkgroup"
+    actions = [
+      "athena:GetDataCatalog",
+      "athena:GetQueryExecution",
+      "athena:GetQueryResults",
+      "athena:GetWorkGroup",
+      "athena:StartQueryExecution",
+      "athena:StopQueryExecution",
+      "athena:ListQueryExecutions",
+      "athena:BatchGetQueryExecution"
+    ]
+    resources = [
+      local.reporting_apps["prisons"].athena_workgroup_arn
+    ]
+  }
+
+  statement {
+    actions = [
+      "athena:ListWorkGroups"
+    ]
+    resources = [
+      "*"
+    ]
+  }
+
+  statement {
+    actions = [
+      "lambda:InvokeFunction"
+    ]
+    resources = [
+      "arn:aws:lambda:${local.account_region}:${local.account_id}:function:dpr-athena-federated-query-oracle-function",
+      "arn:aws:lambda:${local.account_region}:${local.account_id}:function:dpr-athena-federated-query-oracle-probation-function",
+      "arn:aws:lambda:${local.account_region}:${local.account_id}:function:dpr-*-federated-query-function",
+      "arn:aws:lambda:${local.account_region}:${local.account_id}:function:dpr-athena-federated-query-redshift-function"
+    ]
+  }
+
+  statement {
+    sid = "ReadPrisonsGlueTables"
+    actions = [
+      "glue:GetDatabase",
+      "glue:GetDatabases",
+      "glue:GetTable",
+      "glue:GetTables",
+      "glue:GetPartition",
+      "glue:GetPartitions",
+      "glue:BatchGetPartition"
+    ]
+    resources = [
+      local.glue_catalog_arn,
+      "arn:aws:glue:${local.account_region}:${local.account_id}:database/${module.glue_prisons_database.db_name}",
+      "arn:aws:glue:${local.account_region}:${local.account_id}:table/${module.glue_prisons_database.db_name}/*"
+    ]
+  }
+
+  statement {
+    actions = [
+      "s3:PutObject"
+    ]
+    resources = [
+      "${module.s3_working_bucket.bucket_arn}/*"
+    ]
+  }
+
+
+  statement {
+    sid     = "InvokePrisonsFederatedQueryConnectors"
+    actions = ["lambda:InvokeFunction"]
+    resources = concat(
+      [module.athena_federated_query_connector_oracle.lambda_function_arn],
+      local.prisons_federated_query_function_arns
+    )
+  }
+
+  # For multiphase queries that read Redshift views.
+  statement {
+    sid       = "InvokeRedshiftFederatedQueryConnector"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:${local.account_region}:${local.account_id}:function:dpr-athena-federated-query-redshift-function"]
+  }
+}
+
 module "multiphase_query_lambda_trigger" {
   source = "./modules/lambda_trigger"
 
