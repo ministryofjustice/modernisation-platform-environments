@@ -74,12 +74,20 @@ locals {
   alloy_renders = {
     node = {
       clusterMetrics = {
-        enabled            = local.alloy_metrics
-        collector          = "alloy-node"
-        kubelet            = local.alloy_kubelet
-        kubeletResource    = local.alloy_kubelet
-        kubeletProbes      = local.alloy_kubelet
-        cadvisor           = merge(local.alloy_kubelet, { metricsTuning = { useDefaultAllowList = false, dropEmptyContainerLabels = false, dropEmptyImageLabels = false } })
+        enabled         = local.alloy_metrics
+        collector       = "alloy-node"
+        kubelet         = local.alloy_kubelet
+        kubeletResource = local.alloy_kubelet
+        kubeletProbes   = local.alloy_kubelet
+        cadvisor = merge(local.alloy_kubelet, {
+          metricsTuning = {
+            useDefaultAllowList      = false
+            dropEmptyContainerLabels = false
+            dropEmptyImageLabels     = false
+            # Helm replaces lists, so retain the chart defaults alongside container writable layers.
+            keepPhysicalFilesystemDevices = ["mmcblk.p.+", "nvme.+", "rbd.+", "sd.+", "vd.+", "xvd.+", "dasd.+", "overlay.+"]
+          }
+        })
         apiServer          = { enabled = false }
         kube-state-metrics = { enabled = false }
       }
