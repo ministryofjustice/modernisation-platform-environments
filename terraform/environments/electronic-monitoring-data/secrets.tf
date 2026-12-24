@@ -236,3 +236,7 @@ module "send_data_quality_tables_to_serco_secret" {
 
   tags = local.tags
 }
+
+data "aws_secretsmanager_secret_version" "send_data_quality_tables_to_serco" {
+  secret_id = module.send_data_quality_tables_to_serco_secret.secret_id
+}
