@@ -1006,7 +1006,7 @@ data "aws_iam_policy_document" "redshift_dataapi_query_execution_access" {
       "redshift-data:DescribeStatement",
     ]
     resources = [
-      module.datamart.cluster_arn
+      "arn:aws:redshift:${local.account_region}:${local.account_id}:cluster:${local.redshift_cluster_name}"
     ]
   }
 }
