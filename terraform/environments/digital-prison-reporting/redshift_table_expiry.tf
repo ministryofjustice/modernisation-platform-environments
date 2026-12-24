@@ -45,7 +45,11 @@ module "redshift_table_expiry_lambda" {
       dpr-resource-type  = "lambda"
     }
   )
+}
 
+moved {
+  from = aws_iam_policy.redshift_expiry_lambda_dataapi_access
+  to   = aws_iam_policy.redshift_dataapi_query_execution_access
 }
 
 module "redshift_table_expiry_lambda_split" {
@@ -63,7 +67,7 @@ module "redshift_table_expiry_lambda_split" {
     "arn:aws:iam::${local.account_id}:policy/${local.kms_read_access_policy}",
     "arn:aws:iam::${local.account_id}:policy/${local.project}-reporting-${each.key}-access",
     "arn:aws:iam::${local.account_id}:policy/${each.key}-redshift-secret-access-policy",
-    "arn:aws:iam::${local.account_id}:policy/${local.lambda_redshift_table_expiry_name}-redshift-dataapi-access",
+    "arn:aws:iam::${local.account_id}:policy/${local.project}-redshift-dataapi-query-execution-access",
   ]
   tracing        = local.lambda_redshift_table_expiry_tracing
   timeout        = local.lambda_redshift_table_expiry_timeout_seconds
@@ -100,33 +104,6 @@ module "redshift_table_expiry_lambda_split" {
     aws_iam_policy.reporting_prisons_access,
     aws_iam_policy.reporting_probation_access
   ]
-}
-
-resource "aws_iam_policy" "redshift_expiry_lambda_dataapi_access" {
-  name        = "${local.lambda_redshift_table_expiry_name}-redshift-dataapi-access"
-  description = "Specific redshift dataapi access needed for redshift expiry lambda"
-  policy      = data.aws_iam_policy_document.redshift_expiry_lambda_dataapi_access.json
-}
-
-data "aws_iam_policy_document" "redshift_expiry_lambda_dataapi_access" {
-  statement {
-    actions = [
-      "redshift-data:ExecuteStatement",
-    ]
-    resources = [
-      "arn:aws:redshift:${local.account_region}:${local.account_id}:cluster:${local.redshift_cluster_name}"
-    ]
-  }
-
-  statement {
-    actions = [
-      "redshift-data:GetStatementResult",
-      "redshift-data:DescribeStatement",
-    ]
-    resources = [
-      "*"
-    ]
-  }
 }
 
 module "step_function_notification_lambda_trigger" {
