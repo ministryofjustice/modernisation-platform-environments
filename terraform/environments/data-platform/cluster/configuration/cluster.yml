@@ -29,7 +29,7 @@ environment:
       karpenter: "1.15.5"
       keda: "2.21.1"
       kube_prometheus_stack: "93.4.0"
-      kyverno: "3.9.0"
+      kyverno: "3.9.2"
       metrics_server: "3.14.0"
       tetragon: "1.8.0"
     helm_image_tags:
@@ -90,8 +90,9 @@ environment:
       karpenter: "1.15.5"
       keda: "2.21.1"
       kube_prometheus_stack: "93.4.0"
-      kyverno: "3.9.0"
+      kyverno: "3.9.2"
       metrics_server: "3.14.0"
+      tetragon: "1.8.0"
     helm_image_tags:
       # Remove the Autoscaler override when Kubernetes is on 1.37 and the chart defaults to Autoscaler 1.37.
       cluster_autoscaler: "v1.36.2"
@@ -150,7 +151,7 @@ environment:
       karpenter: "1.15.5"
       keda: "2.21.1"
       kube_prometheus_stack: "93.4.0"
-      kyverno: "3.9.0"
+      kyverno: "3.9.2"
       metrics_server: "3.14.0"
     helm_image_tags:
       # Remove the Autoscaler override when Kubernetes is on 1.37 and the chart defaults to Autoscaler 1.37.
@@ -210,7 +211,7 @@ environment:
       karpenter: "1.15.3"
       keda: "2.21.1"
       kube_prometheus_stack: "93.4.0"
-      kyverno: "3.9.0"
+      kyverno: "3.9.2"
       metrics_server: "3.14.0"
     kyverno_policies:
       validation_action: "Audit"

@@ -40,16 +40,19 @@ locals {
     databases  = "Databases"
   }
 
-  # Flatten dashboard JSON files into a stable map keyed as "<folder>/<name>".
-  grafana_dashboard_files = merge([
-    for key in keys(local.grafana_dashboard_folders) : {
-      for filename in fileset("${local.grafana_dashboard_root}/${key}", "*.json") :
-      "${key}/${trimsuffix(filename, ".json")}" => {
-        folder_key = key
-        path       = "${local.grafana_dashboard_root}/${key}/${filename}"
+  # Flatten dashboard JSON files into a stable map keyed as "<folder>/<name>",
+  # skipping any listed in the environment's grafana_dashboards_excluded.
+  grafana_dashboard_files = {
+    for k, v in merge([
+      for key in keys(local.grafana_dashboard_folders) : {
+        for filename in fileset("${local.grafana_dashboard_root}/${key}", "*.json") :
+        "${key}/${trimsuffix(filename, ".json")}" => {
+          folder_key = key
+          path       = "${local.grafana_dashboard_root}/${key}/${filename}"
+        }
       }
-    }
-  ]...)
+    ]...) : k => v if !contains(try(local.environment_configuration.grafana_dashboards_excluded, []), k)
+  }
 
   # Gate Grafana provider resources behind a static flag to avoid unknown
   # for_each keys before Grafana deployment/token readiness.
