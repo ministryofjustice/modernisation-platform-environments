@@ -9,7 +9,7 @@ module "api_gateway" {
 
   cors_configuration = length(local.api_configuration.cors_allowed_origins) > 0 ? {
     allow_headers  = ["authorization", "content-md5", "content-type"]
-    allow_methods  = ["DELETE", "OPTIONS", "POST"]
+    allow_methods  = ["DELETE", "GET", "OPTIONS", "POST"]
     allow_origins  = local.api_configuration.cors_allowed_origins
     expose_headers = ["content-type"]
     max_age        = 300
@@ -52,6 +52,14 @@ resource "aws_apigatewayv2_integration" "api_docs" {
   payload_format_version = "2.0"
 }
 
+resource "aws_apigatewayv2_integration" "transfer_status" {
+  api_id                 = module.api_gateway.api_id
+  integration_type       = "AWS_PROXY"
+  integration_uri        = module.lambda_transfer_status.lambda_function_invoke_arn
+  integration_method     = "POST"
+  payload_format_version = "2.0"
+}
+
 resource "aws_apigatewayv2_route" "transfer_tickets" {
   api_id             = module.api_gateway.api_id
   route_key          = "POST /transfer-tickets"
@@ -80,6 +88,14 @@ resource "aws_apigatewayv2_route" "transfer_ticket_abort" {
   api_id             = module.api_gateway.api_id
   route_key          = "DELETE /transfer-tickets/{transferTicket}"
   target             = "integrations/${aws_apigatewayv2_integration.upload_ticket.id}"
+  authorization_type = "JWT"
+  authorizer_id      = module.api_gateway.authorizers["entra"].id
+}
+
+resource "aws_apigatewayv2_route" "transfer_ticket_status" {
+  api_id             = module.api_gateway.api_id
+  route_key          = "GET /transfer-tickets/{transferTicket}"
+  target             = "integrations/${aws_apigatewayv2_integration.transfer_status.id}"
   authorization_type = "JWT"
   authorizer_id      = module.api_gateway.authorizers["entra"].id
 }
@@ -175,6 +191,14 @@ resource "aws_lambda_permission" "allow_api_gateway_api_docs" {
   statement_id  = "AllowExecutionFromApiGatewayApiDocs"
   action        = "lambda:InvokeFunction"
   function_name = module.lambda_api_docs.lambda_function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${module.api_gateway.api_execution_arn}/*/*"
+}
+
+resource "aws_lambda_permission" "allow_api_gateway_transfer_status" {
+  statement_id  = "AllowExecutionFromApiGatewayTransferStatus"
+  action        = "lambda:InvokeFunction"
+  function_name = module.lambda_transfer_status.lambda_function_name
   principal     = "apigateway.amazonaws.com"
   source_arn    = "${module.api_gateway.api_execution_arn}/*/*"
 }
