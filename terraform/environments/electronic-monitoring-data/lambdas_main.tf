@@ -1939,8 +1939,8 @@ module "count_daily_files" {
 module "send_data_quality_tables_to_serco" {
   source                         = "./modules/lambdas"
   is_image                       = true
-  function_name                  = "send_data_quality_tables_to_serco"
-  image_name                     = "send_data_quality_tables_to_serco"
+  function_name                  = "send_data_quality_table_to_serco"
+  image_name                     = "send_data_quality_table_to_serco"
   role_name                      = module.send_data_quality_tables_to_serco_iam_role.name
   role_arn                       = module.send_data_quality_tables_to_serco_iam_role.arn
   memory_size                    = 1024
