@@ -436,6 +436,8 @@ module "trigger_cadt_step_function" {
       "grant_lf_permissions" = (
         module.lake_formation_permission_granter.lambda_function_name
       ),
+      "dq_lambda_function" = module.send_data_quality_tables_to_serco.lambda_function_name,
+      "dbt_suffix"         = local.dbt_suffix,
       "lf_permission_grants" = jsonencode({
         fail_on_missing = true
         grants          = local.downstream_reconciliation_lf_grants

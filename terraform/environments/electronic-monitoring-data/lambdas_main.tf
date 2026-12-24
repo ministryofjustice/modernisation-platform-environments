@@ -1931,3 +1931,35 @@ module "count_daily_files" {
     METRIC_NAMESPACE             = local.count_daily_files_metric_namespace
   }
 }
+
+# ------------------------------------------
+# send_data_quality_tables_to_serco
+# ------------------------------------------
+
+module "send_data_quality_tables_to_serco" {
+  source                         = "./modules/lambdas"
+  is_image                       = true
+  function_name                  = "send_data_quality_table_to_serco"
+  image_name                     = "send_data_quality_table_to_serco"
+  role_name                      = module.send_data_quality_tables_to_serco_iam_role.name
+  role_arn                       = module.send_data_quality_tables_to_serco_iam_role.arn
+  memory_size                    = 1024
+  timeout                        = 60
+  reserved_concurrent_executions = 2
+  core_shared_services_id        = local.environment_management.account_ids["core-shared-services-production"]
+  production_dev                 = local.env_name
+  security_group_ids             = [aws_security_group.lambda_generic.id]
+  subnet_ids                     = data.aws_subnets.shared-private.ids
+
+  environment_variables = {
+    MOD_PLAT_ACCOUNT_ALIAS     = terraform.workspace
+    MOD_PLAT_ACCOUNT_NUMBER    = local.env_account_id
+    GOV_NOTIFY_API_KEY         = jsondecode(data.aws_secretsmanager_secret_version.send_data_quality_tables_to_serco.secret_string)["api_key"]
+    GOV_NOTIFY_DQ_TEMPLATE     = jsondecode(data.aws_secretsmanager_secret_version.send_data_quality_tables_to_serco.secret_string)["template"]
+    SERCO_DATA_QUALITY_EMAIL   = jsondecode(data.aws_secretsmanager_secret_version.send_data_quality_tables_to_serco.secret_string)["email"]
+    GOV_NOTIFY_REPLY_KEY       = jsondecode(data.aws_secretsmanager_secret_version.send_data_quality_tables_to_serco.secret_string)["reply_key"]
+    SECRET_AZURE_TENANT_ID     = jsondecode(data.aws_secretsmanager_secret_version.entra_app_details[0].secret_string)["tenant_id"]
+    SECRET_AZURE_CLIENT_ID     = jsondecode(data.aws_secretsmanager_secret_version.entra_app_details[0].secret_string)["client_id"]
+    SECRET_AZURE_CLIENT_SECRET = jsondecode(data.aws_secretsmanager_secret_version.entra_app_details[0].secret_string)["client_secret"]
+  }
+}
