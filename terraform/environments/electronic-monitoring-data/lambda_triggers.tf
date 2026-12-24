@@ -1283,21 +1283,21 @@ module "count_files_eventbridge" {
   targets = {
     trigger_file_count = [
       {
-        name  = "count-daily-fms-files-lambda"
-        arn   = module.count_daily_files.lambda_function_arn
+        name = "count-daily-fms-files-lambda"
+        arn  = module.count_daily_files.lambda_function_arn
         input = jsonencode({
-          "job"     : "cron-by-rate",
-          "supplier": "serco"
-          "feed": "fms"
+          "job" : "cron-by-rate",
+          "supplier" : "serco"
+          "feed" : "fms"
         })
       },
       {
-        name  = "count-daily-mdss-files-lambda"
-        arn   = module.count_daily_files.lambda_function_arn
+        name = "count-daily-mdss-files-lambda"
+        arn  = module.count_daily_files.lambda_function_arn
         input = jsonencode({
-          "job"     : "cron-by-rate",
-          "supplier": "allied"
-          "feed": "mdss"
+          "job" : "cron-by-rate",
+          "supplier" : "allied"
+          "feed" : "mdss"
         })
       }
     ]
@@ -1309,5 +1309,5 @@ resource "aws_lambda_permission" "count_daily_files_eventbridge_serco" {
   action        = "lambda:InvokeFunction"
   function_name = module.count_daily_files.lambda_function_arn
   principal     = "events.amazonaws.com"
-  source_arn = module.count_files_eventbridge.eventbridge_rule_arns.trigger_file_count
+  source_arn    = module.count_files_eventbridge.eventbridge_rule_arns.trigger_file_count
 }

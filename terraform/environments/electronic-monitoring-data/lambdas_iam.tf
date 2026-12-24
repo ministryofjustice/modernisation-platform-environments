@@ -4971,7 +4971,7 @@ resource "aws_iam_policy" "trigger_cadt_daily_run_iam_policy" {
 # ------------------------------------------
 
 module "count_daily_files_iam_role" {
-  source  = "terraform-aws-modules/iam/aws//modules/iam-role"
+  source = "terraform-aws-modules/iam/aws//modules/iam-role"
 
   name = "count_daily_files"
 
@@ -4981,9 +4981,9 @@ module "count_daily_files_iam_role" {
         "sts:AssumeRole",
       ]
       principals = [{
-        type = "Service",
+        type        = "Service",
         identifiers = ["lambda.amazonaws.com"]
-    }]
+      }]
     }
   }
 
