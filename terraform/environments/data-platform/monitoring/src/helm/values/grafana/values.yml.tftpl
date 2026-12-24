@@ -88,7 +88,10 @@ extraVolumes:
 
 extraVolumeMounts:
   - name: google-application-default-credentials
-    mountPath: /home/grafana/.config/gcloud
+    # The Google Cloud Monitoring plugin process does not receive host env vars
+    # (including HOME), so Google ADC falls back to the image user's home
+    # directory, which is /usr/share/grafana in the distroless image.
+    mountPath: /usr/share/grafana/.config/gcloud
     readOnly: true
 
 # RDS connection values come from the grafana-rds secret; sensitive values are
@@ -116,6 +119,10 @@ grafana.ini:
   database:
     type: postgres
     ssl_mode: require
+    # Cap the pool (default unlimited) to stay within the db.t4g.micro connection limit.
+    max_open_conn: 20
+    max_idle_conn: 10
+    conn_max_lifetime: 14400
   server:
     root_url: https://${hostname}
   auth:
