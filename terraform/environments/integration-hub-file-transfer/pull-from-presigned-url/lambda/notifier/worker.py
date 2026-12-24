@@ -53,7 +53,28 @@ def validate(record, config, now):
         raise InvalidNotification("Unexpected portal")
     key = hashlib.sha256(json.dumps([data["actionExecutionId"], ref["secretArn"],
                                     ref["secretVersionId"], route["recipient_id"]]).encode()).hexdigest()
-    return data, route, key
+    return data, route, key, event
+
+
+def build_completion_detail(event, data, now):
+    metadata = event.get("detail", {}).get("metadata") or {}
+    completed_at = datetime.fromtimestamp(now, timezone.utc).isoformat().replace("+00:00", "Z")
+    return {
+        "metadata": {
+            "correlationId": metadata.get("correlationId") or data["fileId"],
+            "causationId": event.get("id") or data["actionExecutionId"],
+            "idempotencyKey": f"action-complete:{data['actionExecutionId']}",
+        },
+        "data": {
+            "fileId": data["fileId"],
+            "object": data["object"],
+            "actionDefinitionId": "pull-from-presigned-url",
+            "actionExecutionId": data["actionExecutionId"],
+            "status": "succeeded",
+            "completedAt": completed_at,
+            "result": {"pattern": "pull-from-presigned-url"},
+        },
+    }
 
 
 def message(data, portal, receipt):
@@ -75,12 +96,12 @@ def message(data, portal, receipt):
     }
 
 
-def process(record, config, store, secrets, send, clock=time.time, retainer=None):
+def process(record, config, store, secrets, send, clock=time.time, retainer=None, complete=None):
     now = int(clock())
     validated = validate(record, config, now)
     if validated is None:
         return "expired"
-    data, route, key = validated
+    data, route, key, event = validated
     ref = data["configurationReference"]
     dispatch = json.loads(secrets.get_secret_value(SecretId=ref["secretArn"],
                           VersionId=ref["secretVersionId"])["SecretString"])
@@ -94,6 +115,8 @@ def process(record, config, store, secrets, send, clock=time.time, retainer=None
         raise InvalidNotification("Pickup retention is not configured")
     receipt = retainer.prepare(key, data, route, now)
     send(route["notification_topic_arn"], message(data, config["portal_url"], receipt))
+    if complete is not None:
+        complete(build_completion_detail(event, data, now))
     store.complete(key)
     return "published"
 
