@@ -1951,11 +1951,14 @@ module "send_data_quality_tables_to_serco" {
   subnet_ids                     = data.aws_subnets.shared-private.ids
 
   environment_variables = {
-    MOD_PLAT_ACCOUNT_ALIAS   = terraform.workspace
-    MOD_PLAT_ACCOUNT_NUMBER  = local.env_account_id
-    GOV_NOTIFY_API_KEY       = jsondecode(module.send_data_quality_tables_to_serco_secret.secret_string)["api_key"]
-    GOV_NOTIFY_DQ_TEMPLATE   = jsondecode(module.send_data_quality_tables_to_serco_secret.secret_string)["template"]
-    SERCO_DATA_QUALITY_EMAIL = jsondecode(module.send_data_quality_tables_to_serco_secret.secret_string)["email"]
-    GOV_NOTIFY_REPLY_KEY     = jsondecode(module.send_data_quality_tables_to_serco_secret.secret_string)["reply_key"]
+    MOD_PLAT_ACCOUNT_ALIAS     = terraform.workspace
+    MOD_PLAT_ACCOUNT_NUMBER    = local.env_account_id
+    GOV_NOTIFY_API_KEY         = jsondecode(module.send_data_quality_tables_to_serco_secret.secret_string)["api_key"]
+    GOV_NOTIFY_DQ_TEMPLATE     = jsondecode(module.send_data_quality_tables_to_serco_secret.secret_string)["template"]
+    SERCO_DATA_QUALITY_EMAIL   = jsondecode(module.send_data_quality_tables_to_serco_secret.secret_string)["email"]
+    GOV_NOTIFY_REPLY_KEY       = jsondecode(module.send_data_quality_tables_to_serco_secret.secret_string)["reply_key"]
+    SECRET_AZURE_TENANT_ID     = jsondecode(data.aws_secretsmanager_secret_version.entra_app_details[0].secret_string)["tenant_id"]
+    SECRET_AZURE_CLIENT_ID     = jsondecode(data.aws_secretsmanager_secret_version.entra_app_details[0].secret_string)["client_id"]
+    SECRET_AZURE_CLIENT_SECRET = jsondecode(data.aws_secretsmanager_secret_version.entra_app_details[0].secret_string)["client_secret"]
   }
 }
