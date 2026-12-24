@@ -17,16 +17,6 @@ locals {
     data.aws_kms_alias.test_harness_destination[*].target_key_arn
   )
 
-  test_harness_failure_notifications = {
-    on_failure = {
-      slack = {
-        recipient_id = "test-harness-failures"
-        workspace_id = "T02DYEB3A"   # Justice Digital
-        channel_id   = "C0CEGV299DJ" # integration-hub-test-alerts
-      }
-    }
-  }
-
   test = {
     test-harness = {
       "/push-to-s3/" = {
@@ -40,7 +30,15 @@ locals {
             kms_key_arn            = local.test_harness_destination_kms_key_arn
           }
         }
-        notifications = local.test_harness_failure_notifications
+        notifications = {
+          on_failure = {
+            slack = {
+              recipient_id = "test-harness-failures"
+              workspace_id = "T02DYEB3A"   # Justice Digital
+              channel_id   = "C0CEGV299DJ" # integration-hub-test-alerts
+            }
+          }
+        }
       }
 
       "/quarantine/" = {
