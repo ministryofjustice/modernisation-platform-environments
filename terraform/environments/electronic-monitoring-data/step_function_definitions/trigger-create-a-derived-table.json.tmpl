@@ -96,14 +96,14 @@
     },
     "SendDataQualityMessages": {
       "Type": "Map",
-      "Items": "{% [{'database_name': 'derived${dbt_suffix}', 'table_name': 'data_quality_device_wearer'},] %}",
+      "Items": "{% [{'database_name': 'derived${dbt_suffix}', 'table_name': 'data_quality_device_wearer'}] %}",
       "ItemProcessor": {
         "ProcessorConfig": {
           "Mode": "INLINE"
         },
       "StartAt": "SendDataQualityMessage",
       "States": {
-        "SendDataQualityMessage": { 
+        "SendDataQualityMessage": {
           "Type": "Task",
           "Resource": "arn:aws:states:::lambda:invoke",
           "Arguments": {
