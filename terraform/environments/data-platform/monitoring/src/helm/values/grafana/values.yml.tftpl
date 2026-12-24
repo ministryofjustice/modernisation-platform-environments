@@ -116,6 +116,10 @@ grafana.ini:
   database:
     type: postgres
     ssl_mode: require
+    # Cap the pool (default unlimited) to stay within the db.t4g.micro connection limit.
+    max_open_conn: 20
+    max_idle_conn: 10
+    conn_max_lifetime: 14400
   server:
     root_url: https://${hostname}
   auth:
