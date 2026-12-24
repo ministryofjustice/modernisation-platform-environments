@@ -14,6 +14,18 @@ variable "aws_region" {
   default     = "eu-west-2"
 }
 
+variable "check_duplicate" {
+  description = "Check the GitHub project for unfinished exact-title matches and prevent duplicate titles within each invocation"
+  type        = bool
+  default     = true
+}
+
+variable "github_duplicate_filter" {
+  description = "GitHub project search filter used for duplicate checks; must include all unfinished issues that should block creation, including those without a status"
+  type        = string
+  default     = "🪧-source:\"🎧 Support\" -status:\"🎉 Done\""
+}
+
 variable "github_org" {
   description = "The name of the github organization"
   type        = string

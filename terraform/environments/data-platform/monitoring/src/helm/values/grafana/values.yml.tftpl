@@ -88,7 +88,10 @@ extraVolumes:
 
 extraVolumeMounts:
   - name: google-application-default-credentials
-    mountPath: /home/grafana/.config/gcloud
+    # The Google Cloud Monitoring plugin process does not receive host env vars
+    # (including HOME), so Google ADC falls back to the image user's home
+    # directory, which is /usr/share/grafana in the distroless image.
+    mountPath: /usr/share/grafana/.config/gcloud
     readOnly: true
 
 # RDS connection values come from the grafana-rds secret; sensitive values are
@@ -116,6 +119,10 @@ grafana.ini:
   database:
     type: postgres
     ssl_mode: require
+    # Cap the pool (default unlimited) to stay within the db.t4g.micro connection limit.
+    max_open_conn: 20
+    max_idle_conn: 10
+    conn_max_lifetime: 14400
   server:
     root_url: https://${hostname}
   auth:
@@ -145,9 +152,10 @@ grafana.ini:
     workload_identity_token_file: /var/run/secrets/sts.windows.net/azure-identity-token
 
   # Plugins for X-Ray and Amazon Managed Prometheus (CloudWatch is built in).
+  # Pinned (id@version) so pod restarts install a known version.
 plugins:
-  - grafana-x-ray-datasource
-  - grafana-amazonprometheus-datasource
+  - grafana-x-ray-datasource@2.17.9
+  - grafana-amazonprometheus-datasource@3.3.6
 
 # Datasources are generated from grafana_monitored_accounts.
 # Grafana assumes data-platform-monitoring in each account via IRSA.

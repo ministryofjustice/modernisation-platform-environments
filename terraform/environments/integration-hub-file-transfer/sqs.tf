@@ -168,6 +168,7 @@ module "sqs_eventbridge_file_transfer_workflow_dlq" {
               module.eventbridge_file_transfer_bus.eventbridge_rule_arns["file-transfer-workflow"],
               module.eventbridge_file_transfer_bus.eventbridge_rule_arns["file-routing-workflow"],
             ],
+            aws_cloudwatch_event_rule.sender_failures[*].arn,
             local.api_upload_enabled ? [module.eventbridge_file_transfer_bus.eventbridge_rule_arns["api-status-forwarding"]] : [],
           )
         },

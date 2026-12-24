@@ -297,6 +297,93 @@ def get_github_project_source(github_org, github_token, project_number, source):
     return project["id"], field["id"], option["id"]
 
 
+def project_has_unfinished_issue(github_token, project_id, title):
+    item_filter = os.getenv(
+        "GITHUB_DUPLICATE_FILTER", '🪧-source:"🎧 Support" -status:"🎉 Done"'
+    ).strip()
+    if not item_filter:
+        raise ValueError("GITHUB_DUPLICATE_FILTER must be non-empty")
+    query = """
+        query($project: ID!, $after: String, $filter: String!) {
+          node(id: $project) {
+            ... on ProjectV2 {
+              id
+              field(name: "Status") {
+                ... on ProjectV2SingleSelectField { id options { id name } }
+              }
+              items(first: 100, after: $after, query: $filter) {
+                nodes {
+                  type
+                  content { ... on Issue { title } }
+                  fieldValueByName(name: "Status") {
+                    ... on ProjectV2ItemFieldSingleSelectValue { optionId }
+                  }
+                }
+                pageInfo { hasNextPage endCursor }
+              }
+            }
+          }
+        }
+        """
+    variables = {
+        "project": project_id,
+        "filter": item_filter,
+    }
+    seen_cursors = set()
+    while True:
+        data = github_graphql(github_token, query, variables)
+        project = data.get("node")
+        if not isinstance(project, dict) or project.get("id") != project_id:
+            raise RuntimeError("GitHub project is unavailable")
+        status_field = project.get("field")
+        if (
+            not isinstance(status_field, dict)
+            or not status_field.get("id")
+            or not isinstance(status_field.get("options"), list)
+        ):
+            raise RuntimeError("GitHub project Status field must have a 🎉 Done option")
+        done_options = [
+            option for option in status_field["options"]
+            if isinstance(option, dict) and option.get("name") == "🎉 Done"
+        ]
+        if (
+            len(done_options) != 1
+            or not isinstance(done_options[0].get("id"), str)
+            or not done_options[0]["id"]
+        ):
+            raise RuntimeError("GitHub project Status field must have exactly one valid 🎉 Done option")
+        done_option_id = done_options[0]["id"]
+
+        items = project.get("items")
+        if not isinstance(items, dict) or not isinstance(items.get("nodes"), list):
+            raise RuntimeError("GitHub project items are unavailable")
+        for item in items["nodes"]:
+            if not isinstance(item, dict) or item.get("type") not in (
+                "ISSUE", "PULL_REQUEST", "DRAFT_ISSUE"
+            ):
+                raise RuntimeError("GitHub project contains an unreadable item")
+            if item["type"] != "ISSUE":
+                continue
+            content = item.get("content")
+            if not isinstance(content, dict) or not isinstance(content.get("title"), str):
+                raise RuntimeError("GitHub project contains an unreadable issue")
+            if content["title"] == title:
+                status = item.get("fieldValueByName")
+                if not isinstance(status, dict) or status.get("optionId") != done_option_id:
+                    return True
+
+        page_info = items.get("pageInfo")
+        if not isinstance(page_info, dict) or not isinstance(page_info.get("hasNextPage"), bool):
+            raise RuntimeError("GitHub project items have invalid pagination")
+        if not page_info["hasNextPage"]:
+            return False
+        cursor = page_info.get("endCursor")
+        if not isinstance(cursor, str) or not cursor or cursor in seen_cursors:
+            raise RuntimeError("GitHub project items have an invalid cursor")
+        seen_cursors.add(cursor)
+        variables = {**variables, "after": cursor}
+
+
 def add_issue_to_github_project(github_token, issue_id, project_id, field_id, option_id):
     data = github_graphql(
         github_token,
@@ -329,10 +416,22 @@ def add_issue_to_github_project(github_token, issue_id, project_id, field_id, op
         raise RuntimeError("GitHub Projects API did not confirm the Source update")
 
 
-def create_github_issue(github_org, github_token, repo, issue, project_number, source):
+def get_check_duplicate():
+    value = os.getenv("CHECK_DUPLICATE", "true").strip().lower()
+    if value not in ("true", "false"):
+        raise ValueError("CHECK_DUPLICATE must be 'true' or 'false'")
+    return value == "true"
+
+
+def create_github_issue(
+    github_org, github_token, repo, issue, project_number, source, check_duplicate=True
+):
     project_id, field_id, option_id = get_github_project_source(
         github_org, github_token, project_number, source
     )
+    if check_duplicate and project_has_unfinished_issue(github_token, project_id, issue["title"]):
+        logger.info("Skipping GitHub issue with an unfinished project match: %s", issue["title"])
+        return None
     url = f"https://api.github.com/repos/{github_org}/{repo}/issues"
 
     try:
@@ -426,6 +525,7 @@ def lambda_handler(event, context):
 
     expected_severities = get_finding_severity_labels()
     grace_period = get_finding_grace_period()
+    check_duplicate = get_check_duplicate()
     matching_findings = []
     for finding in findings:
         if not isinstance(finding, dict):
@@ -522,17 +622,24 @@ def lambda_handler(event, context):
         web_identity_token=web_identity_token,
     )
 
-    created_issues = [
-        create_github_issue(
+    created_issues = []
+    created_titles = set()
+    for issue in issues_to_create:
+        if check_duplicate and issue["title"] in created_titles:
+            logger.info("Skipping GitHub issue with a title already created in this batch: %s", issue["title"])
+            continue
+        created_issue = create_github_issue(
             github_org=github_org,
             github_token=github_token,
             repo=repo,
             issue=issue,
             project_number=project_number,
             source=source,
+            check_duplicate=check_duplicate,
         )
-        for issue in issues_to_create
-    ]
+        if created_issue is not None:
+            created_issues.append(created_issue)
+            created_titles.add(issue["title"])
     return {
         "statusCode": 200,
         "body": json.dumps(
