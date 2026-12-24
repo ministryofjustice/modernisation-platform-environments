@@ -12,8 +12,7 @@ module "multiphase_cleanup_lambda" {
     "arn:aws:iam::${local.account_id}:policy/${local.kms_read_access_policy}",
     "arn:aws:iam::${local.account_id}:policy/${local.project}-redshift-multiphase_lambda-secret-${local.environment}",
     "arn:aws:iam::${local.account_id}:policy/${local.project}-redshift-dataapi-query-execution-access",
-    aws_iam_policy.athena_api_cross_policy.arn,
-    aws_iam_policy.glue_catalog_readonly.arn
+    aws_iam_policy.athena_glue_multiphase_query.arn,
   ]
   tracing        = local.lambda_multiphase_cleanup_tracing
   timeout        = local.lambda_multiphase_cleanup_timeout_seconds
