@@ -5114,11 +5114,3 @@ resource "aws_lakeformation_permissions" "dq_lambda_table_access" {
   }
 }
 
-resource "aws_lakeformation_permissions" "dq_lambda_order_table_access" {
-  principal   = module.send_data_quality_tables_to_serco_iam_role.arn
-  permissions = ["SELECT"]
-  table {
-    database_name = "derived${local.dbt_suffix}"
-    name          = "data_quality_order"
-  }
-}
