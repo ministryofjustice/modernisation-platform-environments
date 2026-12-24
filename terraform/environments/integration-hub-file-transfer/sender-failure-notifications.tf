@@ -3,7 +3,7 @@ locals {
   sender_failure_prefixes = flatten([
     for identity, routes in local.file_dispatch_prefixes : [
       for prefix, route in routes : { prefix = "${identity}${prefix}" }
-      if local.environment == "development" && try(route.failure_notifications.slack, null) != null
+      if try(route.failure_notifications.slack, null) != null
     ]
   ])
   sender_failure_enabled = length(local.sender_failure_prefixes) > 0

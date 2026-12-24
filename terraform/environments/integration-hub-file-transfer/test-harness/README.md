@@ -45,8 +45,8 @@ defines three routes under the `test-harness` identity.
 | Hosted pickup | `test-harness/hosted-pickup/` | `integration-hub-test-test-harness-pickup` | `pickup/` |
 | Presigned pickup | `test-harness/pull-from-presigned-url/` | `integration-hub-file-transfer-pickup-test-<account-id>` | `test-harness-presigned/` |
 
-Push-to-S3 and hosted pickup use their respective delivery actions, with no
-notifications configured. The presigned route has `action = null` and a Slack
+Push-to-S3 sends sender failure alerts to `#integration-hub-test-alerts`.
+Hosted pickup has no notifications configured. The presigned route has `action = null` and a Slack
 notification for recipient `test-harness-presigned`; its notification component
 retains the clean copy for pickup.
 
@@ -81,6 +81,15 @@ The investigation and quarantine checks use `test-harness/investigation/` and
 `test-harness/quarantine/`. The harness can upload fixtures beneath those
 prefixes in incoming storage and list them in clean, investigation and
 quarantine storage to verify where they landed. It cannot read those objects.
+
+To check sender failure alerts, follow the [existing-route rollout steps](../modules/file-dispatch-configuration/README.md#enabling-failure-alerts-on-an-existing-route).
+Set `failure_notifications.slack` to `test-harness-failures` in the existing
+push-to-S3 dispatch secret, preserving its action. Use a fresh upload under
+`test-harness/push-to-s3/`. After a confirmed terminal failure, check
+`#integration-hub-test-alerts` for the matching MFT support reference and no
+pickup link. A direct writer rejection is not a terminal transfer failure,
+and fixtures under the separate investigation and quarantine prefixes do not
+exercise this alert.
 
 KMS permissions are restricted to use through S3 with the configured encryption
 contexts. Hosted storage uses S3 Bucket Keys and therefore a bucket-level
