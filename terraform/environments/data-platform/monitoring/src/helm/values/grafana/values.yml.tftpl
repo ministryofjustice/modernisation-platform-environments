@@ -88,13 +88,11 @@ extraVolumes:
 
 extraVolumeMounts:
   - name: google-application-default-credentials
-    mountPath: /home/grafana/.config/gcloud
+    # The Google Cloud Monitoring plugin process does not receive host env vars
+    # (including HOME), so Google ADC falls back to the image user's home
+    # directory, which is /usr/share/grafana in the distroless image.
+    mountPath: /usr/share/grafana/.config/gcloud
     readOnly: true
-
-# Point Google ADC at the mounted file explicitly; the distroless image sets
-# HOME to /usr/share/grafana, so the default $HOME/.config/gcloud lookup fails.
-env:
-  GOOGLE_APPLICATION_CREDENTIALS: /home/grafana/.config/gcloud/application_default_credentials.json
 
 # RDS connection values come from the grafana-rds secret; sensitive values are
 # not stored in this file.
@@ -152,11 +150,6 @@ grafana.ini:
     workload_identity_tenant_id: ${azure_monitor_workload_identity_tenant_id}
     workload_identity_client_id: ${azure_monitor_workload_identity_client_id}
     workload_identity_token_file: /var/run/secrets/sts.windows.net/azure-identity-token
-  # Google Cloud Monitoring runs as an external plugin process (Grafana 13.2+), which
-  # does not inherit host env vars (Grafana 12.4+); forward them so it can read
-  # GOOGLE_APPLICATION_CREDENTIALS.
-  plugins:
-    forward_host_env_vars: stackdriver
 
   # Plugins for X-Ray and Amazon Managed Prometheus (CloudWatch is built in).
   # Pinned (id@version) so pod restarts install a known version.
