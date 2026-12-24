@@ -135,6 +135,20 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(unquote(description.split("Pickup path (URL-encoded): ", 1)[1].split("\n", 1)[0]), key)
         self.assertFalse(payload["metadata"]["enableCustomActions"])
 
+    def test_emits_completion_event_after_slack_notification(self):
+        complete = Mock()
+        result = process(record(), CONFIG, self.store, self.secrets, self.send, lambda: NOW, self.retainer, complete=complete)
+        self.assertEqual(result, "published")
+        complete.assert_called_once()
+        detail = complete.call_args.args[0]
+        self.assertEqual(detail["data"]["fileId"], DATA["fileId"])
+        self.assertEqual(detail["data"]["actionExecutionId"], DATA["actionExecutionId"])
+        self.assertEqual(detail["data"]["actionDefinitionId"], "pull-from-presigned-url")
+        self.assertEqual(detail["data"]["status"], "succeeded")
+        self.assertEqual(detail["data"]["result"], {"pattern": "pull-from-presigned-url"})
+        self.assertEqual(detail["metadata"]["idempotencyKey"], f"action-complete:{DATA['actionExecutionId']}")
+        self.store.complete.assert_called_once()
+
     def test_store_retries_in_progress_but_acknowledges_sent(self):
         class ConditionalError(Exception):
             response={"Error":{"Code":"ConditionalCheckFailedException"}}
