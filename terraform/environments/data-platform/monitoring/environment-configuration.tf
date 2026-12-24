@@ -5,7 +5,7 @@ locals {
       monitoring_stack_enabled = true
       monitoring_hostname      = "monitoring.development.data-platform.service.justice.gov.uk"
       grafana_namespace        = "data-platform-monitoring-development"
-      grafana_chart_version    = "12.11.0"
+      grafana_chart_version    = "15.5.3"
 
       # Enable dashboard management in grafana-dashboards.tf (keep false until monitoring/grafana-api-token is populated).
       grafana_dashboards_enabled = true
@@ -59,6 +59,10 @@ locals {
 
       # Enable dashboard management in grafana-dashboards.tf (keep false until monitoring/grafana-api-token is populated).
       grafana_dashboards_enabled = true
+
+      # Dashboards ("<folder>/<file name without .json>") not provisioned in this Grafana.
+      # Tetragon only runs in development and test, so its dashboard is development-only.
+      grafana_dashboards_excluded = ["kubernetes/data-platform-tetragon"]
 
       grafana_monitored_accounts = [
         { name = "data-platform-development", prometheus_workspace_id = "ws-1103e531-1155-4d18-ad5f-87ba29e2a38b7a" },
