@@ -79,7 +79,7 @@ resource "aws_cloudwatch_event_target" "securityhub_to_metrics" {
 # Lambda that turns Security Hub findings into CloudWatch metrics
 module "securityhub_metric_ingester" {
   source  = "terraform-aws-modules/lambda/aws"
-  version = "8.13.3"
+  version = "8.13.4"
 
   function_name = "securityhub-metric-ingester"
   description   = "Publishes enriched Security Hub metrics for Grafana"
