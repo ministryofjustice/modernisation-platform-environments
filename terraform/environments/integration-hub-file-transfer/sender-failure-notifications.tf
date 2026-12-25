@@ -86,7 +86,7 @@ resource "aws_cloudwatch_event_rule" "sender_failures" {
 
 module "lambda_sender_failures" {
   source  = "terraform-aws-modules/lambda/aws"
-  version = "8.13.3"
+  version = "8.13.4"
   count   = local.sender_failure_enabled ? 1 : 0
 
   function_name                     = "${local.application_name}-sender-failures"
