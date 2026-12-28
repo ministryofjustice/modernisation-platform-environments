@@ -1,263 +1,228 @@
-"""Exercise the CP3 bootstraps with disposable Terraform state and offline AWS/Grafana stubs."""
+"""Plan CP3 cutover and renewal with real provider diffs and disposable synthetic state."""
 
 from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import re
-import runpy
 import subprocess
 import tempfile
-from unittest.mock import patch
-import zipfile
+from threading import Thread
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ACCOUNT = "000000000001"
-PREFIX = f"arn:aws:secretsmanager:eu-west-2:{ACCOUNT}:secret:grafana-cloud/"
-SOURCE = PREFIX + "terraform-access-policy-token-ABC123"
-TARGET = PREFIX + "ingest/container-platform-octo-nonlive-DEF456"
-KEY = f"arn:aws:kms:eu-west-2:{ACCOUNT}:key/example"
-MANAGEMENT = "synthetic-management-credential"
-ISSUED = "synthetic-alloy-credential"
-STACK_AUTH = "synthetic-stack-credential"
-READER = "synthetic-loki-reader-credential"
-READERS = {
-    "cp3-logs": ("loki", "123", "https://logs.example.invalid"),
-    "cp3-metrics": ("prometheus", "456", "https://metrics.example.invalid/api/prom"),
+SECRET = "arn:aws:secretsmanager:eu-west-2:000000000001:secret:grafana-cloud/ingest/container-platform-octo-nonlive-ABC123"
+SOURCES = {
+    "cp3-logs": dict(type="loki", user="123", url="https://logs.example.invalid"),
+    "cp3-metrics": dict(type="prometheus", user="456", url="https://metrics.example.invalid/api/prom"),
 }
+ROTATING = "grafana_cloud_access_policy_rotating_token"
+WRITER = f"{ROTATING}.cp3_ingest[0]"
+VERSION = "aws_secretsmanager_secret_version.cp3_ingest[0]"
+READERS = {uid: f'{ROTATING}.cp3_read["{uid}"]' for uid in SOURCES}
+TARGETS = {WRITER: VERSION, **{token: f'grafana_data_source.cp3["{uid}"]' for uid, token in READERS.items()}}
 
 
-def check_redacted(content):
-    if any(value.encode() in content for value in (MANAGEMENT, ISSUED, STACK_AUTH, READER)):
-        raise AssertionError("A synthetic credential escaped the bootstrap.")
+def fixture(directory, port):
+    # Mock providers don't run Grafana's time-based CustomizeDiff. Isolate the
+    # real resources and substitute only their already-provisioned dependencies.
+    access, ingest, readers = [(ROOT / f"grafana-cloud-cp3-{part}.tf").read_text()
+                               for part in ("access", "ingest", "readers")]
+    config = "\n".join([
+        ingest[ingest.index(f'resource "{ROTATING}"'):],
+        readers[:readers.index('data "http"')],
+        readers[readers.index("removed {"):],
+        re.search(r'(?ms)^resource "grafana_data_source" "cp3" .*?^}', access)[0],
+    ])
+    config = re.sub(r"(?m)^  depends_on = .*$", "", config)
+    config = config.replace("grafana_cloud_access_policy.cp3_ingest[0]", "local.writer")
+    config = config.replace("grafana_cloud_access_policy.cp3_read[each.key]", "local.readers[each.key]")
+    config = config.replace("aws_secretsmanager_secret.cp3_ingest[0].arn", json.dumps(SECRET))
+    durations = "\n".join(re.findall(r"(?m)^  gc_cp3_(?:token_lifetime|rotation_window) .*", access))
+    (directory / "versions.tf").write_text((ROOT / "versions.tf").read_text())
+    (directory / "main.tf").write_text(config + f"""
+locals {{
+{durations}
+  gc_ingest_enabled = true
+  gc_ingest_cluster = "container-platform-octo-nonlive"
+  gc_cp3_sources = {json.dumps(SOURCES)}
+  gc_cp3_existing_uids = toset(keys(local.gc_cp3_sources))
+  writer = {{ policy_id = "writer", region = "prod-gb-south-1" }}
+  readers = {{ for uid in local.gc_cp3_existing_uids : uid => {{
+    policy_id = uid, name = "mojobservabilityproduction-${{uid}}-read", region = "prod-gb-south-1"
+  }} }}
+}}
+provider "grafana" {{
+  alias = "cloud"
+  cloud_access_policy_token = "synthetic"
+  cloud_api_url = "http://127.0.0.1:1"
+}}
+provider "grafana" {{
+  alias = "stack"
+  url = "http://127.0.0.1:1"
+  auth = "synthetic"
+}}
+provider "aws" {{
+  region = "eu-west-2"
+  access_key = "synthetic"
+  secret_key = "synthetic"
+  skip_credentials_validation = true
+  skip_requesting_account_id = true
+  skip_metadata_api_check = true
+  endpoints {{ secretsmanager = "http://127.0.0.1:{port}" }}
+}}
+""")
 
 
-def fake_apply():
-    """Run inside local-exec. Persist only non-secret evidence across attempts."""
-    case = os.environ["TEST_CASE"]
-    reader = case.startswith("reader-")
-    uid = os.environ["TEST_SOURCE"]
-    if reader:
-        kind, user, url = READERS[uid]
-        marker = f"/grafana-cloud/{kind}/{uid}/bootstrap"
-    else:
-        marker = "/grafana-cloud/ingest/container-platform-octo-nonlive/bootstrap"
-    claim = Path("claim")
-    current = Path("current")
+class SecretsManager(BaseHTTPRequestHandler):
+    """Capture the real AWS provider's write-only payload, which cannot be read from a plan."""
 
-    def record(event):
-        with Path("events").open("a") as log:
-            print(event, file=log)
+    def log_message(self, *_):
+        pass
 
-    def aws(args, *, env, input, **kwargs):
-        check_redacted(repr((args, env)).encode())
-        service, operation = args[1:3]
-        record(operation)
-
-        def option(name):
-            return args[args.index(name) + 1]
-
-        def reply(data, code=0):
-            return subprocess.CompletedProcess(args, code, json.dumps(data).encode(), ISSUED.encode())
-
-        if service == "sts" and operation == "assume-role":
-            assert option("--role-arn") == f"arn:aws:iam::{ACCOUNT}:role/MemberInfrastructureAccess"
-            policy = json.loads(option("--policy"))
-            assert policy["Statement"][-1]["Condition"] == {"StringEquals": {"ssm:Overwrite": "false"}}
-            resources = {SOURCE, f"arn:aws:ssm:eu-west-2:{ACCOUNT}:parameter{marker}"}
-            assert {s["Resource"] for s in policy["Statement"]} == (resources if reader else resources | {TARGET, KEY})
-            return reply({"Credentials": {"AccessKeyId": "member", "SecretAccessKey": "test", "SessionToken": "test"}})
-        assert env["AWS_ACCESS_KEY_ID"] == "member"
-        if service == "ssm" and operation == "put-parameter":
-            assert option("--name") == marker
-            assert "--no-overwrite" in args and "--overwrite" not in args
-            if claim.exists():
-                return reply({}, 254)
-            claim.write_text(option("--value"))
-            return reply({"Version": 1})
-        assert service == "secretsmanager"
-        if operation == "get-secret-value":
-            assert option("--secret-id") == SOURCE
-            return reply({"SecretString": MANAGEMENT})
-        assert option("--secret-id") == TARGET
-        if operation == "list-secret-version-ids":
-            assert "--include-deprecated" in args
-            if case == "unclear":
-                return reply({"Versions": [{"VersionStages": []}]})
-            if case == "race" and current.exists():
-                return reply({"Versions": [{"VersionStages": ["AWSCURRENT"]}, {"VersionStages": ["ALLOY_BOOTSTRAP"]}]})
-            return reply({"Versions": [{"VersionStages": ["AWSCURRENT"]}] if current.exists() else []})
-        if operation == "put-secret-value":
-            assert option("--secret-string") == "file:///dev/stdin" and input == ISSUED.encode()
-            assert option("--client-request-token") == claim.read_text()
-            assert option("--version-stages") == "ALLOY_BOOTSTRAP"
-            if case == "write-failed":
-                return reply({"error": ISSUED}, 254)
-            record("raw-value-accepted")
-            stages = ["ALLOY_BOOTSTRAP"]
-            if case == "auto-current":
-                stages.append("AWSCURRENT")
-                current.write_text(claim.read_text())
-            return reply({"VersionStages": stages, "VersionId": claim.read_text()})
-        assert operation == "update-secret-version-stage"
-        if option("--version-stage") == "AWSCURRENT":
-            assert "--remove-from-version-id" not in args
-            assert option("--move-to-version-id") == claim.read_text()
-            if case == "race":
-                current.write_text("another-writer")
-                return reply({}, 254)
-            current.write_text(claim.read_text())
+    def do_POST(self):
+        action = self.headers["X-Amz-Target"].removeprefix("secretsmanager.")
+        request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        body = {"ARN": SECRET}
+        if action == "PutSecretValue":
+            self.server.writes.append(request)
+            body["VersionId"] = request["ClientRequestToken"]
+        elif action == "ListSecretVersionIds":
+            body["Versions"] = [{"VersionId": self.server.writes[-1]["ClientRequestToken"],
+                                 "VersionStages": ["AWSCURRENT"]}]
         else:
-            assert option("--version-stage") == "ALLOY_BOOTSTRAP"
-            assert option("--remove-from-version-id") == current.read_text()
-        return reply({})
-
-    def request(method, path, body, headers):
-        check_redacted(repr(os.environ).encode())
-        host = https.call_args.args[0]
-        if method in ("GET", "PUT"):
-            assert reader and host == "mojobservabilityproduction.grafana.net"
-            assert path == f"/api/datasources/uid/{uid}" and headers["Authorization"] == f"Bearer {STACK_AUTH}"
-            record(method)
-            source = dict(uid=uid, name=uid, type=kind, access="proxy", basicAuth=True,
-                          basicAuthUser=user, url=url, readOnly=False, version=7, secureJsonFields={})
-            if method == "GET":
-                if case == "reader-unsafe":
-                    source["url"] = "https://wrong.example.invalid"
-                if case == "reader-redirect":
-                    response.status = 302
-                if current.exists():
-                    source["secureJsonFields"]["basicAuthPassword"] = True
-                response.read.return_value = json.dumps(source).encode()
-                return
-            update = json.loads(body)
-            assert claim.read_text() == headers["X-Request-Id"] and not current.exists()
-            assert update["uid"] == uid and update["type"] == kind and update["version"] == 7
-            assert update["url"] == url and update["basicAuthUser"] == user
-            assert update["secureJsonData"] == {"basicAuthPassword": READER}
-            if case == "reader-race":
-                current.write_text("another-writer")
-                response.status = 409
-                response.read.return_value = READER.encode()
-                return
-            if case == "reader-put-lost":
-                raise TimeoutError(READER)
-            current.write_text(claim.read_text())
-            source["secureJsonFields"]["basicAuthPassword"] = True
-            response.read.return_value = json.dumps({"datasource": source}).encode()
-            return
-        record("POST")
-        assert host == "grafana.com"
-        assert claim.exists() and method == "POST" and path == "/api/v1/tokens?region=prod-gb-south-1"
-        assert headers["Authorization"] == f"Bearer {MANAGEMENT}"
-        request = json.loads(body)
-        assert request["name"] == (f"mojobservabilityproduction-{uid}-bootstrap" if reader else "container-platform-octo-nonlive-alloy-bootstrap")
-        assert request["accessPolicyId"] == "policy-uuid"
-        remaining = datetime.fromisoformat(request["expiresAt"]) - datetime.now(timezone.utc)
-        assert timedelta(days=29) < remaining <= timedelta(days=30)
-        if case in ("lost-response", "reader-post-lost"):
-            raise TimeoutError(READER if reader else ISSUED)
-        response.read.return_value = json.dumps(request | {"token": READER if reader else ISSUED}).encode()
-
-    with patch("subprocess.run", side_effect=aws), patch("http.client.HTTPSConnection") as https:
-        connection = https.return_value
-        connection.request.side_effect = request
-        response = connection.getresponse.return_value
-        response.status = 403 if case == "denied" else 200
-        runpy.run_path(str(ROOT / "contrib/bootstrap-cp3-grafana.py"), run_name="__main__")
+            return self.send_error(400, action)
+        response = json.dumps(body).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-amz-json-1.1")
+        self.send_header("Content-Length", str(len(response)))
+        self.end_headers()
+        self.wfile.write(response)
 
 
-def fixture(directory, uid):
-    # Keep the production gate and local-exec verbatim; substitute provider attributes only.
-    if uid:
-        _, user, url = READERS[uid]
-        gate = re.search(r"gc_cp3_enabled\s*=.*", (ROOT / "grafana-cloud-cp3-access.tf").read_text())[0]
-        gate += f'\n  gc_cp3_sources = local.gc_cp3_enabled ? {{ "{uid}" = {{}} }} : {{}}'
-        trigger = (ROOT / "grafana-cloud-cp3-readers.tf").read_text().split("  depends_on =")[0] + "}\n"
-        (directory / "stack-auth").write_text(STACK_AUTH)
-        trigger = trigger.replace("grafana_cloud_stack_service_account_token.terraform.key", 'sensitive(file("stack-auth"))')
-        trigger = trigger.replace("grafana_data_source.cp3[each.key].basic_auth_username", json.dumps(user))
-        trigger = trigger.replace("grafana_data_source.cp3[each.key].url", json.dumps(url))
-    else:
-        source = (ROOT / "grafana-cloud-cp3-ingest.tf").read_text()
-        gate = re.search(r"gc_ingest_enabled\s*=.*", source)[0]
-        trigger = source[source.index('resource "terraform_data" "cp3_ingest_bootstrap"'):]
-    for reference, value in {
-        "grafana_cloud_access_policy.cp3_ingest[0].policy_id": "policy-uuid",
-        "grafana_cloud_access_policy.cp3_ingest[0].region": "prod-gb-south-1",
-        "aws_secretsmanager_secret.cp3_ingest[0].arn": TARGET,
-        "aws_kms_key.cp3_ingest[0].arn": KEY,
-        "aws_secretsmanager_secret.grafana_cloud_access_policy_token.arn": SOURCE,
-        "grafana_cloud_access_policy.cp3_read[each.key].policy_id": "policy-uuid",
-        "grafana_cloud_access_policy.cp3_read[each.key].region": "prod-gb-south-1",
-    }.items():
-        trigger = trigger.replace(reference, json.dumps(value))
-    trigger = trigger.replace("depends_on = [aws_secretsmanager_secret_policy.cp3_ingest]", "")
-    (directory / "main.tf").write_text('locals {\n  environment = terraform.workspace\n  ' + gate + '\n}\n' + trigger)
-    (directory / "contrib").mkdir()
-    (directory / "contrib/bootstrap-cp3-grafana.py").write_text(
-        f"import runpy\nrunpy.run_path({str(Path(__file__).resolve())!r})['fake_apply']()\n"
-    )
+def resource(kind, name, provider, instances, schema=0):
+    # State written by Terraform includes sensitivity paths, even on a refresh-free plan.
+    sensitive = {
+        ROTATING: ["token"],
+        "grafana_data_source": ["http_headers", "secure_json_data_encoded"],
+        "aws_secretsmanager_secret_version": ["secret_binary", "secret_string", "secret_string_wo"],
+    }
+    paths = [[{"type": "get_attr", "value": key}] for key in sensitive.get(kind, [])]
+    return dict(mode="managed", type=kind, name=name, provider=provider, instances=[
+        dict(index_key=key, schema_version=schema, attributes=values, sensitive_attributes=paths)
+        for key, values in instances.items()
+    ])
 
 
-def test(case, uid=""):
-    with tempfile.TemporaryDirectory() as tmp:
+def main():
+    with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1", 0), SecretsManager) as server:
         directory = Path(tmp)
-        reader = bool(uid)
-        fixture(directory, uid)
-        events = directory / "events"
-        events.touch()
+        fixture(directory, server.server_port)
 
-        def terraform(*args, fail=False):
-            env = {"PATH": os.environ["PATH"], "HOME": tmp, "TEST_CASE": case, "TEST_SOURCE": uid, "TF_INPUT": "0"}
-            result = subprocess.run(["terraform", *args], cwd=directory, env=env, capture_output=True)
-            check_redacted(result.stdout + result.stderr)
-            if (result.returncode != 0) != fail:
-                raise AssertionError((case, args, result.stdout, result.stderr))
-            for state in directory.rglob("terraform.tfstate*"):
-                if state.is_file():
-                    check_redacted(state.read_bytes())
+        def terraform(*args):
+            result = subprocess.run(["terraform", *args], cwd=tmp, capture_output=True, text=True,
+                                    env={"HOME": tmp, "PATH": os.environ["PATH"], "TF_INPUT": "0"}, timeout=120)
+            if result.returncode:
+                raise AssertionError(result.stdout + result.stderr)
             return result.stdout
 
-        terraform("init", "-backend=false")
-        terraform("workspace", "new", "development")
-        terraform("plan", "-detailed-exitcode")
-        terraform("workspace", "new", "production")
-        terraform("plan", "-out=pilot.plan")
-        with zipfile.ZipFile(directory / "pilot.plan") as plan:
-            for item in plan.namelist():
-                check_redacted(plan.read(item))
-        plan = json.loads(terraform("show", "-json", "pilot.plan"))
-        change, = plan["resource_changes"]
-        address = f'terraform_data.gc_cp3_reader["{uid}"]' if reader else "terraform_data.cp3_ingest_bootstrap[0]"
-        assert change["address"] == address
-        assert not events.read_text()
-        success = case in ("success", "auto-current", "reader-success")
-        terraform("apply", "pilot.plan", fail=not success)
-        before = events.read_text()
-        if success:
-            assert before.count("PUT" if reader else "raw-value-accepted") == 1
-            assert (directory / "current").read_text() == (directory / "claim").read_text()
-            terraform("plan", "-detailed-exitcode")
-            terraform("apply", "-auto-approve")
-            assert events.read_text() == before
-            terraform("apply", "-auto-approve", f"-replace={address}")
-            expected = ["GET"] if reader else ["assume-role", "list-secret-version-ids"]
-            assert events.read_text()[len(before):].splitlines() == expected
-        elif case in ("race", "reader-race"):
-            terraform("apply", "-auto-approve", fail=not reader)
-            assert (directory / "current").read_text() == "another-writer"
-        else:
-            terraform("apply", "-auto-approve", fail=True)
-            assert not (directory / "current").exists()
-        assert events.read_text().count("POST") == (0 if case in ("unclear", "reader-unsafe", "reader-redirect") else 1)
-        print(f"{uid or 'ingest'} {case}: no unintended issuance, overwrite or credential exposure")
+        def plan(resources):
+            state = {"version": 4, "serial": 1, "resources": resources}
+            (directory / "terraform.tfstate").write_text(json.dumps(state))
+            output = terraform("plan", "-refresh=false", "-no-color", "-out=local.plan")
+            assert "synthetic-token-" not in output
+            changes = json.loads(terraform("show", "-json", "local.plan"))["resource_changes"]
+            return {c["address"]: c["change"] for c in changes if c["change"]["actions"] != ["no-op"]}
+
+        terraform("init", "-backend=false", f"-plugin-dir={ROOT / '.terraform/providers'}")
+        (directory / "delivery.tftest.hcl").write_text("""
+mock_provider "grafana" { alias = "stack" }
+mock_provider "grafana" {
+  alias = "cloud"
+  mock_resource "grafana_cloud_access_policy_rotating_token" {
+    defaults = { expires_at = "2027-03-11T10:00:00Z", token = "synthetic-token-reader" }
+  }
+}
+override_resource {
+  target = grafana_cloud_access_policy_rotating_token.cp3_ingest[0]
+  values = { expires_at = "2027-03-11T10:00:00Z", token = "synthetic-token-writer" }
+}
+run "deliver" {}
+run "unchanged" {}
+""")
+        server.writes = []
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            terraform("test", "-no-color")
+        finally:
+            server.shutdown()
+            thread.join()
+        write, = server.writes
+        assert write["SecretId"] == SECRET and write["SecretString"] == "synthetic-token-writer"
+        assert "VersionStages" not in write  # AWS moves AWSCURRENT and AWSPREVIOUS automatically.
+        print("Alloy delivery: one raw writer token, default staging, no rewrite on repeat")
+
+        grafana = 'provider["registry.terraform.io/grafana/grafana"]'
+        builtin = 'provider["terraform.io/builtin/terraform"]'
+        sources = {uid: dict(id=f"1:{uid}", org_id="1", uid=uid, name=uid, type=s["type"], url=s["url"],
+                             access_mode="proxy", basic_auth_enabled=True, basic_auth_username=s["user"],
+                             json_data_encoded='{"timeout":30}', is_default=False)
+                   for uid, s in SOURCES.items()}
+        existing = resource("grafana_data_source", "cp3", grafana + ".stack", sources, schema=1)
+        cutover = plan([
+            existing,
+            resource("terraform_data", "cp3_ingest_bootstrap", builtin, {0: {"id": "old-writer"}}),
+            resource("terraform_data", "gc_cp3_reader", builtin, {uid: {"id": uid} for uid in SOURCES}),
+        ])
+        expected = {addr: ["create"] for addr in [*TARGETS, VERSION]}
+        expected.update({TARGETS[token]: ["update"] for token in READERS.values()})
+        expected["terraform_data.cp3_ingest_bootstrap[0]"] = ["forget"]
+        expected.update({f'terraform_data.gc_cp3_reader["{uid}"]': ["forget"] for uid in SOURCES})
+        actions = {addr: change["actions"] for addr, change in cutover.items()}
+        assert actions == expected, actions
+        for token in TARGETS:
+            settings = cutover[token]["after"]
+            assert settings["expire_after"] == "1440h" and settings["early_rotation_window"] == "720h"
+            assert settings["delete_on_destroy"] is False
+        for uid, token in READERS.items():
+            change = cutover[TARGETS[token]]
+            assert change["after_unknown"]["secure_json_data_encoded"]
+            assert change["after_sensitive"]["secure_json_data_encoded"]
+            for key in ("id", "uid", "url", "access_mode", "basic_auth_username", "type", "json_data_encoded"):
+                assert change["after"][key] == sources[uid][key]
+        print("CP3 cutover: 4 add, 2 in-place password changes, 3 bootstrap markers forgotten, 0 destroy")
+
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        for due in (set(), {WRITER}, *({token} for token in READERS.values()), set(TARGETS)):
+            tokens = {}
+            for addr in TARGETS:
+                expiry = now + timedelta(days=29 if addr in due else 31)
+                attrs = cutover[addr]["after"]
+                name = f'{attrs["name_prefix"]}-{int(expiry.timestamp())}'
+                tokens[addr] = attrs | dict(id=f"prod-gb-south-1:{name}", name=name, display_name=name,
+                                            token=f"synthetic-token-{name}", expires_at=expiry.isoformat(),
+                                            ready_for_rotation=False)
+            for uid, token in READERS.items():
+                sources[uid]["secure_json_data_encoded"] = json.dumps({"basicAuthPassword": tokens[token]["token"]})
+            revision = int(datetime.fromisoformat(tokens[WRITER]["expires_at"]).strftime("%Y%m%d%H%M%S"))
+            version = dict(id=f"{SECRET}|current", secret_id=SECRET, secret_arn=SECRET, version_id="current",
+                           region="eu-west-2", version_stages=["AWSCURRENT"], has_secret_string_wo=True,
+                           secret_string_wo_version=revision)
+            changes = plan([
+                existing,
+                resource(ROTATING, "cp3_ingest", grafana + ".cloud", {0: tokens[WRITER]}),
+                resource(ROTATING, "cp3_read", grafana + ".cloud", {uid: tokens[t] for uid, t in READERS.items()}),
+                resource("aws_secretsmanager_secret_version", "cp3_ingest",
+                         'provider["registry.terraform.io/hashicorp/aws"]', {0: version}),
+            ])
+            actions = {addr: change["actions"] for addr, change in changes.items()}
+            expected = {token: ["delete", "create"] for token in due}
+            expected.update({TARGETS[t]: ["delete", "create"] if t == WRITER else ["update"] for t in due})
+            assert actions == expected, (due, actions)
+            print("Renewal:", ", ".join(sorted(due)) or "no changes outside the window")
 
 
 if __name__ == "__main__":
-    for scenario in ("success", "auto-current", "unclear", "denied", "lost-response", "write-failed", "race"):
-        test(scenario)
-    for source in READERS:
-        for scenario in ("reader-success", "reader-unsafe", "reader-redirect", "reader-post-lost", "reader-put-lost", "reader-race"):
-            test(scenario, source)
+    main()

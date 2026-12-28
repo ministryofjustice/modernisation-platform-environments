@@ -6,6 +6,10 @@ locals {
   gc_cp3_cloud_traces = "grafanacloud-traces"
   gc_cp3_mimir_user   = tostring(grafana_cloud_stack.observability_platform.prometheus_user_id)
 
+  # Rotate on the first normal apply in the last 30 days of a 60-day lifetime.
+  gc_cp3_token_lifetime  = "1440h"
+  gc_cp3_rotation_window = "720h"
+
   # Match the explicit CP inventory, not an arbitrary cluster with a similar name.
   gc_cp3_clusters = sort(distinct(flatten([
     for config in local.environment_configurations_gc : keys(config.tenant_configuration["cloud-platform"].aws_accounts)
@@ -122,6 +126,13 @@ data "http" "gc_cp3_inventory" {
 }
 
 locals {
+  # A new source starts with Grafana's default grants. Only connect it on a
+  # subsequent apply, after establishing and checking LBAC and permissions.
+  gc_cp3_existing_uids = local.gc_cp3_enabled ? toset([
+    for source in jsondecode(data.http.gc_cp3_inventory[0].response_body) : source.uid
+    if contains(keys(local.gc_cp3_sources), source.uid)
+  ]) : toset([])
+
   gc_cp3_inventory = local.gc_cp3_enabled ? {
     for source in jsondecode(data.http.gc_cp3_inventory[0].response_body) : source.uid => {
       type = source.type
@@ -211,8 +222,16 @@ resource "grafana_data_source" "cp3" {
   url                 = each.value.url
   basic_auth_enabled  = true
   basic_auth_username = each.value.user
+  secure_json_data_encoded = contains(local.gc_cp3_existing_uids, each.key) ? jsonencode({
+    basicAuthPassword = grafana_cloud_access_policy_rotating_token.cp3_read[each.key].token
+  }) : null
 
   depends_on = [grafana_data_source_permission.cp3_admin]
+
+  lifecycle {
+    # Preserve Grafana's non-secret settings when updating the password by UID.
+    ignore_changes = [json_data_encoded]
+  }
 }
 
 resource "grafana_data_source_config_lbac_rules" "cp3" {
@@ -238,7 +257,7 @@ data "http" "gc_cp3_rules" {
 
   url             = "${local.gc_cp3_api}/datasources/uid/${each.key}/lbac/teams"
   request_headers = local.gc_cp3_headers
-  depends_on      = [grafana_data_source_config_lbac_rules.cp3]
+  depends_on      = [grafana_data_source.cp3, grafana_data_source_config_lbac_rules.cp3]
 
   lifecycle {
     postcondition {
@@ -313,7 +332,7 @@ data "http" "gc_cp3_access" {
 
   url             = "${local.gc_cp3_api}/access-control/datasources/${urlencode(each.key)}?ds_type=${each.value}"
   request_headers = local.gc_cp3_headers
-  depends_on      = [grafana_data_source_permission.cp3_admin, grafana_data_source_permission.cp3_query]
+  depends_on      = [grafana_data_source.cp3, grafana_data_source_permission.cp3_admin, grafana_data_source_permission.cp3_query]
 
   lifecycle {
     postcondition {

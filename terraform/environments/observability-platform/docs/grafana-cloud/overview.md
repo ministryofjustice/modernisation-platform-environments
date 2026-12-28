@@ -72,83 +72,44 @@ Stack destruction and replacement are blocked by `prevent_destroy`, including
 the existing workflow's development destroy action. Any intentional stack
 deletion requires an explicitly reviewed change to this protection.
 
-## OCTO Alloy first issuance
+## CP3 credentials
 
-Apply OP production (`mojobservabilityproduction`, stack `1907875`) with
-both [CP3 switches](../../../cloud-platform/README.md#octo-non-live-grafana-alloy-pilot)
-**off**. This changes production Grafana permissions even while collection
-is disabled. Complete the [source review](#before-approving-production-access-changes)
-before approval. No CP3 bootstrap runs in development.
+Only OP production (`mojobservabilityproduction`, stack `1907875`) manages
+these three `grafana_cloud_access_policy_rotating_token` resources. Each
+token lasts **60 days**. A normal production apply with a fresh plan in
+its final **30 days** replaces it without revoking its predecessor. There
+is no timer or CP3 Lambda. Use the [rotation runbook](cp3-token-rotation.md)
+for cutover, the manual workflow fallback, pod recreation and rollback.
 
-| Credential | Scope and delivery | Create-only SSM reservation in `eu-west-2` |
+| Consumer | Stack policy scopes | Delivery |
 | --- | --- | --- |
-| `container-platform-octo-nonlive-alloy-bootstrap` | `metrics:write`, `logs:write`, `traces:write` for this stack. Adding a scope updates the policy in place; the existing token follows it. After KMS and secret permissions, the writer goes via stdin to Secrets Manager as the raw `SecretString` of `grafana-cloud/ingest/container-platform-octo-nonlive`. Only the OCTO non-live Alloy role gets cross-account access. | `/grafana-cloud/ingest/container-platform-octo-nonlive/bootstrap` |
-| `mojobservabilityproduction-cp3-logs-bootstrap` | `logs:read` only on `cp3-logs` | `/grafana-cloud/loki/cp3-logs/bootstrap` |
-| `mojobservabilityproduction-cp3-metrics-bootstrap` | `metrics:read` only on `cp3-metrics` | `/grafana-cloud/prometheus/cp3-metrics/bootstrap` |
+| OCTO non-live Alloy | `metrics:write`, `logs:write`, `traces:write` | Raw `SecretString` in `grafana-cloud/ingest/container-platform-octo-nonlive` (`eu-west-2`); `prometheus_user_id` and `logs_user_id` remain secret tags. Only the exact Alloy role has cross-account read access. |
+| `cp3-logs` (Loki) | `logs:read` | Basic auth password on the existing UID |
+| `cp3-metrics` (Mimir) | `metrics:read` | Basic auth password on the existing UID |
 
-The readers have **no** Cloud access policy label filters (they override
-team LBAC). Separate tokens limit exposure to one signal and allow independent
-recovery and renewal. Only after each source's permissions and rules pass
-read-back does the helper set each basic auth password by version-checked
-HTTPS PUT. Neither source needs a manually copied first credential.
+Reader policies have **no label filters**: these would override team LBAC.
+The existing Terraform stack service-account key authenticates the data
+source updates and access checks; rotation creates no new Admin credential.
 
-The three creation-only `terraform_data` provisioners run
-`contrib/bootstrap-cp3-grafana.py` independently. From `github-actions-apply`
-each assumes `MemberInfrastructureAccess` with a restricted 15-minute session,
-reads the existing `grafana-cloud/terraform-access-policy-token` and uses
-the relevant policy's API ID. A non-secret request UUID is reserved before
-one Grafana token POST. Keep the reservations across applies and rotations.
-The helper never retries an ambiguous request or prints response bodies.
-No newly issued token enters Terraform, command arguments, Git or Helm.
+**OP accepts that Terraform stores these three tokens in state.** This
+includes the risk that Modernisation Platform CI roles with member-state
+read access can see them. Saved plans may also contain tokens. Sensitive
+fields redact normal display, not state. The writer's write-only Secrets
+Manager argument avoids a second copy there; it does not hide the Grafana
+resource's token. Restrict state, backups and plans. Never print tokens or
+put them in Git, Helm or logs.
 
-The **existing** stack service-account key still authenticates the provider
-and is also used in sensitive HTTP request headers. Sensitive redacts display;
-it does **not** exclude values from Terraform state or saved plans. Protect
-both. For each reader bootstrap the key is passed only through the provisioner's
-environment, removed before any subprocess and used in memory against
-`mojobservabilityproduction.grafana.net` without following redirects. No new
-Admin credential is created.
+### OCTO Alloy first issuance
 
-### Verification and recovery
-
-Successful provisioner output may be suppressed. Do not print credentials or
-enable verbose traces. Check **metadata only**: Secrets Manager must show
-`AWSCURRENT`, no `ALLOY_BOOTSTRAP` stage, and the `prometheus_user_id` and
-`logs_user_id` tags. On production Grafana, `GET /api/datasources/uid/<uid>`
-must show `secureJsonFields.basicAuthPassword=true` for `cp3-logs` and
-`cp3-metrics`. Existing current or
-connected targets are not overwritten. A true flag does not prove working
-authentication. A later Terraform source update that disconnects the reader
-fails its metadata check rather than reissuing.
-
-On failure **leave both switches off**. The helper's error, not a response
-body, identifies the recovery path:
-
-- `unsafe source metadata`, `unexpected secure fields`, a missing rule or
-  `Unexpected access`: verify the source UID, URL, proxy/basic auth,
-  editability, team sync and effective grants. Resolve inherited or custom
-  roles separately; do not bypass the checks.
-- `put-parameter failed`, `Uncertain Grafana POST/PUT`, an unexpected
-  response, HTTP 403/409, unfinished staging or a failed secret write: stop.
-  Check the reservation UUID, token names, policy IDs and expiry in Grafana,
-  then compare secret version IDs and stages or the source version and
-  password flag. Resolve permissions or concurrent edits and reconcile any
-  staged version. Never overwrite a competing credential or retry blindly.
-- `reader is disconnected`: restrict the source and reconcile the existing
-  token and source update. A lost PUT may already have connected the source.
-  Verify actual access before restoring use. Revoke orphaned tokens. Only
-  after OP confirms no outstanding request, usable bootstrap token or
-  populated target remains may it remove the affected reservation and retry
-  failed first issuance with a fresh plan. Never delete a successful claim
-  for renewal.
-
-**Rotation is separate follow-up work.** Neither ongoing reader rotation nor
-Lambda rotation for ingestion is enabled. The PDC rotator manages neither.
-All three tokens expire 30 days after issue even if activation is delayed. OP must
-renew before expiry on the same policies with distinct names. Securely
-update the writer's raw secret and restart Alloy if enabled; update the
-readers' secure passwords outside Terraform state. Verify writes and repeat
-the access checks before revoking the previous tokens. Do not replay bootstrap.
+For a **new** installation, leave both
+[CP3 switches](../../../cloud-platform/README.md#octo-non-live-grafana-alloy-pilot)
+off. Complete the [source review](#before-approving-production-access-changes).
+The first apply creates missing data sources without passwords and sets
+their rules and permissions. Verify these before a second apply connects
+the sources now in the inventory. Complete the
+[access checks](#pre-collection-access-checks) before enabling collection.
+The deployed pilot already has both sources: follow the
+[first cutover](cp3-token-rotation.md#first-cutover) instead.
 
 ### Before approving production access changes
 
@@ -219,9 +180,8 @@ the read-only Cloud sources and separate usage tenant and be below the API's
 this is not continuous enforcement. An unexpected effective grant fails
 the access check; a failed apply does not roll back permissions automatically.
 
-The dedicated `cp3-logs` and `cp3-metrics` sources start without passwords.
-Their only explicit
-Query grants are the two non-Admin reader teams, **after** checking the exact
+The only explicit Query grants on `cp3-logs` and `cp3-metrics` are the
+two non-Admin reader teams, **after** checking the exact
 LBAC rules: a user with Query but no matching team rule could read everything.
 Grafana unions the rules of a user's teams, even for Admins. The synced OP
 team has `{ cluster=~".+" }` for collector logs and `{ __name__=~".+" }` for
@@ -273,10 +233,10 @@ API compatibility and restrictions on read-only sources in production.
 
 ### Pre-collection access checks
 
-**Mandatory, pending an authorised production apply.** Keep Alloy off.
+**Mandatory before first activation.** Keep Alloy off until these pass.
 OP must verify every Loki, Tempo and Prometheus UID, permissions, team
-membership, both sets of rules and all three credential metadata checks
-above. Include
+membership, both sets of rules and all three
+[credential checks](cp3-token-rotation.md#verify-and-refresh-consumers). Include
 default and newly added sources; resolve any unexpected direct, inherited
 or wildcard grants. Check for non-Admin access beyond the two reader teams
 and reviewed Grafana app accounts.
