@@ -1220,6 +1220,9 @@
             "Type": "Task",
 %{ if merge_queue_url != "" }
             "Resource": "arn:aws:states:::sqs:sendMessage.waitForTaskToken",
+%{ if reconciliation_consumer == "EMDI" }
+            "TimeoutSeconds": 32400,
+%{ endif }
             "ResultPath": "$.merge_result",
             "Parameters": {
               "QueueUrl": "${merge_queue_url}",
