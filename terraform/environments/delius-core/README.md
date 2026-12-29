@@ -36,8 +36,6 @@ This directory contains the Terraform configuration for the Delius Core environm
 * Password manager (PWM) ECS
 * Oracle EC2 databases
   * used by Weblogic, GDPR (now in CP)
-* Alfresco EFS + SFS
-  * Alfresco is mainly hosted in Cloud Platform but some resources remain in MP
 
 
 <!-- A short (less than 50 word) description of what your service does, and who it’s for.-->
