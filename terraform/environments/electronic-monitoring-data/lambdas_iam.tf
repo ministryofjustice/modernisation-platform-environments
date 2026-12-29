@@ -5064,6 +5064,53 @@ module "count_daily_files_iam_policy" {
 
 # dq_tables
 
+data "aws_iam_policy_document" "glue_dq_iam_policy" {
+statement {
+    effect = "Allow"
+    actions = [
+      "glue:GetDatabases",
+      "glue:GetDatabase",
+      "glue:GetTables",
+      "glue:GetTable",
+    ]
+    resources = ["arn:aws:glue:${data.aws_region.current.name}:${local.env_account_id}:catalog"]
+  }
+  statement {
+    effect = "Allow"
+    actions = [
+      "glue:GetDatabase",
+      "glue:GetTables",
+      "glue:GetTable",
+    ]
+    resources = [
+      "arn:aws:glue:${data.aws_region.current.name}:${local.env_account_id}:database/derived*",
+    ]
+  }
+  statement {
+    effect = "Allow"
+    actions = [
+      "glue:GetTables",
+      "glue:GetTable",
+    ]
+    resources = [
+      "arn:aws:glue:${data.aws_region.current.name}:${local.env_account_id}:table/derived*/data_quality*",
+    ]
+  }
+}
+
+module "send_data_quality_tables_to_serco_iam_policy" {
+  source = "terraform-aws-modules/iam/aws//modules/iam-policy"
+
+  name_prefix = "send-dq-glue-"
+  path        = "/"
+  description = "IAM permissions for the glue resources for DQ table sharing."
+
+  policy = data.aws_iam_policy_document.glue_dq_iam_policy.json
+
+  tags = local.tags
+}
+
+
 module "send_data_quality_tables_to_serco_iam_role" {
   source  = "terraform-aws-modules/iam/aws//modules/iam-role"
 
@@ -5082,8 +5129,9 @@ module "send_data_quality_tables_to_serco_iam_role" {
   }
 
   policies = {
-    StandardAthena = aws_iam_policy.standard_athena_access.arn
+    StandardAthena   = aws_iam_policy.standard_athena_access.arn
     EnvironmentClass = module.environment_permissions_iam_policy.arn
+    GluePermissions  = module.send_data_quality_tables_to_serco_iam_policy.arn
   }
 
   tags = local.tags
