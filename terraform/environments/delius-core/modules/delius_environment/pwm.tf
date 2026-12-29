@@ -1,5 +1,5 @@
 locals {
-  create_mail_manager = contains(["dev", "test"], var.env_name)
+  create_mail_manager = contains(["dev", "test", "stage", "preprod"], var.env_name)
 }
 
 module "pwm" {
