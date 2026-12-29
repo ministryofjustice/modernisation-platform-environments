@@ -85,13 +85,14 @@ cd /tmp
 rpm -qa | grep amazon-ssm-agent || yum install -y https://s3.amazonaws.com/ec2-downloads-windows/SSMAgent/latest/linux_amd64/amazon-ssm-agent.rpm || true
 echo "SSM Agent Libs Installed okay !"
 
-# Install Postgresql
-# amazon-linux-extras is only available on AL2; guard against AL2023 where it does not exist.
+# Install Postgresql client (psql)
+# amazon-linux-extras is only available on AL2; AL2023 ships versioned postgresql packages via dnf.
 if command -v amazon-linux-extras &> /dev/null; then
   sudo amazon-linux-extras install -y postgresql10 || true
-else
-  echo "amazon-linux-extras not available (AL2023 detected), skipping postgresql10 install"
+elif command -v dnf &> /dev/null; then
+  sudo dnf install -y postgresql16 || sudo dnf install -y postgresql15 || true
 fi
+psql --version || echo "psql not installed"
 
 # CLI Install
 echo "Seup AWSCLI V2....."

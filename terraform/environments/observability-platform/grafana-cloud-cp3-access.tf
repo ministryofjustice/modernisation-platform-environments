@@ -1,9 +1,10 @@
 locals {
-  gc_cp3_enabled    = local.environment == "production"
-  gc_cp3_api        = "${trimsuffix(grafana_cloud_stack.observability_platform.url, "/")}/api"
-  gc_cp3_headers    = sensitive({ Authorization = "Bearer ${grafana_cloud_stack_service_account_token.terraform.key}" })
-  gc_cp3_ml_uid     = "grafanacloud-ml-metrics"
-  gc_cp3_mimir_user = tostring(grafana_cloud_stack.observability_platform.prometheus_user_id)
+  gc_cp3_enabled      = local.environment == "production"
+  gc_cp3_api          = "${trimsuffix(grafana_cloud_stack.observability_platform.url, "/")}/api"
+  gc_cp3_headers      = sensitive({ Authorization = "Bearer ${grafana_cloud_stack_service_account_token.terraform.key}" })
+  gc_cp3_ml_uid       = "grafanacloud-ml-metrics"
+  gc_cp3_cloud_traces = "grafanacloud-traces"
+  gc_cp3_mimir_user   = tostring(grafana_cloud_stack.observability_platform.prometheus_user_id)
 
   # Match the explicit CP inventory, not an arbitrary cluster with a similar name.
   gc_cp3_clusters = sort(distinct(flatten([
@@ -11,6 +12,12 @@ locals {
   ])))
   gc_cp3_engineering = "cluster=~\"${join("|", local.gc_cp3_clusters)}\""
   gc_cp3_application = "cluster=\"container-platform-octo-nonlive\",namespace=\"jake-hello-world-dev\""
+
+  # Alloy stamps is_alloy on every log line and metric. Series without it, such
+  # as data written before the marker, are visible to OP only. Engineers also
+  # see namespace-less node, kubelet, API server and cluster-scoped data.
+  gc_cp3_engineering_rule = "{ ${local.gc_cp3_engineering},namespace!=\"grafana-alloy\",is_alloy=\"false\" }"
+  gc_cp3_application_rule = "{ ${local.gc_cp3_application},is_alloy=\"false\" }"
 
   # Grafana pads the inside of the outer braces. Capture the braces, not the padding.
   gc_cp3_selector_padding = "/(^\\{)\\s+|\\s+(\\}$)/"
@@ -23,8 +30,8 @@ locals {
       user  = tostring(grafana_cloud_stack.observability_platform.logs_user_id)
       scope = "logs:read"
       rules = {
-        cloud-platform-engineers        = ["{ ${local.gc_cp3_engineering},namespace=~\".+\",namespace!=\"grafana-alloy\",is_alloy=\"false\" }"]
-        test-webops                     = ["{ ${local.gc_cp3_application},is_alloy=\"false\" }"]
+        cloud-platform-engineers        = [local.gc_cp3_engineering_rule]
+        test-webops                     = [local.gc_cp3_application_rule]
         (local.gc_platform_github_team) = ["{ cluster=~\".+\" }"]
       }
     }
@@ -34,13 +41,8 @@ locals {
       user  = local.gc_cp3_mimir_user
       scope = "metrics:read"
       rules = {
-        # An exclusion alone admits any series without a namespace, including malformed pod metrics.
-        cloud-platform-engineers = [
-          "{ ${local.gc_cp3_engineering},namespace=~\".+\",namespace!=\"grafana-alloy\" }",
-          "{ ${local.gc_cp3_engineering},namespace=\"\",__name__=\"kube_node_status_condition\",node=~\".+\" }",
-          "{ ${local.gc_cp3_engineering},namespace=\"\",__name__=\"kube_persistentvolume_status_phase\",persistentvolume=~\".+\" }",
-        ]
-        test-webops                     = ["{ ${local.gc_cp3_application} }"]
+        cloud-platform-engineers        = [local.gc_cp3_engineering_rule]
+        test-webops                     = [local.gc_cp3_application_rule]
         (local.gc_platform_github_team) = ["{ __name__=~\".+\" }"]
       }
     }
@@ -104,6 +106,12 @@ data "http" "gc_cp3_inventory" {
       error_message = "Cannot verify the Cloud usage source required for PDC rotation."
     }
     postcondition {
+      condition = anytrue([
+        for source in jsondecode(self.response_body) : source.uid == local.gc_cp3_cloud_traces && source.type == "tempo" && source.readOnly
+      ])
+      error_message = "Cannot verify the Cloud-provisioned traces source."
+    }
+    postcondition {
       condition = alltrue([
         for source in jsondecode(self.response_body) : source.type == local.gc_cp3_sources[source.uid].type && !source.readOnly
         if contains(keys(local.gc_cp3_sources), source.uid)
@@ -119,7 +127,7 @@ locals {
       type = source.type
       url  = source.url
     }
-    if contains(["loki", "prometheus"], source.type) && !contains(keys(local.gc_cp3_sources), source.uid)
+    if contains(["loki", "prometheus", "tempo"], source.type) && !contains(keys(local.gc_cp3_sources), source.uid)
   } : {}
 }
 
@@ -158,8 +166,10 @@ data "http" "gc_cp3_prometheus" {
 }
 
 locals {
+  # Tempo LBAC allows only two conditions and ORs separate rules. It cannot
+  # require cluster, namespace and is_alloy together, so restrict every Tempo UID.
   gc_cp3_admin_sources = merge(
-    { for uid, source in local.gc_cp3_inventory : uid => "loki" if source.type == "loki" },
+    { for uid, source in local.gc_cp3_inventory : uid => source.type if contains(["loki", "tempo"], source.type) },
     { for uid, details in data.http.gc_cp3_prometheus : uid => "prometheus"
       if tostring(jsondecode(details.response_body).basicAuthUser) == local.gc_cp3_mimir_user
     }
@@ -327,5 +337,38 @@ data "http" "gc_cp3_access" {
       )
       error_message = "Unexpected access on ${each.key}. Review team grants, inherited roles and Grafana app permissions before enabling collection."
     }
+  }
+}
+
+# Plan-time evidence: Grafana app service accounts hold fixed roles outside
+# team LBAC and can appear even on Admin-only sources. gc_cp3_access
+# enforces the pinned roles after apply; this reports differences on the Cloud
+# traces source before then, without blocking unrelated plans.
+data "http" "gc_cp3_traces_apps" {
+  count = local.gc_cp3_enabled ? 1 : 0
+
+  url             = "${local.gc_cp3_api}/access-control/datasources/${urlencode(local.gc_cp3_cloud_traces)}?ds_type=tempo"
+  request_headers = local.gc_cp3_headers
+}
+
+locals {
+  gc_cp3_traces_app_roles = local.gc_cp3_enabled ? try({
+    for grant in jsondecode(data.http.gc_cp3_traces_apps[0].response_body) : grant.roleName => grant...
+    if try(grant.builtInRole, "") != "Admin" && try(grant.isServiceAccount, false) == true
+  }, null) : {}
+  gc_cp3_traces_unexpected_apps = local.gc_cp3_traces_app_roles == null ? ["(unreadable)"] : sort([
+    for role, grants in local.gc_cp3_traces_app_roles : role
+    if length(grants) != 1 || !try(grants[0].isManaged == false && grants[0].isInherited == false && {
+      userLogin  = grants[0].userLogin
+      permission = grants[0].permission
+      actions    = toset(grants[0].actions)
+    } == local.gc_cp3_app_roles[role], false)
+  ])
+}
+
+check "gc_cp3_traces_apps" {
+  assert {
+    condition     = length(local.gc_cp3_traces_unexpected_apps) == 0
+    error_message = "Grafana app roles on the Cloud traces source differ from the pinned set: ${join(", ", local.gc_cp3_traces_unexpected_apps)}. Review them before the post-apply access check runs."
   }
 }

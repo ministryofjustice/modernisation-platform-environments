@@ -110,7 +110,7 @@ locals {
       elasticache_node_type = "cache.t4g.medium"
 
       ai_gateway_egress_policy_enabled = true
-      ai_gateway_ide_block             = "count"
+      ai_gateway_ide_block             = "block"
     }
     preproduction = {
       # Optionally set a private image tag independently of the Helm chart version.
@@ -154,7 +154,7 @@ locals {
       elasticache_node_type                     = "cache.t4g.medium"
 
       ai_gateway_egress_policy_enabled = true
-      ai_gateway_ide_block             = "count"
+      ai_gateway_ide_block             = "block"
     }
     production = {
       # Optionally set a private image tag independently of the Helm chart version.
@@ -239,7 +239,7 @@ locals {
       elasticache_node_type                     = "cache.t4g.medium"
 
       ai_gateway_egress_policy_enabled = true
-      ai_gateway_ide_block             = "count"
+      ai_gateway_ide_block             = "block"
     }
   }
 }

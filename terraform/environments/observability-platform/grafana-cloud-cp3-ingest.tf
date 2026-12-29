@@ -15,7 +15,14 @@ resource "grafana_cloud_access_policy" "cp3_ingest" {
 
   name   = "${grafana_cloud_stack.observability_platform.slug}-${local.gc_ingest_cluster}-ingest"
   region = grafana_cloud_stack.observability_platform.region_slug
-  scopes = ["metrics:write", "logs:write"]
+  # Scopes change in place and apply to the existing token. Alloy sends traces
+  # through the OTLP gateway as this stack's instance ID; removing traces:write
+  # stops trace ingestion without a CP3 change.
+  scopes = ["metrics:write", "logs:write", "traces:write"]
+
+  # The receiver may already be running when OP applies. Verify effective
+  # permissions on every Tempo source before the existing token can write traces.
+  depends_on = [data.http.gc_cp3_access]
 
   realm {
     type       = "stack"

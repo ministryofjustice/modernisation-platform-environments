@@ -31,9 +31,26 @@ locals {
           }
         }
         notifications = {
-          email = null
-          slack = null
-          teams = null
+          on_failure = {
+            slack = {
+              recipient_id = "test-harness-failures"
+              workspace_id = "T02DYEB3A"   # Justice Digital
+              channel_id   = "C0CEGV299DJ" # integration-hub-test-alerts
+            }
+          }
+        }
+      }
+
+      "/quarantine/" = {
+        action = null
+        notifications = {
+          on_failure = {
+            slack = {
+              recipient_id = "test-harness-quarantine"
+              workspace_id = "T02DYEB3A"
+              channel_id   = "C0CV19B4FDZ"
+            }
+          }
         }
       }
 
@@ -45,20 +62,22 @@ locals {
             retention_days     = 1
           }
         }
-        notifications = {
-          email = null
-          slack = null
-          teams = null
-        }
+        notifications = {}
       }
 
       "/pull-from-presigned-url/" = {
         # The notification component retains the clean copy for the access-control test.
         action = null
         notifications = {
-          email = null
-          slack = "test-harness-presigned"
-          teams = null
+          on_pickup_ready = {
+            email = null
+            slack = {
+              recipient_id = "test-harness-presigned"
+              workspace_id = "T02DYEB3A"   # Justice Digital
+              channel_id   = "C0CEGV299DJ" # integration-hub-test-alerts
+            }
+            teams = null
+          }
         }
         pickup = {
           recipient_id = "test-harness-presigned"
@@ -66,8 +85,6 @@ locals {
           authorised_groups = {
             azure-aws-sso-integration-hub = "1622e2b4-9011-7000-b2fc-87228b7308cd"
           }
-          slack_channel_id = "C0CEGV299DJ" # integration-hub-test-alerts
-          slack_team_id    = "T02DYEB3A"   # Justice Digital
         }
       }
     }

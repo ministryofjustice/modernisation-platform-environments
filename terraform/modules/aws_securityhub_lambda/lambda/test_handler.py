@@ -69,6 +69,54 @@ class HandlerTests(unittest.TestCase):
             "detail": {"findings": [copy.deepcopy(self.finding)]},
         }
 
+    def test_duplicate_check_configuration_defaults_to_enabled(self):
+        self.assertTrue(handler.get_check_duplicate())
+        for value, expected in (("true", True), ("false", False), (" TRUE ", True), ("FALSE", False)):
+            with self.subTest(value=value), patch.dict(os.environ, {"CHECK_DUPLICATE": value}):
+                self.assertEqual(handler.get_check_duplicate(), expected)
+
+    @patch.object(handler, "get_web_identity_token")
+    def test_invalid_duplicate_check_configuration_fails_before_authentication(self, web):
+        for value in ("", " ", "yes", "no", "1", "0", "invalid"):
+            with self.subTest(value=value), patch.dict(os.environ, {"CHECK_DUPLICATE": value}):
+                with self.assertRaisesRegex(ValueError, "CHECK_DUPLICATE"):
+                    handler.lambda_handler(self.event, None)
+        web.assert_not_called()
+
+    @patch.object(handler.requests, "post")
+    @patch.object(handler, "add_issue_to_github_project")
+    @patch.object(handler, "project_has_unfinished_issue", return_value=False)
+    @patch.object(handler, "get_github_project_source", return_value=("project", "field", "option"))
+    @patch.object(handler, "get_github_token", return_value="token")
+    @patch.object(handler, "get_web_identity_token", return_value=("web-token", None))
+    def test_duplicate_toggle_controls_project_checks_and_same_batch_guard(
+        self, _web, _token, source, duplicate, add, post
+    ):
+        self.event["detail"]["findings"].append({**copy.deepcopy(self.finding), "Id": "recycled-resource"})
+        for configured, expected_count in ((None, 1), ("true", 1), ("false", 2)):
+            with self.subTest(configured=configured), patch.dict(os.environ):
+                if configured is None:
+                    os.environ.pop("CHECK_DUPLICATE", None)
+                else:
+                    os.environ["CHECK_DUPLICATE"] = configured
+                for mock in (source, duplicate, add, post):
+                    mock.reset_mock()
+                post.side_effect = [
+                    json_response({"node_id": "one", "number": 1, "html_url": "https://example/1"}, 201),
+                    json_response({"node_id": "two", "number": 2, "html_url": "https://example/2"}, 201),
+                ]
+
+                result = handler.lambda_handler(self.event, None)
+
+                self.assertEqual(len(json.loads(result["body"])["issues"]), expected_count)
+                self.assertEqual(post.call_count, expected_count)
+                self.assertEqual(source.call_count, expected_count)
+                self.assertEqual(add.call_count, expected_count)
+                if configured == "false":
+                    duplicate.assert_not_called()
+                else:
+                    duplicate.assert_called_once()
+
     def test_grace_period_boundaries_and_timezones(self):
         for updated, expected in (
             ("2026-11-13T09:00:00Z", True),
@@ -254,6 +302,297 @@ class HandlerTests(unittest.TestCase):
                         handler.get_github_project_source("org", "token", 1, "Support")
         graphql.assert_not_called()
 
+    @staticmethod
+    def project_page(items, has_next=False, cursor=None):
+        return {"node": {
+            "id": "project",
+            "field": {"id": "status", "options": [{"id": "done", "name": "🎉 Done"}]},
+            "items": {"nodes": items, "pageInfo": {
+                "hasNextPage": has_next, "endCursor": cursor,
+            }},
+        }}
+
+    @staticmethod
+    def project_issue(title, status):
+        return {
+            "type": "ISSUE", "content": {"title": title},
+            "fieldValueByName": None if status is None else {
+                "optionId": "done" if status == "🎉 Done" else "unfinished",
+            },
+        }
+
+    @patch.object(handler, "github_graphql")
+    def test_custom_duplicate_filter_is_used_on_every_page(self, graphql):
+        custom_filter = '🪧-source:"🧪 Example" -status:"🎉 Done" repo:org/repo'
+        graphql.side_effect = [
+            self.project_page([], True, "next"),
+            self.project_page([self.project_issue("title", None)]),
+        ]
+        with patch.dict(os.environ, {"GITHUB_DUPLICATE_FILTER": f"  {custom_filter}  "}):
+            self.assertTrue(handler.project_has_unfinished_issue("token", "project", "title"))
+        self.assertEqual(graphql.call_count, 2)
+        self.assertEqual(graphql.call_args_list[0].args[2], {
+            "project": "project", "filter": custom_filter,
+        })
+        self.assertEqual(graphql.call_args_list[1].args[2], {
+            "project": "project", "filter": custom_filter, "after": "next",
+        })
+        self.assertIn("query: $filter", graphql.call_args.args[1])
+        self.assertNotIn(custom_filter, graphql.call_args.args[1])
+
+    @patch.object(handler.requests, "post")
+    @patch.object(handler, "get_github_project_source", return_value=("project", "field", "option"))
+    def test_blank_duplicate_filter_prevents_issue_creation(self, _source, post):
+        for value in ("", " ", "\t\n"):
+            with self.subTest(value=value), patch.dict(os.environ, {"GITHUB_DUPLICATE_FILTER": value}):
+                with self.assertRaisesRegex(ValueError, "GITHUB_DUPLICATE_FILTER"):
+                    handler.create_github_issue("org", "token", "repo", {"title": "title"}, 1, "Support")
+        post.assert_not_called()
+
+    @patch.object(handler.requests, "post")
+    @patch.object(handler, "add_issue_to_github_project")
+    @patch.object(handler, "get_github_project_source", return_value=("project", "field", "option"))
+    def test_disabled_duplicate_check_does_not_read_filter(self, _source, add, post):
+        created_issue = {"node_id": "issue", "number": 1, "html_url": "https://example/1"}
+        post.return_value = json_response(created_issue, 201)
+        with patch.dict(os.environ, {"GITHUB_DUPLICATE_FILTER": ""}):
+            result = handler.create_github_issue(
+                "org", "token", "repo", {"title": "title"}, 1, "Support", check_duplicate=False
+            )
+        self.assertEqual(result, created_issue)
+        post.assert_called_once()
+        self.assertEqual(post.call_args.args[0], "https://api.github.com/repos/org/repo/issues")
+        add.assert_called_once_with("token", "issue", "project", "field", "option")
+
+    @patch.object(handler, "github_graphql")
+    def test_project_duplicate_requires_an_exact_title_and_unfinished_status(self, graphql):
+        title = handler.build_github_issue(self.finding)["title"]
+        cases = (
+            ([], False),
+            ([self.project_issue(title, "🎉 Done")], False),
+            ([self.project_issue(title, "🎉 Done"), self.project_issue(title, "🎉 Done")], False),
+            ([self.project_issue(title, "🎉 Done"), self.project_issue(title, "In progress")], True),
+            ([self.project_issue(title, "In progress"), self.project_issue(title, "🎉 Done")], True),
+            ([self.project_issue(title, None)], True),
+            ([self.project_issue(title, "Done")], True),
+            ([self.project_issue(title.lower(), "In progress")], False),
+            ([self.project_issue(title + " ", "In progress")], False),
+            ([self.project_issue(title.replace("CRITICAL", "HIGH"), "In progress")], False),
+            ([self.project_issue(title.replace("test-account", "other-account"), "In progress")], False),
+            ([{"type": "DRAFT_ISSUE"}, {"type": "PULL_REQUEST"}], False),
+        )
+        for items, expected in cases:
+            with self.subTest(items=items):
+                graphql.return_value = self.project_page(items)
+                self.assertEqual(handler.project_has_unfinished_issue("token", "project", title), expected)
+        self.assertIn('fieldValueByName(name: "Status")', graphql.call_args.args[1])
+        self.assertIn("optionId", graphql.call_args.args[1])
+        self.assertIn("items(first: 100, after: $after, query: $filter)", graphql.call_args.args[1])
+        self.assertEqual(graphql.call_args.args[2], {
+            "project": "project", "filter": '🪧-source:"🎧 Support" -status:"🎉 Done"',
+        })
+
+    @patch.object(handler.requests, "post")
+    @patch.object(handler, "github_graphql")
+    @patch.object(handler, "get_github_project_source", return_value=("project", "field", "option"))
+    def test_unset_status_still_blocks_creation_with_unfinished_support_filter(self, _source, graphql, post):
+        issue = handler.build_github_issue(self.finding)
+        graphql.return_value = self.project_page([
+            self.project_issue(issue["title"], None),
+        ])
+
+        result = handler.create_github_issue("org", "token", "repo", issue, 1, "Support")
+
+        self.assertIsNone(result)
+        post.assert_not_called()
+        graphql.assert_called_once()
+        self.assertEqual(graphql.call_args.args[2], {
+            "project": "project", "filter": '🪧-source:"🎧 Support" -status:"🎉 Done"',
+        })
+
+    @patch.object(handler, "github_graphql")
+    def test_only_the_resolved_done_option_id_permits_creation(self, graphql):
+        for value, expected in (
+            ({"optionId": "done"}, False),
+            ({"optionId": "another-option", "name": "🎉 Done"}, True),
+            ({"name": "🎉 Done"}, True),
+            ({"optionId": None}, True),
+            ({}, True),
+        ):
+            with self.subTest(value=value):
+                item = self.project_issue("title", None)
+                item["fieldValueByName"] = value
+                graphql.return_value = self.project_page([item])
+                self.assertEqual(handler.project_has_unfinished_issue("token", "project", "title"), expected)
+
+    @patch.object(handler, "github_graphql")
+    def test_project_duplicate_search_paginates_even_after_done_match(self, graphql):
+        graphql.side_effect = [
+            self.project_page([self.project_issue("title", "🎉 Done")], True, "next"),
+            self.project_page([self.project_issue("title", None)]),
+        ]
+        self.assertTrue(handler.project_has_unfinished_issue("token", "project", "title"))
+        self.assertEqual(graphql.call_count, 2)
+        self.assertEqual(graphql.call_args_list[0].args[2], {
+            "project": "project", "filter": '🪧-source:"🎧 Support" -status:"🎉 Done"',
+        })
+        self.assertEqual(graphql.call_args_list[1].args[2], {
+            "project": "project", "filter": '🪧-source:"🎧 Support" -status:"🎉 Done"', "after": "next",
+        })
+
+    @patch.object(handler.requests, "post")
+    @patch.object(handler, "get_github_project_source", return_value=("project", "field", "option"))
+    def test_later_support_page_failure_prevents_issue_creation(self, _source, post):
+        post.side_effect = [
+            json_response({"data": self.project_page([
+                self.project_issue("title", "🎉 Done"),
+            ], True, "next")}),
+            json_response({"errors": [{"message": "Project unavailable"}]}),
+        ]
+        with self.assertLogs(handler.logger, level="ERROR"):
+            with self.assertRaisesRegex(RuntimeError, "GitHub Projects API"):
+                handler.create_github_issue("org", "token", "repo", {"title": "title"}, 1, "Support")
+        self.assertEqual(post.call_count, 2)
+        for call in post.call_args_list:
+            self.assertEqual(call.args[0], "https://api.github.com/graphql")
+            self.assertEqual(call.kwargs["json"]["variables"]["filter"], '🪧-source:"🎧 Support" -status:"🎉 Done"')
+
+    @patch.object(handler, "github_graphql")
+    def test_all_project_pages_are_checked_before_permitting_creation(self, graphql):
+        for final_items in ([], [self.project_issue("title", "🎉 Done")]):
+            with self.subTest(final_items=final_items):
+                graphql.reset_mock()
+                graphql.side_effect = [
+                    self.project_page([self.project_issue("title", "🎉 Done")], True, "next"),
+                    self.project_page(final_items),
+                ]
+                self.assertFalse(handler.project_has_unfinished_issue("token", "project", "title"))
+                self.assertEqual(graphql.call_count, 2)
+
+    @patch.object(handler, "github_graphql")
+    def test_project_duplicate_search_fails_closed_for_invalid_responses(self, graphql):
+        valid = self.project_page([])
+        cases = [
+            {"node": None},
+            {"node": {**valid["node"], "field": None}},
+            {"node": {**valid["node"], "field": {"id": "status", "options": []}}},
+            {"node": {**valid["node"], "items": None}},
+            self.project_page([None]),
+            self.project_page([{"type": "REDACTED"}]),
+            self.project_page([{"type": "ISSUE", "content": None}]),
+            self.project_page([], True, None),
+            {"node": {**valid["node"], "items": {"nodes": [], "pageInfo": {}}}},
+        ]
+        cases.extend(
+            {"node": {**valid["node"], "field": {"id": "status", "options": options}}}
+            for options in (
+                None, {}, [None], [{"name": "🎉 Done"}],
+                [{"id": "", "name": "🎉 Done"}],
+                [{"id": "done", "name": "🎉 Done"}, {"id": "other", "name": "🎉 Done"}],
+            )
+        )
+        for response in cases:
+            with self.subTest(response=response):
+                graphql.return_value = response
+                with self.assertRaises(RuntimeError):
+                    handler.project_has_unfinished_issue("token", "project", "title")
+        graphql.side_effect = [self.project_page([], True, "same"), self.project_page([], True, "same")]
+        with self.assertRaisesRegex(RuntimeError, "cursor"):
+            handler.project_has_unfinished_issue("token", "project", "title")
+
+    @patch.object(handler.requests, "post")
+    @patch.object(handler, "project_has_unfinished_issue", return_value=True)
+    @patch.object(handler, "get_github_project_source", return_value=("project", "field", "option"))
+    def test_existing_unfinished_issue_prevents_creation(self, _source, duplicate, post):
+        issue = handler.build_github_issue(self.finding)
+        self.assertIsNone(handler.create_github_issue("org", "token", "repo", issue, 1, "Support"))
+        duplicate.assert_called_once_with("token", "project", issue["title"])
+        post.assert_not_called()
+
+    @patch.object(handler.requests, "post")
+    @patch.object(handler, "project_has_unfinished_issue", side_effect=RuntimeError("Project unavailable"))
+    @patch.object(handler, "get_github_project_source", return_value=("project", "field", "option"))
+    def test_duplicate_lookup_failure_prevents_creation(self, _source, _duplicate, post):
+        with self.assertRaisesRegex(RuntimeError, "Project unavailable"):
+            handler.create_github_issue("org", "token", "repo", {"title": "title"}, 1, "Support")
+        post.assert_not_called()
+
+    @patch.object(handler.requests, "post")
+    @patch.object(handler, "add_issue_to_github_project")
+    @patch.object(handler, "github_graphql")
+    @patch.object(handler, "get_github_project_source", return_value=("project", "field", "option"))
+    @patch.object(handler, "get_github_token", return_value="token")
+    @patch.object(handler, "get_web_identity_token", return_value=("web-token", None))
+    def test_batch_prevents_duplicates_even_when_new_items_are_not_yet_visible(self, _web, _token, _source, graphql, add, post):
+        self.event["detail"]["findings"] = [
+            copy.deepcopy(self.finding),
+            {**copy.deepcopy(self.finding), "Id": "recycled-resource"},
+            {**copy.deepcopy(self.finding), "AwsAccountId": "other-account"},
+        ]
+        graphql.side_effect = [
+            self.project_page([]),
+            self.project_page([]),
+        ]
+        post.side_effect = [
+            json_response({"node_id": "one", "number": 1, "html_url": "https://example/1"}, 201),
+            json_response({"node_id": "two", "number": 2, "html_url": "https://example/2"}, 201),
+        ]
+
+        result = handler.lambda_handler(self.event, None)
+
+        self.assertEqual(graphql.call_count, 2)
+        self.assertEqual(post.call_count, 2)
+        self.assertEqual(add.call_count, 2)
+        self.assertEqual(json.loads(result["body"])["issues"], [
+            {"issue_number": 1, "issue_url": "https://example/1"},
+            {"issue_number": 2, "issue_url": "https://example/2"},
+        ])
+
+    @patch.object(handler, "create_github_issue", return_value={"number": 1, "html_url": "https://example/1"})
+    @patch.object(handler, "get_github_token", return_value="token")
+    @patch.object(handler, "get_web_identity_token", return_value=("web-token", None))
+    def test_created_titles_do_not_leak_between_invocations(self, _web, _token, create):
+        handler.lambda_handler(self.event, None)
+        handler.lambda_handler(self.event, None)
+        self.assertEqual(create.call_count, 2)
+
+    @patch.object(handler.requests, "post")
+    @patch.object(handler, "add_issue_to_github_project")
+    @patch.object(handler, "github_graphql")
+    @patch.object(handler, "get_github_project_source", return_value=("project", "field", "option"))
+    @patch.object(handler, "get_github_token", return_value="token")
+    @patch.object(handler, "get_web_identity_token", return_value=("web-token", None))
+    def test_retry_after_partial_batch_failure_skips_issue_already_on_project(self, _web, _token, _source, graphql, add, post):
+        title = handler.build_github_issue(self.finding)["title"]
+        self.event["detail"]["findings"].append({**copy.deepcopy(self.finding), "Title": "Another finding"})
+        existing = self.project_page([self.project_issue(title, None)])
+        graphql.side_effect = [self.project_page([]), existing, existing, existing]
+        post.side_effect = [
+            json_response({"node_id": "one", "number": 1, "html_url": "https://example/1"}, 201),
+            requests.ConnectionError("Offline"),
+            json_response({"node_id": "two", "number": 2, "html_url": "https://example/2"}, 201),
+        ]
+        with self.assertRaisesRegex(RuntimeError, "GitHub issue creation request failed"):
+            handler.lambda_handler(self.event, None)
+
+        result = handler.lambda_handler(self.event, None)
+
+        self.assertEqual(post.call_count, 3)
+        self.assertEqual(add.call_count, 2)
+        self.assertEqual(json.loads(result["body"])["issues"], [
+            {"issue_number": 2, "issue_url": "https://example/2"},
+        ])
+
+    @patch.object(handler, "create_github_issue", return_value=None)
+    @patch.object(handler, "get_github_token", return_value="token")
+    @patch.object(handler, "get_web_identity_token", return_value=("web-token", None))
+    def test_all_duplicate_findings_return_no_created_issues(self, _web, _token, create):
+        result = handler.lambda_handler(self.event, None)
+        self.assertEqual(json.loads(result["body"]), {
+            "message": "Created 0 GitHub issue(s) in org/repo.", "issues": [],
+        })
+        create.assert_called_once()
+
     @patch.object(handler.requests, "post")
     @patch.object(handler, "get_github_project_source", side_effect=RuntimeError("Project unavailable"))
     def test_project_configuration_failure_does_not_create_issue(self, _get_source, post):
@@ -291,15 +630,16 @@ class HandlerTests(unittest.TestCase):
                     handler.add_issue_to_github_project("token", "issue", "project", "field", "option")
 
     @patch.object(handler, "add_issue_to_github_project", side_effect=RuntimeError("Forbidden"))
+    @patch.object(handler, "project_has_unfinished_issue", return_value=False)
     @patch.object(handler, "get_github_project_source", return_value=("project", "field", "option"))
     @patch.object(handler.requests, "post")
-    def test_project_failure_identifies_the_already_created_issue(self, post, _get_source, _add_item):
+    def test_project_failure_identifies_the_already_created_issue(self, post, _get_source, _duplicate, _add_item):
         post.return_value = json_response({
             "node_id": "issue", "number": 42, "html_url": "https://example/42"
         }, status=201)
         with self.assertLogs(handler.logger, level="ERROR"):
             with self.assertRaisesRegex(RuntimeError, "https://example/42"):
-                handler.create_github_issue("org", "token", "repo", {}, 1, "Support")
+                handler.create_github_issue("org", "token", "repo", {"title": "title"}, 1, "Support")
 
     def test_resources_exclude_tags_and_details_without_mutating_finding(self):
         self.finding["Resources"] = [
@@ -496,8 +836,9 @@ class HandlerTests(unittest.TestCase):
 
     @patch.object(handler.requests, "post")
     @patch.object(handler, "add_issue_to_github_project")
+    @patch.object(handler, "project_has_unfinished_issue", return_value=False)
     @patch.object(handler, "get_github_project_source", return_value=("project", "field", "option"))
-    def test_create_issue_uses_exchanged_github_token(self, get_source, add_item, post):
+    def test_create_issue_uses_exchanged_github_token(self, get_source, _duplicate, add_item, post):
         post.return_value = json_response(
             {"number": 42, "html_url": "https://example/42", "node_id": "issue"},
             status=201,
@@ -558,8 +899,9 @@ class HandlerTests(unittest.TestCase):
         get_web_token.assert_not_called()
 
     @patch.object(handler.requests, "post")
+    @patch.object(handler, "project_has_unfinished_issue", return_value=False)
     @patch.object(handler, "get_github_project_source", return_value=("project", "field", "option"))
-    def test_github_issue_api_errors_are_reported(self, _get_source, post):
+    def test_github_issue_api_errors_are_reported(self, _get_source, _duplicate, post):
         post.return_value = Mock(status_code=403, text="Forbidden")
         post.return_value.raise_for_status.side_effect = requests.HTTPError("Forbidden")
 
@@ -661,24 +1003,26 @@ class HandlerTests(unittest.TestCase):
         self.assertIs(raised.exception.__cause__, error)
 
     @patch.object(handler.requests, "post")
+    @patch.object(handler, "project_has_unfinished_issue", return_value=False)
     @patch.object(handler, "get_github_project_source", return_value=("project", "field", "option"))
-    def test_issue_creation_network_errors_preserve_cause(self, _get_source, post):
+    def test_issue_creation_network_errors_preserve_cause(self, _get_source, _duplicate, post):
         for error in (requests.Timeout("Timeout"), requests.ConnectionError("Offline")):
             with self.subTest(error=type(error).__name__):
                 post.side_effect = error
                 with self.assertRaisesRegex(RuntimeError, "request failed") as raised:
-                    handler.create_github_issue("org", "github-token", "repo", {}, 1, "Support")
+                    handler.create_github_issue("org", "github-token", "repo", {"title": "title"}, 1, "Support")
                 self.assertIs(raised.exception.__cause__, error)
 
     @patch.object(handler.requests, "post")
+    @patch.object(handler, "project_has_unfinished_issue", return_value=False)
     @patch.object(handler, "get_github_project_source", return_value=("project", "field", "option"))
-    def test_issue_creation_rejects_unexpected_success_status(self, _get_source, post):
+    def test_issue_creation_rejects_unexpected_success_status(self, _get_source, _duplicate, post):
         for status in (200, 202, 204):
             with self.subTest(status=status):
                 post.return_value = Mock(status_code=status, text="Unexpected response")
                 with self.assertLogs(handler.logger, level="ERROR"):
                     with self.assertRaisesRegex(RuntimeError, f"unexpected status: {status}"):
-                        handler.create_github_issue("org", "github-token", "repo", {}, 1, "Support")
+                        handler.create_github_issue("org", "github-token", "repo", {"title": "title"}, 1, "Support")
 
     def test_string_sets_deduplicate_without_changing_case(self):
         with patch.dict(os.environ, {"RESOURCE_KEYS_TO_EXCLUDE": '["Tags", "Tags", "tags"]'}):
@@ -889,7 +1233,10 @@ class HandlerTests(unittest.TestCase):
     def test_partial_batch_failure_propagates_and_stops_remaining_issues(
         self, _web, _token, create
     ):
-        self.event["detail"]["findings"] = [copy.deepcopy(self.finding) for _ in range(3)]
+        self.event["detail"]["findings"] = [
+            {**copy.deepcopy(self.finding), "Title": f"Finding {index}"}
+            for index in range(3)
+        ]
         error = RuntimeError("GitHub unavailable")
         create.side_effect = [
             {"number": 42, "html_url": "https://example/42"},
@@ -914,6 +1261,7 @@ class HandlerTests(unittest.TestCase):
                     "id": "field", "name": "Source", "options": [{"id": "option", "name": "🎧 Support"}]
                 }]}}
             }}}),
+            json_response({"data": self.project_page([])}),
             json_response({
                 "number": 42, "html_url": "https://example/42", "node_id": "issue"
             }, status=201),
@@ -938,7 +1286,7 @@ class HandlerTests(unittest.TestCase):
         )
         sts.get_web_identity_token.assert_called_once()
         get.assert_called_once()
-        self.assertEqual(post.call_count, 4)
+        self.assertEqual(post.call_count, 5)
         self.assertEqual(
             get.call_args.kwargs["headers"]["Authorization"], "Bearer " + "web-token"
         )
@@ -950,12 +1298,15 @@ class HandlerTests(unittest.TestCase):
             post.call_args_list[1].kwargs["headers"],
         )
         self.assertEqual(
-            post.call_args_list[1].kwargs["json"],
+            post.call_args_list[2].kwargs["json"],
             handler.build_github_issue(self.finding),
         )
         self.assertEqual(post.call_args_list[0].kwargs["json"]["variables"], {"org": "org", "number": 1, "first": 30})
-        self.assertEqual(post.call_args_list[2].kwargs["json"]["variables"], {"project": "project", "issue": "issue"})
-        self.assertEqual(post.call_args_list[3].kwargs["json"]["variables"], {
+        self.assertEqual(post.call_args_list[1].kwargs["json"]["variables"], {
+            "project": "project", "filter": '🪧-source:"🎧 Support" -status:"🎉 Done"',
+        })
+        self.assertEqual(post.call_args_list[3].kwargs["json"]["variables"], {"project": "project", "issue": "issue"})
+        self.assertEqual(post.call_args_list[4].kwargs["json"]["variables"], {
             "project": "project", "item": "item", "field": "field", "option": "option"
         })
         self.assertEqual(self.event, original)

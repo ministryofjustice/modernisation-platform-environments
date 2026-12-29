@@ -397,7 +397,7 @@ locals {
         period              = tostring(var.options.cloudwatch_metric_alarms_lambda_error_period)
         statistic           = "Sum"
         threshold           = "1"
-        alarm_description   = "Triggers if there has been at least one failed Lambda invocation during the configured evaluation period"
+        alarm_description   = "Triggers if there has been at least one failed Lambda invocation during the configured evaluation period. See https://runbooks.platform-operations.service.justice.gov.uk/lambda-for-triggering-github-actions-workflows.html#alerting"
         alarm_actions       = var.options.cloudwatch_metric_alarms_default_actions
         ok_actions          = var.options.cloudwatch_metric_alarms_default_actions
         dimensions          = var.options.cloudwatch_metric_alarms_lambda_function_name != null ? { FunctionName = var.options.cloudwatch_metric_alarms_lambda_function_name } : {}

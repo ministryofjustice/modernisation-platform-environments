@@ -4,8 +4,9 @@ locals {
   region               = data.aws_region.current.region
   bootstrap_code_root  = "${path.module}/bootstrap-lambdas"
 
-  incoming_bucket_name = "integration-hub-file-transfer-${local.environment}-incoming"
-  mft_account_id       = local.environment_management.account_ids["integration-hub-file-transfer-${local.environment}"]
+  incoming_bucket_name          = "integration-hub-file-transfer-${local.environment}-incoming"
+  mft_account_id                = local.environment_management.account_ids["integration-hub-file-transfer-${local.environment}"]
+  mft_status_forwarder_role_arn = "arn:aws:iam::${local.mft_account_id}:role/integration-hub-file-transfer-eventbridge-api-status"
 
   upload_bucket = {
     name        = local.incoming_bucket_name
@@ -26,6 +27,7 @@ locals {
     cors_allowed_origins             = try(local.application_configuration.api_configuration.cors_allowed_origins, [])
     max_presigned_url_expiry_seconds = try(local.application_configuration.api_configuration.max_presigned_url_expiry_seconds, 3600)
     presigned_url_expiry_seconds     = try(local.application_configuration.api_configuration.presigned_url_expiry_seconds, 900)
+    status_retention_days            = try(local.application_configuration.api_configuration.status_retention_days, 30)
   }
   docs_entra_enabled = local.environment == "development"
   api_docs_configuration = {
@@ -86,6 +88,16 @@ locals {
       alarm_name_prefix = "${local.resource_name_prefix}-docs"
       description       = "Swagger UI docs Lambda"
       function_name     = module.lambda_api_docs.lambda_function_name
+    }
+    "transfer-status" = {
+      alarm_name_prefix = "${local.resource_name_prefix}-transfer-status"
+      description       = "Transfer status query Lambda"
+      function_name     = module.lambda_transfer_status.lambda_function_name
+    }
+    "status-projector" = {
+      alarm_name_prefix = "${local.resource_name_prefix}-status-projector"
+      description       = "Transfer status EventBridge projector Lambda"
+      function_name     = module.lambda_status_projector.lambda_function_name
     }
   }
 }

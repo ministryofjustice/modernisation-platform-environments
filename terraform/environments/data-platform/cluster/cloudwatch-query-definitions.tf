@@ -72,7 +72,7 @@ locals {
 resource "aws_cloudwatch_query_definition" "tetragon" {
   for_each = local.tetragon_enabled ? local.tetragon_query_definitions : {}
 
-  name            = "${local.eks_cluster_name}/tetragon/${each.key}"
+  name            = "Cluster/tetragon/${each.key}"
   log_group_names = [module.tetragon_log_group[0].cloudwatch_log_group_name]
   query_string    = each.value
 }

@@ -24,7 +24,7 @@ on:
         type: boolean
         required: false
         default: false
-        description: "Optional: set to true when the caller already fetched secrets and is passing them in via ENVIRONMENT_MANAGEMENT/GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT secrets."
+        description: "Optional: set to true when the caller passes pre-fetched environment, CI user and GitHub App secrets."
       terraform_version:
         type: string
         required: false
@@ -41,6 +41,9 @@ on:
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT:
         required: false
         description: "Optional: pre-fetched github_ci_user_environments_repo_pat secret, passed down to skip re-fetching in each component's plan/apply workflow."
+      MP_GITHUB_APP_PRIVATE_KEY:
+        required: false
+        description: "Optional: pre-fetched encrypted GitHub App private key."
 
 permissions:
   pull-requests: write
@@ -79,6 +82,7 @@ jobs:
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
       ENVIRONMENT_MANAGEMENT: ${{ secrets.ENVIRONMENT_MANAGEMENT }}
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT: ${{ secrets.GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT }}
+      MP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.MP_GITHUB_APP_PRIVATE_KEY }}
 
   root-terraform:
     if: inputs.action != 'plan'
@@ -102,6 +106,7 @@ jobs:
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
       ENVIRONMENT_MANAGEMENT: ${{ secrets.ENVIRONMENT_MANAGEMENT }}
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT: ${{ secrets.GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT }}
+      MP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.MP_GITHUB_APP_PRIVATE_KEY }}
 
   network-terraform:
     needs: root-terraform
@@ -121,6 +126,7 @@ jobs:
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
       ENVIRONMENT_MANAGEMENT: ${{ secrets.ENVIRONMENT_MANAGEMENT }}
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT: ${{ secrets.GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT }}
+      MP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.MP_GITHUB_APP_PRIVATE_KEY }}
 
   cluster-terraform:
     needs: network-terraform
@@ -141,6 +147,7 @@ jobs:
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
       ENVIRONMENT_MANAGEMENT: ${{ secrets.ENVIRONMENT_MANAGEMENT }}
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT: ${{ secrets.GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT }}
+      MP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.MP_GITHUB_APP_PRIVATE_KEY }}
 
   cluster-base-terraform:
     needs: cluster-terraform
@@ -160,6 +167,7 @@ jobs:
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
       ENVIRONMENT_MANAGEMENT: ${{ secrets.ENVIRONMENT_MANAGEMENT }}
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT: ${{ secrets.GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT }}
+      MP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.MP_GITHUB_APP_PRIVATE_KEY }}
 
   cluster-core-terraform:
     needs: cluster-base-terraform
@@ -179,6 +187,7 @@ jobs:
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
       ENVIRONMENT_MANAGEMENT: ${{ secrets.ENVIRONMENT_MANAGEMENT }}
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT: ${{ secrets.GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT }}
+      MP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.MP_GITHUB_APP_PRIVATE_KEY }}
 
   cluster-components-terraform:
     needs: cluster-core-terraform
@@ -198,3 +207,4 @@ jobs:
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
       ENVIRONMENT_MANAGEMENT: ${{ secrets.ENVIRONMENT_MANAGEMENT }}
       GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT: ${{ secrets.GITHUB_CI_USER_ENVIRONMENTS_REPO_PAT }}
+      MP_GITHUB_APP_PRIVATE_KEY: ${{ secrets.MP_GITHUB_APP_PRIVATE_KEY }}

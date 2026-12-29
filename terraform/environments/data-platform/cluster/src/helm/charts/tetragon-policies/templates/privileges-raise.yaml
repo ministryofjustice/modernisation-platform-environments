@@ -59,6 +59,9 @@ spec:
               operator: NotIn
               values:
                 - "CAP_SYS_ADMIN"
+          matchActions:
+            - action: Post
+              rateLimit: "1m"
     - call: "__sys_setuid"
       syscall: false
       message: "Privileged operation setuid to root"

@@ -113,32 +113,6 @@ locals {
         timezone = "Europe/London"
         workflow = "terragrunt-NOMSDigitalStudioProduction1.yaml"
       }
-      azure-fixngo-noms-prod1-drift-check = {
-        identity = "platops"
-        inputs = {
-          projects      = "driftcheck"
-          scheduled_run = "driftcheck"
-        }
-
-        ref      = "main"
-        repo     = "dso-infra-azure-fixngo"
-        schedule = "cron(00 9 ? * MON-FRI *)"
-        timezone = "Europe/London"
-        workflow = "terragrunt-NOMSProduction1.yaml"
-      }
-      azure-fixngo-noms-prod1-resource-locks = {
-        identity = "platops"
-        inputs = {
-          projects      = "resource_locks"
-          scheduled_run = "resource_locks"
-        }
-
-        ref      = "main"
-        repo     = "dso-infra-azure-fixngo"
-        schedule = "cron(00 6 ? * MON-FRI *)"
-        timezone = "Europe/London"
-        workflow = "terragrunt-NOMSProduction1.yaml"
-      }
       azure-fixngo-platops-drift-check = {
         identity = "platops"
         inputs = {

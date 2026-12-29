@@ -18,7 +18,8 @@ spec.loader.exec_module(dispatcher)
 class DispatchContractTests(unittest.TestCase):
     def test_real_dispatcher_and_notifier_accept_same_destination(self):
         secret = {"ARN": SECRET, "VersionId": "version1", "SecretString": json.dumps({
-            "action": None, "notifications": {"slack": "products", "email": None, "teams": None}})}
+            "action": None, "notifications": {"slack": "products", "email": None, "teams": None},
+            "failure_notifications": {"slack": "sender-team"}})}
         configuration = dispatcher.parse_dispatch_configuration(secret)
         self.assertIn("slack", configuration.notifications)
         secrets = Mock()

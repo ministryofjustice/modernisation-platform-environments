@@ -22,6 +22,10 @@
             {
               "glue_database": "public_protection_derived_dev_dbt",
               "glue_tables": ["*"]
+            },
+            {
+              "glue_database": "public_protection_int_dev_dbt",
+              "glue_tables": ["*"]
             }
           ]
         }
@@ -49,6 +53,10 @@
             {
               "glue_database": "public_protection_derived_preprod_dbt",
               "glue_tables": ["*"]
+            },
+            {
+              "glue_database": "public_protection_int_preprod_dbt",
+              "glue_tables": ["*"]
             }
           ]
         }
@@ -75,6 +83,10 @@
             },
             {
               "glue_database": "public_protection_derived",
+              "glue_tables": ["*"]
+            },
+            {
+              "glue_database": "public_protection_int",
               "glue_tables": ["*"]
             }
           ]
