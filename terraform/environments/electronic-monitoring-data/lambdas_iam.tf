@@ -5083,6 +5083,7 @@ module "send_data_quality_tables_to_serco_iam_role" {
 
   policies = {
     StandardAthena = aws_iam_policy.standard_athena_access.arn
+    EnvironmentClass = module.environment_permissions_iam_policy.arn
   }
 
   tags = local.tags
