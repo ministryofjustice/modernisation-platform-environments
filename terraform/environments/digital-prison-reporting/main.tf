@@ -1005,9 +1005,12 @@ data "aws_iam_policy_document" "redshift_dataapi_query_execution_access" {
       "redshift-data:GetStatementResult",
       "redshift-data:DescribeStatement",
     ]
-    resources = [
-      "arn:aws:redshift:${local.account_region}:${local.account_id}:cluster:${local.redshift_cluster_name}"
-    ]
+    resources = ["*"]
+    condition {
+      test     = "StringEquals"
+      variable = "redshift-data:statement-owner-iam-userid"
+      values = ["&${aws:userid}"]
+    }
   }
 }
 
