@@ -12,7 +12,7 @@ module "multiphase_query_lambda" {
     "arn:aws:iam::${local.account_id}:policy/${local.kms_read_access_policy}",
     "arn:aws:iam::${local.account_id}:policy/${local.project}-redshift-multiphase_lambda-secret-${local.environment}",
     "arn:aws:iam::${local.account_id}:policy/${local.project}-redshift-dataapi-query-execution-access",
-    aws_iam_policy.athena_glue_multiphase_query.arn,
+    "arn:aws:iam::${local.account_id}:policy/${local.project}-athena-glue-multiphase-query",
   ]
   tracing        = local.lambda_multiphase_query_tracing
   timeout        = local.lambda_multiphase_query_timeout_seconds
