@@ -302,7 +302,7 @@ class DispatcherTest(unittest.TestCase):
         routed_file = parse_file_routed_event(self.event)
 
         self.assertIsNone(configuration.action_name)
-        self.assertEqual(configuration.notifications, ())
+        self.assertEqual(configuration.notifications, {})
         self.assertIsNone(build_requested_event_detail(routed_file, configuration))
 
     def test_builds_notification_only_event(self):
@@ -323,6 +323,8 @@ class DispatcherTest(unittest.TestCase):
 
         self.assertNotIn("action", detail["data"])
         self.assertEqual(detail["data"]["notifications"], ["email"])
+        self.assertEqual(configuration.notifications, {"email": "sensitive-recipient"})
+        self.assertNotIn("sensitive-recipient", json.dumps(detail))
 
     def test_rejects_action_without_a_name(self):
         self.secret_response["SecretString"] = json.dumps(

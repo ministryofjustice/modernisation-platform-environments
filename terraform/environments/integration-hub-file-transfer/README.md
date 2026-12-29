@@ -53,6 +53,24 @@ The [parent CloudWatch alarms](./locals-cloudwatch.tf), [push-to-s3](./push-to-s
 dead-letter backlogs and terminal delivery failures go to `#integration-hub-high-priority-alerts`; other delivery alarms go to `#integration-hub-low-priority-alerts`. Outside production, high-priority alarms go to the low-priority channel and low-priority alarms do not notify. Connected infrastructure alarms notify PagerDuty when they return to OK. Terminal delivery failure alarms do not send OK
 notifications: a quiet metric does not mean the file was delivered, so resolve those PagerDuty incidents after investigation. Both PagerDuty services currently share the same member escalation policy; the channel names do not imply different paging cover or out-of-hours support.
 
+### Sender failure alerts
+
+These are messages for the team that **sent** the file, separate from PagerDuty
+and from the recipient's “ready to collect” message. An opted-in sender is
+notified when MFT confirms a file has moved to quarantine or investigation, or
+when delivery fails after retries are exhausted. A delay or missing pickup
+message does not trigger an alert.
+
+The sender should quote the **MFT support reference** in `#ask-integration-hub`.
+The message does not include the filename, scan result, technical error or a
+pickup link. See the [notification settings and rollout steps](./modules/file-dispatch-configuration/README.md#notifications).
+
+**Check:** after configuring the route, use a fresh clean upload
+to confirm the recipient gets the usual pickup notice. For a fresh test transfer
+with a confirmed quarantine outcome, check that the sender's configured channel
+gets the support reference and no pickup link. Check Slack itself: an SNS
+publication confirms that AWS accepted the message, not that Slack displayed it.
+
 ### **Impact of an outage:**
 
 At present no impact as the service is under development.

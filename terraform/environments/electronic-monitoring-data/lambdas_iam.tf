@@ -4965,3 +4965,100 @@ resource "aws_iam_policy" "trigger_cadt_daily_run_iam_policy" {
   name   = "trigger_cadt_daily_run_iam_policy"
   policy = data.aws_iam_policy_document.cadt_policy_document.json
 }
+
+# ------------------------------------------
+# count_daily_files
+# ------------------------------------------
+
+module "count_daily_files_iam_role" {
+  source = "terraform-aws-modules/iam/aws//modules/iam-role"
+
+  name = "count_daily_files"
+
+  trust_policy_permissions = {
+    AssumeLambda = {
+      actions = [
+        "sts:AssumeRole",
+      ]
+      principals = [{
+        type        = "Service",
+        identifiers = ["lambda.amazonaws.com"]
+      }]
+    }
+  }
+
+  policies = {
+    EnvironmentClass = module.environment_permissions_iam_policy.arn
+    CountFiles       = module.count_daily_files_iam_policy.arn
+  }
+
+  tags = local.tags
+}
+
+data "aws_iam_policy_document" "environment_permissions" {
+  statement {
+    sid       = "ListAccountAlias"
+    effect    = "Allow"
+    actions   = ["iam:ListAccountAliases"]
+    resources = ["*"]
+  }
+  statement {
+    sid       = "ListAllBucket"
+    effect    = "Allow"
+    actions   = ["s3:ListAllMyBuckets", "s3:GetBucketLocation"]
+    resources = ["*"]
+  }
+}
+
+module "environment_permissions_iam_policy" {
+  source = "terraform-aws-modules/iam/aws//modules/iam-policy"
+
+  name_prefix = "environment-policy-"
+  path        = "/"
+  description = "IAM permissions for the base of the Environment df utils class."
+
+  policy = data.aws_iam_policy_document.environment_permissions.json
+
+  tags = local.tags
+}
+
+
+
+data "aws_iam_policy_document" "count_daily_files" {
+  statement {
+    effect = "Allow"
+    actions = [
+      "s3:ListBucket",
+    ]
+    resources = [module.s3-data-bucket.bucket.arn, module.s3-raw-formatted-data-bucket.bucket.arn, ]
+  }
+  statement {
+    effect = "Allow"
+    actions = [
+      "s3:HeadObject",
+      "s3:GetObject",
+    ]
+    resources = ["${module.s3-data-bucket.bucket.arn}/*", "${module.s3-raw-formatted-data-bucket.bucket.arn}/*"]
+  }
+  statement {
+    effect = "Allow"
+    actions = [
+      "cloudwatch:GetMetricData",
+      "cloudwatch:GetMetricStatistics",
+      "cloudwatch:ListMetrics",
+    ]
+    resources = ["*"]
+  }
+}
+
+module "count_daily_files_iam_policy" {
+  source = "terraform-aws-modules/iam/aws//modules/iam-policy"
+
+  name_prefix = "count-daily-files-"
+  path        = "/"
+  description = "IAM permissions for the base of the Environment df utils class."
+
+  policy = data.aws_iam_policy_document.count_daily_files.json
+
+  tags = local.tags
+}

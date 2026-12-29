@@ -47,7 +47,7 @@ class RequestedEventSchemaContractTest(unittest.TestCase):
             ),
             secret_version_id="EXAMPLE1-90ab-cdef-fedc-ba9876543210",
             action_name="place-on-sqs",
-            notifications=("email",),
+            notifications={"email": "example-recipient"},
         )
         detail = build_requested_event_detail(
             routed_file,
