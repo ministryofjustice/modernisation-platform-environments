@@ -46,3 +46,12 @@ resource "aws_secretsmanager_secret" "probation_integration_passwords" {
   kms_key_id  = var.account_config.kms_keys.general_shared
   tags        = var.tags
 }
+
+resource "aws_secretsmanager_secret" "probation_integration_database_credentials" {
+  #checkov:skip=CKV2_AWS_57
+  count       = "${var.account_info.application_name}-${var.env_name}" == "delius-core-preprod" ? 1 : 0
+  name        = "${var.account_info.application_name}-${var.env_name}-oracle-db-integration-passwords"
+  description = "Probation Integration Database Credentials"
+  kms_key_id  = var.account_config.kms_keys.general_shared
+  tags        = var.tags
+}
