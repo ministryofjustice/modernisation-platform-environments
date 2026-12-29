@@ -1944,7 +1944,7 @@ module "send_data_quality_tables_to_serco" {
   role_name                      = module.send_data_quality_tables_to_serco_iam_role.name
   role_arn                       = module.send_data_quality_tables_to_serco_iam_role.arn
   memory_size                    = 1024
-  timeout                        = 60
+  timeout                        = 300
   reserved_concurrent_executions = 2
   core_shared_services_id        = local.environment_management.account_ids["core-shared-services-production"]
   production_dev                 = local.env_name
