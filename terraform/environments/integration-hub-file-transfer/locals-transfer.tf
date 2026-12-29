@@ -28,7 +28,7 @@ locals {
     jelilat = {
       environments         = ["development"]
       server_id_allow_list = []
-      cidr_blocks          = ["35.176.92.0/22", "92.41.189.76/22", "0.0.0.0/0"]
+      cidr_blocks          = ["35.176.92.0/22", "92.41.188.0/22", "0.0.0.0/0"]
       ssh_public_keys = [
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGYaZakUZqOqDdMi9TeLzm5E7uD8UExhlbwf9D/UAv4K"
       ]
