@@ -57,10 +57,10 @@ resource "aws_iam_policy" "lambda_secret" {
 
   name        = "${local.project}-redshift-${each.key}-secret-${local.environment}"
   description = "Allows access to the specific ${each.key} secret"
-  policy      = data.aws_iam_policy_document.redshift_secret[each.key].json
+  policy      = data.aws_iam_policy_document.lambda_secret[each.key].json
 }
 
-data "aws_iam_policy_document" "redshift_secret" {
+data "aws_iam_policy_document" "lambda_secret" {
   for_each = local.redshift_lambda_users
 
   statement {
