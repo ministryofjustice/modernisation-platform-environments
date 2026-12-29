@@ -1948,8 +1948,6 @@ module "send_data_quality_tables_to_serco" {
   reserved_concurrent_executions = 2
   core_shared_services_id        = local.environment_management.account_ids["core-shared-services-production"]
   production_dev                 = local.env_name
-  security_group_ids             = [aws_security_group.lambda_generic.id]
-  subnet_ids                     = data.aws_subnets.shared-private.ids
 
   environment_variables = {
     MOD_PLAT_ACCOUNT_ALIAS     = terraform.workspace
