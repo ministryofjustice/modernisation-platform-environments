@@ -1009,7 +1009,7 @@ data "aws_iam_policy_document" "redshift_dataapi_query_execution_access" {
     condition {
       test     = "StringEquals"
       variable = "redshift-data:statement-owner-iam-userid"
-      values = ["&${aws:userid}"]
+      values   = ["&{aws:userid}"]
     }
   }
 }
