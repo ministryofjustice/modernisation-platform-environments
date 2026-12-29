@@ -51,6 +51,10 @@ moved {
   from = aws_iam_policy.redshift_expiry_lambda_dataapi_access
   to   = aws_iam_policy.redshift_dataapi_query_execution_access
 }
+moved {
+  from = aws_iam_policy_document.redshift_expiry_lambda_dataapi_access
+  to   = aws_iam_policy_document.redshift_dataapi_query_execution_access
+}
 
 module "redshift_table_expiry_lambda_split" {
   for_each = local.reporting_apps
