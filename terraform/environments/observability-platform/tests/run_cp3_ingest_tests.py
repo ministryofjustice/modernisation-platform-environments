@@ -12,7 +12,8 @@ from threading import Thread
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SECRET = "arn:aws:secretsmanager:eu-west-2:000000000001:secret:grafana-cloud/ingest/container-platform-octo-nonlive-ABC123"
+PLATFORM_ACCOUNT = f"{10:012d}"
+SECRET = f"arn:aws:secretsmanager:eu-west-2:{PLATFORM_ACCOUNT}:secret:grafana-cloud/ingest/container-platform-octo-nonlive-ABC123"
 SOURCES = {
     "cp3-logs": dict(type="loki", user="123", url="https://logs.example.invalid"),
     "cp3-metrics": dict(type="prometheus", user="456", url="https://metrics.example.invalid/api/prom"),

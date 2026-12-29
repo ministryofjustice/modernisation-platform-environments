@@ -6,6 +6,9 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+from uuid import uuid4
+
+from run_cp3_ingest_tests import PLATFORM_ACCOUNT, SECRET
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,14 +81,14 @@ def fixture(directory):
     cp3 = "\n".join((ROOT / f"grafana-cloud-cp3-{part}.tf").read_text() for part in ("access", "ingest", "readers"))
     cp3 = cp3.replace("grafana_cloud_stack.observability_platform", "local.stack")
     cp3 = cp3.replace("grafana_cloud_stack_service_account_token.terraform.key", "local.stack.key")
-    cp3 = cp3.replace("data.aws_caller_identity.current.account_id", '"000000000001"')
+    cp3 = cp3.replace("data.aws_caller_identity.current.account_id", json.dumps(PLATFORM_ACCOUNT))
     cp3 = cp3.replace("data.aws_region.current.region", '"eu-west-2"')
     rotation = (ROOT / "grafana-cloud-token-rotation.tf").read_text()
     (directory / "main.tf").write_text(sso + tenants + cp3 + rotation + """
 variable "environment" { default = "production" }
 locals {
   environment = var.environment
-  environment_management = { account_ids = { container-platform-octo-nonlive = "000000000002" } }
+  environment_management = { account_ids = { container-platform-octo-nonlive = format("%012d", 11) } }
   gc_tenants = {}
   gc_cloud_platform_amp = {}
   stack = {
@@ -165,10 +168,10 @@ mock_provider "github" {}
 mock_provider "http" {}
 mock_provider "aws" {
   mock_resource "aws_secretsmanager_secret" {
-    defaults = { arn = "arn:aws:secretsmanager:eu-west-2:000000000001:secret:grafana-cloud/ingest/container-platform-octo-nonlive-ABC123" }
+    defaults = { arn = "@MOCK_WRITER_SECRET@" }
   }
   mock_resource "aws_kms_key" {
-    defaults = { arn = "arn:aws:kms:eu-west-2:000000000001:key/00000000-0000-0000-0000-000000000000" }
+    defaults = { arn = "@MOCK_WRITER_KEY@" }
   }
 }
 """
@@ -267,7 +270,8 @@ run "reconcile" {
         if name in {"unclassified_source", "ml_wrong_endpoint"}:
             source += override("gc_cp3_inventory[0]", [s | {"url": value["url"]} if s["uid"] == value["uid"] else s for s in INVENTORY])
         source += f'  expect_failures = [data.http.{target}]\n}}\n'
-    return source
+    key_arn = f"arn:aws:kms:eu-west-2:{PLATFORM_ACCOUNT}:key/{uuid4()}"
+    return source.replace("@MOCK_WRITER_SECRET@", SECRET).replace("@MOCK_WRITER_KEY@", key_arn)
 
 
 def override(target, value):
@@ -300,7 +304,8 @@ def check_state(name, resources):
     assert secret["name"] == "grafana-cloud/ingest/container-platform-octo-nonlive"
     assert secret["tags"] == {"logs_user_id": "123", "prometheus_user_id": "456"}
     version = state["aws_secretsmanager_secret_version.cp3_ingest[0]"]
-    assert version["secret_id"] == secret["arn"] and version["secret_string_wo_version"] == 20270311100000
+    revision = int(re.sub(r"\D", "", ingest["expires_at"]))
+    assert version["secret_id"] == secret["arn"] and version["secret_string_wo_version"] == revision
     assert not version.get("secret_string") and not version.get("secret_string_wo")
     admin_only = {"grafanacloud-logs", "other-logs", CUSTOMER, "other-prom", CLOUD_TRACES, "other-traces"}
     assert set(grants) == admin_only | RULES.keys()

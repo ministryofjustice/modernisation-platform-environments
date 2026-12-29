@@ -12,8 +12,9 @@ import subprocess
 import tempfile
 from threading import Thread
 from unittest.mock import Mock, patch
+from uuid import uuid4
 
-from run_cp3_ingest_tests import ROTATING, SecretsManager, resource
+from run_cp3_ingest_tests import PLATFORM_ACCOUNT, ROTATING, SecretsManager, resource
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,8 +22,9 @@ FIXTURE = ROOT / "tests" / "pdc-rotation"
 HELPER = ROOT / "contrib" / "refresh-pdc-agents.py"
 ACCOUNT = "new-development"
 ROLE = "grafana-pdc-token-rotator"
-IAM = "arn:aws:iam::000000000004"
-SECRET = "arn:aws:secretsmanager:eu-west-2:000000000004:secret:grafana-cloud/pdc/000000000100-ABCDEF"
+TENANT_ACCOUNT = f"{21:012d}"
+IAM = f"arn:aws:iam::{PLATFORM_ACCOUNT}"
+SECRET = f"arn:aws:secretsmanager:eu-west-2:{PLATFORM_ACCOUNT}:secret:grafana-cloud/pdc/{TENANT_ACCOUNT}-ABCDEF"
 AWS = 'provider["registry.terraform.io/hashicorp/aws"]'
 GRAFANA = 'provider["registry.terraform.io/grafana/grafana"].cloud'
 BUILTIN = 'provider["terraform.io/builtin/terraform"]'
@@ -30,7 +32,8 @@ BUILTIN = 'provider["terraform.io/builtin/terraform"]'
 
 def terraform(directory, *args, failure=None):
     env = {"HOME": str(directory), "PATH": str(directory) + os.pathsep + os.environ["PATH"],
-           "PDC_CALLS": str(directory / "calls"), "TF_INPUT": "0", "AWS_EC2_METADATA_DISABLED": "true"}
+           "PDC_CALLS": str(directory / "calls"), "TF_INPUT": "0", "AWS_EC2_METADATA_DISABLED": "true",
+           "TF_VAR_first_mock_tenant": TENANT_ACCOUNT}
     result = subprocess.run(["terraform", *args], cwd=directory, env=env, capture_output=True,
                             text=True, timeout=240)
     output = result.stdout + result.stderr
@@ -62,19 +65,22 @@ def mocked(directory):
     shutil.copytree(ROOT / module, config / module, ignore=shutil.ignore_patterns(".terraform*", "tests"))
     (directory / "contrib").mkdir()
     shutil.copy(HELPER, directory / "contrib")
+    # Mock provider defaults must be literals. Render IDs only in the disposable root.
+    def render(source):
+        return ((FIXTURE / source).read_text()
+                .replace("@MOCK_PLATFORM_ACCOUNT@", PLATFORM_ACCOUNT)
+                .replace("@MOCK_TENANT_ACCOUNT@", TENANT_ACCOUNT)
+                .replace("@MOCK_KEY_ID@", str(uuid4())))
+
     stub = directory / "aws"
-    shutil.copyfile(FIXTURE / "aws-stub.py", stub)
+    stub.write_text(render("aws-stub.py"))
     stub.chmod(0o700)
 
-    def test_file(source, name):
-        (directory / f"{name}.tftest.hcl").write_text(
-            (FIXTURE / source).read_text().replace("@MOCK_PLATFORM_ACCOUNT@", "000000000004"))
-
-    test_file("metadata.tftest.hcl", "metadata")
+    (directory / "metadata.tftest.hcl").write_text(render("metadata.tftest.hcl"))
     initialise(directory, ROOT / ".terraform/providers")
     print(terraform(directory, "test", "-no-color"))
     assert (directory / "calls").read_text() == "roll\n"
-    test_file("token-destruction.hcl", "destruction")
+    (directory / "destruction.tftest.hcl").write_text(render("token-destruction.hcl"))
     terraform(directory, "test", "-no-color", "-filter=destruction.tftest.hcl",
               failure="lifecycle.prevent_destroy")
     print("Disabling PDC cannot destroy the secret.")
@@ -88,13 +94,13 @@ def provider_plans(directory, cache, server):
     config = config.replace("  depends_on = [aws_secretsmanager_secret_policy.gc_pdc_token]", "")
     config = config.replace("grafana_cloud_private_data_source_connect_network.account[each.key]", "local.network")
     config = config.replace("aws_secretsmanager_secret.gc_pdc_token[each.key].arn", json.dumps(SECRET))
-    config = config.replace("data.aws_caller_identity.current.account_id", '"000000000004"')
+    config = config.replace("data.aws_caller_identity.current.account_id", json.dumps(PLATFORM_ACCOUNT))
     handoff = (ROOT / "grafana-cloud-pdc-handoff.tf").read_text()
     (directory / "moves.tf").write_text(handoff[handoff.index("moved {"):])
     (directory / "main.tf").write_text(config + f"""
 variable "deployed" {{ default = true }}
 locals {{
-  gc_pdc_accounts = {{ {ACCOUNT} = "000000000100" }}
+  gc_pdc_accounts = {{ {ACCOUNT} = "{TENANT_ACCOUNT}" }}
   gc_accounts = {{ {ACCOUNT} = {{ pdc_agent_deployed = var.deployed }} }}
   gc_pdc_network_names = {{ {ACCOUNT} = "mojobservabilitydevelopment-{ACCOUNT}" }}
   network = {{ pdc_network_id = "raw-id", region = "prod-gb-south-1" }}
@@ -204,7 +210,7 @@ run "unchanged" {}
     grant, = json.loads(current[2]["instances"][0]["attributes"]["policy"])["Statement"]
     assert grant == {"Effect": "Allow", "Action": "sts:AssumeRole",
                      "Resource": "arn:aws:iam::*:role/grafana-pdc-agent-restarter",
-                     "Condition": {"StringEquals": {"aws:ResourceAccount": ["000000000100"]}}}
+                     "Condition": {"StringEquals": {"aws:ResourceAccount": [TENANT_ACCOUNT]}}}
     print("Migration: move role, attachment and policy in place; remove Lambda; retain journal, secrets and keys.")
 
     settings = migration[token]["change"]["after"]

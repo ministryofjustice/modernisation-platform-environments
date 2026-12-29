@@ -1,3 +1,7 @@
+variable "first_mock_tenant" {
+  type = string
+}
+
 variable "accounts" {
   type = map(object({
     pdc_enabled        = bool
@@ -35,7 +39,7 @@ locals {
   tags             = { application = "observability-platform" }
   gc_accounts      = var.use_environment_configuration ? module.checked_in_configuration.pdc_accounts : var.accounts
   all_account_ids = {
-    for i, name in keys(local.gc_accounts) : name => sensitive(format("%012d", 100 + i))
+    for i, name in keys(local.gc_accounts) : name => sensitive(format("%012d", tonumber(var.first_mock_tenant) + i))
   }
 }
 
