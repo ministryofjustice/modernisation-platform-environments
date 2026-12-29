@@ -30,6 +30,7 @@ module "lambda_file_received_adapter" {
     INCOMING_BUCKET_NAME       = module.s3_bucket["incoming"].s3_bucket_id
     POWERTOOLS_LOG_LEVEL       = "INFO"
     POWERTOOLS_SERVICE_NAME    = "integration-hub-file-transfer-file-received-adapter"
+    WORKFLOW_IDEMPOTENCY_TABLE = module.dynamodb_file_transfer_idempotency.dynamodb_table_id
   }
 
   attach_policy_statements = true
@@ -38,6 +39,19 @@ module "lambda_file_received_adapter" {
       effect    = "Allow"
       actions   = ["events:PutEvents"]
       resources = [module.eventbridge_file_transfer_bus.eventbridge_bus_arn]
+    }
+    read_staging_record = {
+      effect    = "Allow"
+      actions   = ["dynamodb:GetItem"]
+      resources = [module.dynamodb_file_transfer_idempotency.dynamodb_table_arn]
+    }
+    read_incoming_object_metadata = {
+      effect = "Allow"
+      actions = [
+        "s3:GetObject",
+        "s3:GetObjectVersion",
+      ]
+      resources = ["${module.s3_bucket["incoming"].s3_bucket_arn}/*"]
     }
     use_idempotency_table = {
       effect = "Allow"

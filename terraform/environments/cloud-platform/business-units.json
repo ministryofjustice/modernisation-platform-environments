@@ -10,6 +10,13 @@
         "live": true,
         "nonlive": true
       },
+      "alloy_pilot": {
+        "nonlive": {
+          "pod_logs": true,
+          "pod_metrics": true,
+          "access_verification": "https://github.com/ministryofjustice/observability-platform/issues/367"
+        }
+      },
       "grafana_enabled": {
         "live": true,
         "nonlive": true

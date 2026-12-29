@@ -2,11 +2,12 @@ output "delivery_roles" {
   description = "Predictable delivery role ARN for each configured push-to-s3 dispatch entry."
   value = {
     for entry_id, role in module.iam_role_delivery : entry_id => {
-      identity           = local.push_to_s3_entries[entry_id].identity
-      source_prefix      = local.push_to_s3_entries[entry_id].source_prefix
-      destination_bucket = local.push_to_s3_entries[entry_id].action.push_to_s3.bucket_id
-      destination_prefix = local.push_to_s3_entries[entry_id].action.push_to_s3.destination_prefix
-      role_arn           = role.arn
+      identity               = local.push_to_s3_entries[entry_id].identity
+      source_prefix          = local.push_to_s3_entries[entry_id].source_prefix
+      destination_account_id = local.push_to_s3_entries[entry_id].action.push_to_s3.destination_account_id
+      destination_bucket     = local.push_to_s3_entries[entry_id].action.push_to_s3.bucket_id
+      destination_prefix     = local.push_to_s3_entries[entry_id].action.push_to_s3.destination_prefix
+      role_arn               = role.arn
     }
   }
 }

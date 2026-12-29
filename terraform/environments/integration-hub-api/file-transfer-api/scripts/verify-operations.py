@@ -77,8 +77,8 @@ def main():
         ttl = aws(args.api_profile, 'dynamodb', 'describe-time-to-live', '--table-name', PREFIX+'-multipart-uploads')['TimeToLiveDescription']
         check('session-ttl', ttl.get('TimeToLiveStatus') == 'ENABLED' and ttl.get('AttributeName') == 'expires_at_epoch')
         routes = aws(args.api_profile, 'apigatewayv2', 'get-routes', '--api-id', '5yc80qz674')['Items']
-        upload = [route for route in routes if '/transfer-tickets' in route['RouteKey']]
-        check('jwt-on-all-four-upload-routes', len(upload) == 4 and all(r.get('AuthorizationType') == 'JWT' for r in upload))
+        transfer_ticket_routes = [route for route in routes if '/transfer-tickets' in route['RouteKey']]
+        check('jwt-on-all-five-transfer-ticket-routes', len(transfer_ticket_routes) == 5 and all(r.get('AuthorizationType') == 'JWT' for r in transfer_ticket_routes))
         stage = aws(args.api_profile, 'apigatewayv2', 'get-stage', '--api-id', '5yc80qz674', '--stage-name', '$default')
         limits = stage.get('DefaultRouteSettings', {})
         check('gateway-nonzero-rate-and-burst', limits.get('ThrottlingRateLimit', 0) > 0 and limits.get('ThrottlingBurstLimit', 0) > 0)

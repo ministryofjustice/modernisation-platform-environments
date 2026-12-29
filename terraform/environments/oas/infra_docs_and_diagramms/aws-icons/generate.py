@@ -114,7 +114,6 @@ with Diagram(
     admins = User("Administrators")
     workspaces = User("LZ Workspaces\nSQL Developer")
     snapshot_src = InternetAlt1("Remote account\n758955050340\n(snapshot)")
-    replication_src = InternetAlt1("Remote account\n258180561819\n(edw-upgrade\nreplication role)")
     slack = InternetAlt1("Slack\nwebhook")
 
     with Cluster("Modernisation Platform shared VPC · eu-west-2"):
@@ -144,8 +143,6 @@ with Diagram(
             with Cluster("Data subnets A/B/C (edw)"):
                 rds_edw = RDSOracleInstance("RDS Oracle 19c EE\ndb.m6i.2xlarge")
 
-            iam_edw = IAM("IAM Role\nrds-s3-access-role")
-            s3_edw = S3("S3\nedw-19c-preprod\n-replica-bucket")
             sm_edw = SecretsManager("Secrets Manager\nedw-19c DB password")
 
     users >> Edge(label="HTTPS 443") >> alb
@@ -169,8 +166,6 @@ with Diagram(
     lamrot >> Edge(style="dashed", label="rotate") >> sm_oas
     sns >> lamslack >> Edge(label="webhook") >> slack
 
-    rds_edw >> Edge(label="assume role") >> iam_edw >> Edge(label="Data Pump\nexport/import") >> s3_edw
-    replication_src >> Edge(style="dashed", label="s3:ReplicateObject") >> s3_edw
     snapshot_src >> Edge(style="dashed", label="restore from snapshot\n(one-time)") >> rds_edw
     rds_edw >> Edge(style="dashed", label="master password") >> sm_edw
 

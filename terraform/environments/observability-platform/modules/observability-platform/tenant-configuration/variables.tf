@@ -12,15 +12,14 @@ variable "identity_centre_team" {
 
 variable "aws_accounts" {
   type = map(object({
-    cloudwatch_enabled                 = optional(bool)
+    cloudwatch_enabled                 = optional(bool, true)
     cloudwatch_shared_with_teams       = optional(list(string), [])
     cloudwatch_custom_namespaces       = optional(string)
-    prometheus_push_enabled            = optional(bool)
-    amazon_prometheus_query_enabled    = optional(bool)
+    amazon_prometheus_query_enabled    = optional(bool, false)
     amazon_prometheus_workspace_region = optional(string)
     amazon_prometheus_workspace_id     = optional(string)
-    xray_enabled                       = optional(bool)
-    athena_enabled                     = optional(bool)
+    xray_enabled                       = optional(bool, false)
+    athena_enabled                     = optional(bool, false)
     athena_config = optional(map(object({
       database  = string
       workgroup = string
@@ -28,12 +27,7 @@ variable "aws_accounts" {
   }))
   default = {
     default = {
-      cloudwatch_enabled              = true
-      prometheus_push_enabled         = false
-      amazon_prometheus_query_enabled = false
-      amazon_prometheus_workspace_id  = ""
-      xray_enabled                    = false
-      athena_enabled                  = false
+      amazon_prometheus_workspace_id = ""
     }
   }
 }

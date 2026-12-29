@@ -155,6 +155,27 @@ module "cloudwatch_lambda_duration" {
   tags                = local.tags
 }
 
+module "cloudwatch_status_projector_dlq_messages" {
+  #checkov:skip=CKV_TF_1:Module registry does not support commit hashes for pinned versions
+  source  = "terraform-aws-modules/cloudwatch/aws//modules/metric-alarm"
+  version = "5.7.2"
+
+  alarm_name          = "${local.resource_name_prefix}-status-projector-dlq-messages"
+  alarm_description   = "One or more MFT lifecycle events failed status projection and entered the DLQ"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 1
+  metric_name         = "ApproximateNumberOfMessagesVisible"
+  namespace           = "AWS/SQS"
+  period              = 300
+  statistic           = "Maximum"
+  threshold           = 0
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.cloudwatch_alarm_actions_high_priority
+  ok_actions          = local.cloudwatch_alarm_actions_high_priority
+  dimensions          = { QueueName = module.sqs_status_projector_dlq.queue_name }
+  tags                = local.tags
+}
+
 resource "aws_cloudwatch_dashboard" "api_platform" {
   dashboard_name = "${local.resource_name_prefix}-${local.environment}-overview"
   dashboard_body = jsonencode({
@@ -186,9 +207,13 @@ resource "aws_cloudwatch_dashboard" "api_platform" {
           title = "Lambda Errors and Throttles", region = local.region, view = "timeSeries", stacked = false, period = 300
           metrics = [
             ["AWS/Lambda", "Errors", "FunctionName", module.lambda_upload_ticket.lambda_function_name],
+            [".", "Errors", ".", module.lambda_transfer_status.lambda_function_name],
+            [".", "Errors", ".", module.lambda_status_projector.lambda_function_name],
             [".", "Errors", ".", module.lambda_api_authorizer.lambda_function_name],
             [".", "Errors", ".", module.lambda_api_docs.lambda_function_name],
             [".", "Throttles", ".", module.lambda_upload_ticket.lambda_function_name, { "yAxis" : "right" }],
+            [".", "Throttles", ".", module.lambda_transfer_status.lambda_function_name, { "yAxis" : "right" }],
+            [".", "Throttles", ".", module.lambda_status_projector.lambda_function_name, { "yAxis" : "right" }],
             [".", "Throttles", ".", module.lambda_api_authorizer.lambda_function_name, { "yAxis" : "right" }],
             [".", "Throttles", ".", module.lambda_api_docs.lambda_function_name, { "yAxis" : "right" }]
           ]
@@ -200,9 +225,13 @@ resource "aws_cloudwatch_dashboard" "api_platform" {
           title = "Lambda Duration and Invocations", region = local.region, view = "timeSeries", stacked = false, period = 300
           metrics = [
             ["AWS/Lambda", "Duration", "FunctionName", module.lambda_upload_ticket.lambda_function_name],
+            [".", "Duration", ".", module.lambda_transfer_status.lambda_function_name],
+            [".", "Duration", ".", module.lambda_status_projector.lambda_function_name],
             [".", "Duration", ".", module.lambda_api_authorizer.lambda_function_name],
             [".", "Duration", ".", module.lambda_api_docs.lambda_function_name],
             [".", "Invocations", ".", module.lambda_upload_ticket.lambda_function_name, { "yAxis" : "right" }],
+            [".", "Invocations", ".", module.lambda_transfer_status.lambda_function_name, { "yAxis" : "right" }],
+            [".", "Invocations", ".", module.lambda_status_projector.lambda_function_name, { "yAxis" : "right" }],
             [".", "Invocations", ".", module.lambda_api_authorizer.lambda_function_name, { "yAxis" : "right" }],
             [".", "Invocations", ".", module.lambda_api_docs.lambda_function_name, { "yAxis" : "right" }]
           ]

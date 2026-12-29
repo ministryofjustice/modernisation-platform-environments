@@ -189,13 +189,14 @@ locals {
         create_external_record = true
       }
       tags = {
-        ami              = "hmpps_windows_server_2022"
-        backup           = "false"
-        description      = "Windows Server 2022 BIP instance for NART"
-        os-type          = "Windows"
-        "Patch Group"    = "patchgroup1"
-        server-type      = "BIPTemp"
-        update-ssm-agent = "patchgroup1"
+        ami                = "hmpps_windows_server_2022"
+        backup             = "false"
+        description        = "Windows Server 2022 BIP instance for NART"
+        os-type            = "Windows"
+        "Patch Group"      = "patchgroup1"
+        run-patch-baseline = "weekly"
+        server-type        = "BIPTemp"
+        update-ssm-agent   = "patchgroup1"
       }
       cloudwatch_metric_alarms = {} # no alarms set as this is a temporary instance for migrating data
     }

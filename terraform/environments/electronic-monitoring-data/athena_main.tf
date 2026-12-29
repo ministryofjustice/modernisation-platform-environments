@@ -73,6 +73,30 @@ resource "aws_athena_workgroup" "dlt_iceberg_maintenance" {
   }
 }
 
+resource "aws_athena_workgroup" "downstream_iceberg_maintenance" {
+  count       = local.is-development || local.is-test || local.is-preproduction ? 1 : 0
+  name        = format("%s-downstream-iceberg-maintenance", local.env_account_id)
+  description = "An Athena workgroup for downstream Iceberg compaction trials"
+  state       = "ENABLED"
+
+  configuration {
+    bytes_scanned_cutoff_per_query     = 107374182400 # 100 GiB
+    enforce_workgroup_configuration    = true
+    publish_cloudwatch_metrics_enabled = true
+
+    result_configuration {
+      output_location = "s3://${module.s3-athena-bucket.bucket.id}/output/downstream_iceberg_maintenance/"
+
+      encryption_configuration {
+        encryption_option = "SSE_S3"
+      }
+      acl_configuration {
+        s3_acl_option = "BUCKET_OWNER_FULL_CONTROL"
+      }
+    }
+  }
+}
+
 resource "aws_athena_workgroup" "ears_sars" {
   name        = format("%s-ears-sars", local.env_account_id)
   description = "An Athena workgroup for EAR/SARs, dumps to: ${module.s3-athena-bucket.bucket.id}"

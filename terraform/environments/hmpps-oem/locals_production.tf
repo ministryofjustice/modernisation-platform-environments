@@ -346,8 +346,8 @@ locals {
               principals = {
                 type = "AWS"
                 identifiers = [
-                  "arn:aws:iam::128485831926:root",
-                  "arn:aws:iam::411333525523:root"
+                  "arn:aws:iam::${module.environment.account_ids.hmpps-oem-preproduction}:root",
+                  "arn:aws:iam::${module.environment.account_ids.hmpps-oem-production}:root"
                 ]
               }
             },
@@ -361,7 +361,7 @@ locals {
               principals = {
                 type = "AWS"
                 identifiers = [
-                  "arn:aws:iam::128485831926:role/ec2-database-role-preprod-oem-a"
+                  "arn:aws:iam::${module.environment.account_ids.hmpps-oem-preproduction}:role/ec2-database-role-preprod-oem-a"
                 ]
               }
             }

@@ -27,7 +27,16 @@ resource "aws_ecs_task_definition" "ecs_task_definition" {
   container_definitions = var.container_definition
 
   runtime_platform {
-    operating_system_family = "WINDOWS_SERVER_2019_CORE"
+    # RST-8968: upgraded from 2019 to 2022 alongside the EC2/ASG AMI change -
+    # ECS filters candidate container instances by this field before even
+    # evaluating the Role placement constraint, so task placement silently
+    # fails on a 2022-only host if this is left at the old value. 2025 was
+    # considered and tested first, but WINDOWS_SERVER_2025_CORE only
+    # became a valid value for this field in AWS provider 6.x - a major
+    # version with real breaking-change risk across this whole
+    # environment - so 2022 (already supported by the pinned 5.x provider)
+    # was chosen instead.
+    operating_system_family = "WINDOWS_SERVER_2022_CORE"
     #   cpu_architecture        = "X86_64"
   }
 

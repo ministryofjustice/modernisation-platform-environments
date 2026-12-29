@@ -6,8 +6,7 @@
 import os
 from diagrams import Diagram, Cluster, Edge
 from diagrams.aws.database import RDSOracleInstance
-from diagrams.aws.security import SecretsManager, KMS, IAM
-from diagrams.aws.storage import S3
+from diagrams.aws.security import SecretsManager, KMS
 from diagrams.aws.management import Cloudwatch
 from diagrams.aws.general import User, Client
 
@@ -38,7 +37,6 @@ with Diagram(
 ):
     workspaces = User("LZ Workspaces\nSQL Developer")
     snapshot_src = Client("Snapshot source\naccount 758955050340")
-    replication_src = Client("Replication source\naccount 258180561819\n(edw-upgrade)")
 
     with Cluster("edw-19c account · eu-west-2 (Modernisation Platform shared VPC) · preproduction only"):
         with Cluster("Data subnets A/B/C"):
@@ -46,16 +44,11 @@ with Diagram(
                 "RDS Oracle 19c EE\ndb.m6i.2xlarge\n3000GB gp3, 12000 IOPS"
             )
 
-        iam = IAM("IAM Role\nrds-s3-access-role\n(S3_INTEGRATION)")
-        s3 = S3("S3\nedw-19c-preprod\n-replica-bucket")
         sm = SecretsManager("Secrets Manager\nedw-19c/app/\ndb-master-password")
         kms = KMS("KMS\nRDS shared key")
         cw = Cloudwatch("CloudWatch Logs\nalert/audit/listener\noemagent/trace")
 
     workspaces >> Edge(label="SQL Developer 1521\n(troubleshooting only)") >> rds
-    rds >> Edge(label="assume role") >> iam
-    iam >> Edge(label="Data Pump\nexport/import") >> s3
-    replication_src >> Edge(label="s3:ReplicateObject\n(cross-account, versioned)", style="dashed") >> s3
     snapshot_src >> Edge(label="restore from snapshot\n(one-time)", style="dashed") >> rds
     rds >> Edge(style="dashed", label="master password") >> sm
     rds >> Edge(style="dashed", label="encryption") >> kms

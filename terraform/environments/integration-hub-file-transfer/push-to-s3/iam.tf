@@ -49,6 +49,15 @@ data "aws_iam_policy_document" "delivery" {
     resources = [
       "arn:aws:s3:::${each.value.action.push_to_s3.bucket_id}/${each.value.action.push_to_s3.destination_prefix}*",
     ]
+
+    # Restrict writes to the expected bucket owner account so deliveries can
+    # target buckets outside the AWS organisation without allowing delivery if
+    # a bucket is recreated in or moved to another account.
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceAccount"
+      values   = [each.value.action.push_to_s3.destination_account_id]
+    }
   }
 
   statement {

@@ -21,20 +21,22 @@ on:
         description: 'Set either [deploy|destroy].'
         default: 'deploy'
         required: true
-        type: string
+        type: choice
         options:
           - deploy
           - destroy
-
-permissions:
-  pull-requests: write
-  id-token: write  # This is required for requesting the JWT
-  contents: read  # This is required for actions/checkout
+      plan_apply_tfargs:
+        description: 'Optional extra terraform plan/apply args, e.g. -target=<resource address> for a scoped apply.'
+        default: ''
+        required: false
+        type: string
 
 jobs:
   strategy:
     uses: ./.github/workflows/reusable_terraform_components_strategy.yml
     if: inputs.action != 'destroy'
+    permissions:
+      contents: read  # This is required for actions/checkout
     with:
       application: "${{ github.workflow }}"
 
@@ -45,10 +47,15 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJson(needs.strategy.outputs.matrix) }}
     uses: ./.github/workflows/reusable_terraform_components_plan_apply.yml
+    permissions:
+      pull-requests: write
+      id-token: write  # This is required for requesting the JWT
+      contents: read  # This is required for actions/checkout
     with:
       application: "${{ github.workflow }}"
       environment: "${{ matrix.target }}"
       action: "${{ matrix.action }}"
+      plan_apply_tfargs: "${{ inputs.plan_apply_tfargs }}"
     secrets:
       MODERNISATION_PLATFORM_ACCOUNT_ID: ${{ secrets.MODERNISATION_PLATFORM_ACCOUNT_ID }}
       PASSPHRASE: ${{ secrets.PASSPHRASE }}
@@ -56,6 +63,10 @@ jobs:
   destroy-development:
     if: inputs.action == 'destroy'
     uses: ./.github/workflows/reusable_terraform_components_plan_apply.yml
+    permissions:
+      pull-requests: write
+      id-token: write  # This is required for requesting the JWT
+      contents: read  # This is required for actions/checkout
     with:
       application: "${{ github.workflow }}"
       environment: "development"

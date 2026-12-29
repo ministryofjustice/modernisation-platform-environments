@@ -1,0 +1,3073 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "datasource",
+          "uid": "grafana"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "target": {
+          "limit": 100,
+          "matchAny": false,
+          "tags": [],
+          "type": "dashboard"
+        },
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Tetragon runtime security and observability for a Data Platform EKS cluster: telemetry health, process execution, tracing policy events, network context and agent health. Metrics come from Amazon Managed Prometheus and events from CloudWatch Logs Insights. All policies are detection-only; observed activity is not necessarily a violation.",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": [],
+      "targetBlank": true,
+      "title": "Tetragon documentation",
+      "tooltip": "",
+      "type": "link",
+      "url": "https://tetragon.io/docs/"
+    }
+  ],
+  "liveNow": false,
+  "panels": [
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "panels": [],
+      "title": "Telemetry status",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Ready Tetragon DaemonSet pods against the desired count, from kube-state-metrics. \"Not deployed\" means Tetragon is not installed in this environment, so every other panel will be empty rather than zero.",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+      },
+      "id": 2,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "max(kube_daemonset_status_number_ready{namespace=\"tetragon\", daemonset=\"tetragon\"})",
+          "legendFormat": "Ready",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "max(kube_daemonset_status_desired_number_scheduled{namespace=\"tetragon\", daemonset=\"tetragon\"})",
+          "legendFormat": "Desired",
+          "range": false,
+          "instant": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Agents ready / desired",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Not deployed",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Tetragon agents successfully scraped by Prometheus (up == 1). Should equal the desired DaemonSet count.",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 4,
+        "y": 1
+      },
+      "id": 3,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum(up{job=\"tetragon\", node=~\"$node\"})",
+          "legendFormat": "Scraped",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Agents scraped",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No agents reporting",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Agents reporting a tracing policy in the error, load_error or partially_enabled state. A partially enabled policy has at least one hook that failed to attach. Known: bpf-activity is partially enabled on every agent because security_bpf_map_alloc does not exist in the current kernel; its other hooks still load. Check with `tetra tracingpolicy list`.",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 7,
+        "y": 1
+      },
+      "id": 4,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "count(tetragon_tracingpolicy_loaded{state=~\"error|load_error|partially_enabled\", node=~\"$node\"} > 0) or on() (0 * max(up{job=\"tetragon\"}))",
+          "legendFormat": "Agents",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Agents with policy load issues",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Seconds since any selected agent last exported an event (to stdout, Fluent Bit and CloudWatch). High values mean the export pipeline has stalled. Individual quiet nodes may export nothing for days because the export filters drop all of their activity, so check per node before raising an incident.",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 10,
+        "y": 1
+      },
+      "id": 5,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "min(time() - tetragon_events_last_exported_timestamp{node=~\"$node\"})",
+          "legendFormat": "Age",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Last export age",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 300
+              },
+              {
+                "color": "red",
+                "value": 900
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Events Tetragon failed to write to its export file in the selected time range.",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 13,
+        "y": 1
+      },
+      "id": 6,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(tetragon_events_export_failed_total{node=~\"$node\"}[$__range])) or on() (0 * max(up{job=\"tetragon\"}))",
+          "legendFormat": "Failures",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Export failures",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Events dropped by the agent export rate limit (exportRateLimit) in the selected time range. Dropped events are still counted in metrics but never reach CloudWatch.",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 16,
+        "y": 1
+      },
+      "id": 7,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(tetragon_export_ratelimit_events_dropped_total{node=~\"$node\"}[$__range])) or on() (0 * max(up{job=\"tetragon\"}))",
+          "legendFormat": "Dropped",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Rate-limit drops",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Events lost between the kernel and the agent (perf ring buffer and queue losses) plus notifier overflows in the selected time range. Non-zero values mean blind spots in both metrics and logs.",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 19,
+        "y": 1
+      },
+      "id": 8,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(tetragon_observer_ringbuf_events_lost_total{node=~\"$node\"}[$__range])) + sum(increase(tetragon_observer_ringbuf_queue_events_lost_total{node=~\"$node\"}[$__range])) + sum(increase(tetragon_notify_overflowed_events_total{node=~\"$node\"}[$__range])) or on() (0 * max(up{job=\"tetragon\"}))",
+          "legendFormat": "Lost",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Kernel events lost",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Cluster-wide Fluent Bit CloudWatch output errors, failed retries and dropped records in the selected time range. Not Tetragon-specific, but any failure can mean missing Tetragon log events.",
+      "gridPos": {
+        "h": 4,
+        "w": 2,
+        "x": 22,
+        "y": 1
+      },
+      "id": 9,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(fluentbit_output_errors_total[$__range])) + sum(increase(fluentbit_output_retries_failed_total[$__range])) + sum(increase(fluentbit_output_dropped_records_total[$__range]))",
+          "legendFormat": "Errors",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Fluent Bit output errors",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "id": 10,
+      "panels": [],
+      "title": "Security overview",
+      "type": "row"
+    },
+    {
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 6
+      },
+      "id": 11,
+      "options": {
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "**Observed activity is not a violation.** Every policy is detection-only (`Post` action); nothing is blocked.\n\n**Metrics** (Prometheus) count every event *before* export filtering, including host processes with no namespace. **Log panels** (CloudWatch Logs Insights) only show events that passed the export allow/deny lists and field filters, so counts differ.\n\nLog panels are charged per GB scanned: keep the time range short and narrow the filters before widening it.",
+        "mode": "markdown"
+      },
+      "title": "How to read this dashboard",
+      "type": "text"
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Total Tetragon events in the selected time range by event type, before export filtering.",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 6
+      },
+      "id": 12,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (event_type) (increase(tetragon_events_total{node=~\"$node\", namespace=~\"$namespace\", workload=~\"$workload\", event_type=~\"$event_type\"}[$__range]))",
+          "legendFormat": "{{event_type}}",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Events in range by type",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Events generated by each loaded tracing policy in the selected time range, before export filtering. Loaded policies with no events show 0.",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 6
+      },
+      "id": 13,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (policy) (increase(tetragon_policy_events_total{node=~\"$node\", namespace=~\"$namespace\", workload=~\"$workload\", policy=~\"$policy\"}[$__range])) or on(policy) (0 * max by (policy) (tetragon_tracingpolicy_kernel_memory_bytes{node=~\"$node\", policy=~\"$policy\"}))",
+          "legendFormat": "{{policy}}",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Policy events in range",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Tetragon events per minute by event type, before export filtering.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 14
+      },
+      "id": 14,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "60 * sum by (event_type) (rate(tetragon_events_total{node=~\"$node\", namespace=~\"$namespace\", workload=~\"$workload\", event_type=~\"$event_type\"}[$__rate_interval]))",
+          "legendFormat": "{{event_type}}",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Event rate by type",
+      "type": "timeseries",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Namespaces generating the most Tetragon events in the selected time range. Host events (no namespace) are excluded here; see Runtime security.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 14
+      },
+      "id": 15,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "topk(10, sum by (namespace) (increase(tetragon_events_total{node=~\"$node\", namespace=~\"$namespace\", workload=~\"$workload\", namespace!=\"\", event_type=~\"$event_type\"}[$__range])))",
+          "legendFormat": "{{namespace}}",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Top namespaces",
+      "type": "bargauge",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "valueMode": "color",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Workloads generating the most Tetragon events in the selected time range, by event type.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 22
+      },
+      "id": 16,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "topk(20, sum by (namespace, workload, event_type) (increase(tetragon_events_total{node=~\"$node\", namespace=~\"$namespace\", workload=~\"$workload\", namespace!=\"\", event_type=~\"$event_type\"}[$__range])))",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "title": "Top workloads",
+      "type": "table",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "fields": ""
+        }
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Events"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Events from processes outside any Kubernetes pod (node operating system, kubelet, containerd, kernel threads). Spikes may indicate node-level activity worth investigating.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 22
+      },
+      "id": 17,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "60 * sum by (event_type) (rate(tetragon_events_total{node=~\"$node\", namespace=\"\", event_type=~\"$event_type\"}[$__rate_interval]))",
+          "legendFormat": "{{event_type}}",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Host activity (no namespace)",
+      "type": "timeseries",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 30
+      },
+      "id": 18,
+      "panels": [],
+      "title": "Process execution",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Process exec events per minute by namespace, from metrics (before export filtering). Unexpected spikes in quiet namespaces are worth investigating.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 31
+      },
+      "id": 19,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "60 * sum by (namespace) (rate(tetragon_events_total{node=~\"$node\", namespace=~\"$namespace\", workload=~\"$workload\", namespace!=\"\", event_type=\"PROCESS_EXEC\"}[$__rate_interval]))",
+          "legendFormat": "{{namespace}}",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Process executions by namespace",
+      "type": "timeseries",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Process exec events per minute for the ten busiest workloads.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 31
+      },
+      "id": 20,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "topk(10, 60 * sum by (namespace, workload) (rate(tetragon_events_total{node=~\"$node\", namespace=~\"$namespace\", workload=~\"$workload\", namespace!=\"\", event_type=\"PROCESS_EXEC\"}[$__rate_interval])))",
+          "legendFormat": "{{namespace}}/{{workload}}",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Process executions by workload (top 10)",
+      "type": "timeseries",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "${account}"
+      },
+      "description": "Most frequently executed binaries in containers, from exported log events. Use this to baseline normal behaviour per workload.",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 39
+      },
+      "id": 21,
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${account}"
+          },
+          "expression": "filter ispresent(data.process_exec.process.pod.namespace) and data.process_exec.process.pod.namespace =~ /^(${namespace:regex})$/ and coalesce(data.process_exec.process.pod.name, \"\") =~ /${pod}/\n| stats count(*) as execs by data.process_exec.process.pod.namespace as namespace, data.process_exec.process.pod.workload as workload, data.process_exec.process.binary as binary\n| sort execs desc\n| limit 50",
+          "id": "",
+          "logGroupNames": ["/aws/eks/${cluster}/application/tetragon"],
+          "queryLanguage": "CWLI",
+          "queryMode": "Logs",
+          "region": "default",
+          "refId": "A"
+        }
+      ],
+      "title": "Top binaries executed in containers",
+      "type": "table",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "fields": ""
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "${account}"
+      },
+      "description": "Shell binaries (sh, bash, dash, zsh, ksh, csh, tcsh, fish) started in containers, with the parent process. Entrypoint scripts legitimately start shells; an interactive shell under containerd-shim or runc (kubectl exec) is more noteworthy.",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 39
+      },
+      "id": 22,
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${account}"
+          },
+          "expression": "filter ispresent(data.process_exec.process.pod.namespace) and data.process_exec.process.pod.namespace =~ /^(${namespace:regex})$/ and coalesce(data.process_exec.process.pod.name, \"\") =~ /${pod}/\n| filter data.process_exec.process.binary =~ /\\/(ba|da|z|k|c|tc|fi)?sh$/\n| stats count(*) as execs, max(@timestamp) as last_seen by data.process_exec.process.pod.namespace as namespace, data.process_exec.process.pod.workload as workload, data.process_exec.process.binary as binary, data.process_exec.parent.binary as parent\n| sort execs desc\n| limit 50",
+          "id": "",
+          "logGroupNames": ["/aws/eks/${cluster}/application/tetragon"],
+          "queryLanguage": "CWLI",
+          "queryMode": "Logs",
+          "region": "default",
+          "refId": "A"
+        }
+      ],
+      "title": "Shell executions in containers",
+      "type": "table",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "fields": ""
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "${account}"
+      },
+      "description": "Container process executions with effective UID 0, by workload. Many images run as root by design; use this to find workloads that could adopt a non-root security context.",
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 0,
+        "y": 48
+      },
+      "id": 23,
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${account}"
+          },
+          "expression": "filter ispresent(data.process_exec.process.pod.namespace) and data.process_exec.process.pod.namespace =~ /^(${namespace:regex})$/ and coalesce(data.process_exec.process.pod.name, \"\") =~ /${pod}/\n| filter data.process_exec.process.process_credentials.euid = 0\n| stats count(*) as execs by data.process_exec.process.pod.namespace as namespace, data.process_exec.process.pod.workload as workload, data.process_exec.process.binary as binary\n| sort execs desc\n| limit 50",
+          "id": "",
+          "logGroupNames": ["/aws/eks/${cluster}/application/tetragon"],
+          "queryLanguage": "CWLI",
+          "queryMode": "Logs",
+          "region": "default",
+          "refId": "A"
+        }
+      ],
+      "title": "Root executions in containers",
+      "type": "table",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "fields": ""
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "${account}"
+      },
+      "description": "The latest 100 exported container process executions matching the filters. Use the Pod variable to focus on a single pod.",
+      "gridPos": {
+        "h": 9,
+        "w": 16,
+        "x": 8,
+        "y": 48
+      },
+      "id": 24,
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${account}"
+          },
+          "expression": "fields @timestamp, data.node_name as node, data.process_exec.process.pod.namespace as namespace, data.process_exec.process.pod.name as pod, data.process_exec.process.pod.container.name as container, data.process_exec.process.binary as binary, data.process_exec.parent.binary as parent, data.process_exec.process.process_credentials.euid as euid, data.process_exec.process.pod.container.image.name as image\n| filter ispresent(data.process_exec.process.pod.namespace) and data.process_exec.process.pod.namespace =~ /^(${namespace:regex})$/ and coalesce(data.process_exec.process.pod.name, \"\") =~ /${pod}/\n| sort @timestamp desc\n| limit 100",
+          "id": "",
+          "logGroupNames": ["/aws/eks/${cluster}/application/tetragon"],
+          "queryLanguage": "CWLI",
+          "queryMode": "Logs",
+          "region": "default",
+          "refId": "A"
+        }
+      ],
+      "title": "Recent process executions",
+      "type": "table",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "fields": ""
+        }
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 57
+      },
+      "id": 25,
+      "panels": [],
+      "title": "Runtime security",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Tracing policy events per minute by policy, before export filtering.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 58
+      },
+      "id": 26,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "60 * sum by (policy) (rate(tetragon_policy_events_total{node=~\"$node\", namespace=~\"$namespace\", workload=~\"$workload\", policy=~\"$policy\"}[$__rate_interval]))",
+          "legendFormat": "{{policy}}",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Policy events by policy",
+      "type": "timeseries",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Policy events in the selected time range by policy, kernel hook and workload. An empty namespace means a host process.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 58
+      },
+      "id": 27,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (policy, hook, namespace, workload) (increase(tetragon_policy_events_total{node=~\"$node\", namespace=~\"$namespace\", workload=~\"$workload\", policy=~\"$policy\"}[$__range])) > 0",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "title": "Policy events by hook and workload",
+      "type": "table",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "fields": ""
+        }
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Events"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "${account}"
+      },
+      "description": "Exported policy events in the selected range by policy, namespace and binary. <host> means a process outside any pod. Metrics may show more events because the export deny list drops some host activity.",
+      "gridPos": {
+        "h": 9,
+        "w": 10,
+        "x": 0,
+        "y": 66
+      },
+      "id": 28,
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${account}"
+          },
+          "expression": "filter ispresent(data.process_kprobe.policy_name) and data.process_kprobe.policy_name =~ /^(${policy:regex})$/ and coalesce(data.process_kprobe.process.pod.namespace, \"\") =~ /^(${namespace:regex})$/ and coalesce(data.process_kprobe.process.pod.name, \"\") =~ /${pod}/\n| stats count(*) as events, max(@timestamp) as last_seen by data.process_kprobe.policy_name as policy, coalesce(data.process_kprobe.process.pod.namespace, \"<host>\") as namespace, data.process_kprobe.process.binary as binary\n| sort events desc\n| limit 50",
+          "id": "",
+          "logGroupNames": ["/aws/eks/${cluster}/application/tetragon"],
+          "queryLanguage": "CWLI",
+          "queryMode": "Logs",
+          "region": "default",
+          "refId": "A"
+        }
+      ],
+      "title": "Exported policy events by binary",
+      "type": "table",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "fields": ""
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "${account}"
+      },
+      "description": "The latest 100 exported policy events matching the filters, with the kernel function, action and process context.",
+      "gridPos": {
+        "h": 9,
+        "w": 14,
+        "x": 10,
+        "y": 66
+      },
+      "id": 29,
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${account}"
+          },
+          "expression": "fields @timestamp, data.node_name as node, coalesce(data.process_kprobe.process.pod.namespace, \"<host>\") as namespace, data.process_kprobe.process.pod.name as pod, data.process_kprobe.policy_name as policy, data.process_kprobe.function_name as function, data.process_kprobe.action as action, data.process_kprobe.process.binary as binary, data.process_kprobe.parent.binary as parent\n| filter ispresent(data.process_kprobe.policy_name) and data.process_kprobe.policy_name =~ /^(${policy:regex})$/ and coalesce(data.process_kprobe.process.pod.namespace, \"\") =~ /^(${namespace:regex})$/ and coalesce(data.process_kprobe.process.pod.name, \"\") =~ /${pod}/\n| sort @timestamp desc\n| limit 100",
+          "id": "",
+          "logGroupNames": ["/aws/eks/${cluster}/application/tetragon"],
+          "queryLanguage": "CWLI",
+          "queryMode": "Logs",
+          "region": "default",
+          "refId": "A"
+        }
+      ],
+      "title": "Recent policy events",
+      "type": "table",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "fields": ""
+        }
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 75
+      },
+      "id": 30,
+      "panels": [],
+      "title": "Network security",
+      "type": "row"
+    },
+    {
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 76
+      },
+      "id": 31,
+      "options": {
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "Per-workload connection activity is **not available**: no Tetragon network tracing policy is deployed and Hubble flow metrics are not enabled. These panels use Cilium datapath metrics, which are per node rather than per workload. Use `hubble observe` for flow-level investigation.",
+        "mode": "markdown"
+      },
+      "title": "Network visibility limitations",
+      "type": "text"
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Packets dropped by the Cilium datapath per second, by reason and direction. \"Policy denied\" indicates traffic blocked by a network policy.",
+      "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 6,
+        "y": 76
+      },
+      "id": 32,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (reason, direction) (rate(cilium_drop_count_total{node=~\"$node\"}[$__rate_interval]))",
+          "legendFormat": "{{reason}} ({{direction}})",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Cilium packet drops by reason",
+      "type": "timeseries",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pps",
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Packets dropped by Cilium network policy in the selected time range.",
+      "gridPos": {
+        "h": 8,
+        "w": 4,
+        "x": 16,
+        "y": 76
+      },
+      "id": 33,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(cilium_drop_count_total{node=~\"$node\", reason=~\"Policy denied.*\"}[$__range])) or on() (0 * max(up{job=\"cilium-agent\"}))",
+          "legendFormat": "Dropped",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Policy-denied drops",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Cilium endpoints by network policy enforcement mode across all nodes. \"none\" means no network policy selects the endpoint.",
+      "gridPos": {
+        "h": 8,
+        "w": 4,
+        "x": 20,
+        "y": 76
+      },
+      "id": 34,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (enforcement) (cilium_policy_endpoint_enforcement_status{node=~\"$node\"}) > 0",
+          "legendFormat": "{{enforcement}}",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Endpoints by policy enforcement",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 84
+      },
+      "id": 35,
+      "panels": [],
+      "title": "Tracing policy",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Number of tracing policies in each state per agent. Every agent should report all policies as enabled.",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 85
+      },
+      "id": 36,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (node, state) (tetragon_tracingpolicy_loaded{node=~\"$node\"}) > 0",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "title": "Policy load state by agent",
+      "type": "table",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "fields": ""
+        }
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Policies"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Actions taken by policy selectors in the selected time range. Only `post` (observe) is expected; any enforcement action (override, signal, notify_enforcer, set) would appear here.",
+      "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 8,
+        "y": 85
+      },
+      "id": 37,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (policy, hook, action) (increase(tetragon_tracingpolicy_selector_actions_total{node=~\"$node\", policy=~\"$policy\"}[$__range])) > 0",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "title": "Selector actions",
+      "type": "table",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "fields": ""
+        }
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Actions"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Selector actions other than post or nopost in the selected time range. All current policies are detection-only, so this should be 0.",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 85
+      },
+      "id": 38,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(tetragon_tracingpolicy_selector_actions_total{node=~\"$node\", policy=~\"$policy\", action!~\"post|nopost\"}[$__range])) or on() (0 * max(up{job=\"tetragon\"}))",
+          "legendFormat": "Actions",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Enforcement actions",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "BPF kernel memory used by each policy on the busiest agent.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 93
+      },
+      "id": 39,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "max by (policy) (tetragon_tracingpolicy_kernel_memory_bytes{node=~\"$node\", policy=~\"$policy\"})",
+          "legendFormat": "{{policy}}",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Kernel memory by policy",
+      "type": "bargauge",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "valueMode": "color",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Probe executions the kernel skipped (for example because of recursion or concurrency limits). Missed probes are silent blind spots in policy coverage.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 93
+      },
+      "id": 40,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (policy, attach) (increase(tetragon_missed_prog_probes_total{node=~\"$node\", policy=~\"$policy\"}[$__rate_interval]))",
+          "legendFormat": "prog {{policy}} {{attach}}",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (policy, attach) (increase(tetragon_missed_link_probes_total{node=~\"$node\", policy=~\"$policy\"}[$__rate_interval]))",
+          "legendFormat": "link {{policy}} {{attach}}",
+          "range": true,
+          "instant": false,
+          "refId": "B"
+        }
+      ],
+      "title": "Missed probes",
+      "type": "timeseries",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 101
+      },
+      "id": 41,
+      "panels": [],
+      "title": "Operational health",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "CPU used by each Tetragon agent container, in cores.",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 102
+      },
+      "id": 42,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"tetragon\", container=\"tetragon\", node=~\"$node\"}[$__rate_interval]))",
+          "legendFormat": "{{pod}}",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Agent CPU",
+      "type": "timeseries",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Working-set memory for each Tetragon agent container against its memory limit.",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 102
+      },
+      "id": 43,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "max by (pod) (container_memory_working_set_bytes{namespace=\"tetragon\", container=\"tetragon\", node=~\"$node\"})",
+          "legendFormat": "{{pod}}",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "max(kube_pod_container_resource_limits{namespace=\"tetragon\", container=\"tetragon\", resource=\"memory\"})",
+          "legendFormat": "Limit",
+          "range": true,
+          "instant": false,
+          "refId": "B"
+        }
+      ],
+      "title": "Agent memory",
+      "type": "timeseries",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Tetragon container restarts in the selected time range (agent and export-stdout sidecar).",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 102
+      },
+      "id": 44,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "max by (pod, container) (increase(kube_pod_container_status_restarts_total{namespace=\"tetragon\"}[$__range])) > 0",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "title": "Container restarts",
+      "type": "table",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No restarts",
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "footer": {
+          "show": false,
+          "reducer": ["sum"],
+          "fields": ""
+        }
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Restarts"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Messages handled by the agents per second, by message type.",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 110
+      },
+      "id": 45,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (opstr) (rate(tetragon_msg_op_total{node=~\"$node\"}[$__rate_interval]))",
+          "legendFormat": "{{opstr}}",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Event handling rate",
+      "type": "timeseries",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "99th percentile time for an agent to handle a message, by message type.",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 110
+      },
+      "id": 46,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, opstr) (rate(tetragon_handling_latency_bucket{node=~\"$node\"}[$__rate_interval])))",
+          "legendFormat": "{{opstr}}",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Event handling latency (p99)",
+      "type": "timeseries",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "µs",
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Internal agent errors per interval. Sustained errors reduce the accuracy of events and metadata.",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 110
+      },
+      "id": 47,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (error) (increase(tetragon_errors_total{node=~\"$node\"}[$__rate_interval]))",
+          "legendFormat": "{{error}}",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (opstr, error) (increase(tetragon_handler_errors_total{node=~\"$node\"}[$__rate_interval]))",
+          "legendFormat": "handler {{opstr}} {{error}}",
+          "range": true,
+          "instant": false,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (event_type) (increase(tetragon_event_cache_fetch_failures_total{node=~\"$node\"}[$__rate_interval]))",
+          "legendFormat": "cache fetch {{event_type}}",
+          "range": true,
+          "instant": false,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(tetragon_events_missing_process_info_total{node=~\"$node\"}[$__rate_interval]))",
+          "legendFormat": "missing process info",
+          "range": true,
+          "instant": false,
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (map) (increase(tetragon_map_errors_update_total{node=~\"$node\"}[$__rate_interval]))",
+          "legendFormat": "map update {{map}}",
+          "range": true,
+          "instant": false,
+          "refId": "E"
+        }
+      ],
+      "title": "Agent errors",
+      "type": "timeseries",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Highest entries-to-capacity ratio for each BPF map across agents. A full map causes events to be lost.",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 118
+      },
+      "id": 48,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "max by (map) (tetragon_map_entries{node=~\"$node\"} / tetragon_map_capacity{node=~\"$node\"})",
+          "legendFormat": "{{map}}",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "title": "BPF map utilisation",
+      "type": "bargauge",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.7
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          },
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "valueMode": "color",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Highest process cache size-to-capacity ratio across agents. A full cache can cause events with missing process information.",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 118
+      },
+      "id": 49,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "max(tetragon_process_cache_size{node=~\"$node\"} / tetragon_process_cache_capacity{node=~\"$node\"})",
+          "legendFormat": "Process cache",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Process cache utilisation",
+      "type": "bargauge",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.7
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          },
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "valueMode": "color",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "grafana-amazonprometheus-datasource",
+        "uid": "${prometheus}"
+      },
+      "description": "Records sent by Fluent Bit to CloudWatch Logs per second (all log streams, not only Tetragon), with errors and retries.",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 118
+      },
+      "id": 50,
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(fluentbit_output_proc_records_total[$__rate_interval]))",
+          "legendFormat": "Records sent",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(fluentbit_output_errors_total[$__rate_interval]))",
+          "legendFormat": "Errors",
+          "range": true,
+          "instant": false,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "grafana-amazonprometheus-datasource",
+            "uid": "${prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(fluentbit_output_retried_records_total[$__rate_interval]))",
+          "legendFormat": "Retried",
+          "range": true,
+          "instant": false,
+          "refId": "C"
+        }
+      ],
+      "title": "Fluent Bit CloudWatch output",
+      "type": "timeseries",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": ["max", "mean"],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ],
+  "refresh": "",
+  "schemaVersion": 39,
+  "tags": ["data-platform", "tetragon", "security", "prometheus", "cloudwatch"],
+  "templating": {
+    "list": [
+      {
+        "current": {},
+        "description": "Data Platform environment. Each environment has its own CloudWatch and Prometheus data sources.",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Environment",
+        "multi": false,
+        "name": "account",
+        "options": [],
+        "query": "cloudwatch",
+        "refresh": 1,
+        "regex": "/^data-platform-(?!governance)[a-z]+-cloudwatch$/",
+        "skipUrlSync": false,
+        "type": "datasource"
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "cloudwatch",
+          "uid": "${account}"
+        },
+        "definition": "",
+        "description": "EKS cluster for the selected environment, derived from its CloudWatch log groups.",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Cluster",
+        "multi": false,
+        "name": "cluster",
+        "options": [],
+        "query": {
+          "queryType": "logGroups",
+          "logGroupPrefix": "/aws/eks/data-platform-",
+          "region": "default",
+          "refId": "CloudWatchVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 1,
+        "regex": "/\\/aws\\/eks\\/(data-platform-[a-z]+)\\/cluster(?::\\*)?$/",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {},
+        "description": "Amazon Managed Prometheus data source for the selected cluster.",
+        "hide": 2,
+        "includeAll": false,
+        "label": "Prometheus",
+        "multi": false,
+        "name": "prometheus",
+        "options": [],
+        "query": "grafana-amazonprometheus-datasource",
+        "refresh": 1,
+        "regex": "/^${cluster}-prometheus$/",
+        "skipUrlSync": false,
+        "type": "datasource"
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "grafana-amazonprometheus-datasource",
+          "uid": "${prometheus}"
+        },
+        "definition": "label_values(tetragon_events_total, namespace)",
+        "description": "Kubernetes namespace. All also includes host events, which have no namespace.",
+        "hide": 0,
+        "includeAll": true,
+        "allValue": ".*",
+        "label": "Namespace",
+        "multi": true,
+        "name": "namespace",
+        "options": [],
+        "query": {
+          "qryType": 1,
+          "query": "label_values(tetragon_events_total, namespace)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "grafana-amazonprometheus-datasource",
+          "uid": "${prometheus}"
+        },
+        "definition": "label_values(tetragon_events_total{namespace=~\"$namespace\"}, workload)",
+        "description": "Workload (Deployment, DaemonSet, StatefulSet, Job or CronJob) within the selected namespaces.",
+        "hide": 0,
+        "includeAll": true,
+        "allValue": ".*",
+        "label": "Workload",
+        "multi": true,
+        "name": "workload",
+        "options": [],
+        "query": {
+          "qryType": 1,
+          "query": "label_values(tetragon_events_total{namespace=~\"$namespace\"}, workload)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "grafana-amazonprometheus-datasource",
+          "uid": "${prometheus}"
+        },
+        "definition": "label_values(tetragon_build_info, node)",
+        "description": "Node running a Tetragon agent.",
+        "hide": 0,
+        "includeAll": true,
+        "allValue": ".*",
+        "label": "Node",
+        "multi": true,
+        "name": "node",
+        "options": [],
+        "query": {
+          "qryType": 1,
+          "query": "label_values(tetragon_build_info, node)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "grafana-amazonprometheus-datasource",
+          "uid": "${prometheus}"
+        },
+        "definition": "label_values(tetragon_events_total, event_type)",
+        "description": "Tetragon event type.",
+        "hide": 0,
+        "includeAll": true,
+        "allValue": ".*",
+        "label": "Event type",
+        "multi": true,
+        "name": "event_type",
+        "options": [],
+        "query": {
+          "qryType": 1,
+          "query": "label_values(tetragon_events_total, event_type)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "grafana-amazonprometheus-datasource",
+          "uid": "${prometheus}"
+        },
+        "definition": "label_values(tetragon_tracingpolicy_kernel_memory_bytes, policy)",
+        "description": "Loaded tracing policy.",
+        "hide": 0,
+        "includeAll": true,
+        "allValue": ".*",
+        "label": "Policy",
+        "multi": true,
+        "name": "policy",
+        "options": [],
+        "query": {
+          "qryType": 1,
+          "query": "label_values(tetragon_tracingpolicy_kernel_memory_bytes, policy)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": false,
+          "text": ".*",
+          "value": ".*"
+        },
+        "description": "Regular expression matched against the pod name in log panels only. Pod and container are not metric labels.",
+        "hide": 0,
+        "label": "Pod (logs)",
+        "name": "pod",
+        "options": [
+          {
+            "selected": true,
+            "text": ".*",
+            "value": ".*"
+          }
+        ],
+        "query": ".*",
+        "skipUrlSync": false,
+        "type": "textbox"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": ["5m", "15m", "30m", "1h"]
+  },
+  "timezone": "browser",
+  "title": "Data Platform — Tetragon Runtime Security and Observability",
+  "uid": "data-platform-tetragon",
+  "version": 1,
+  "weekStart": ""
+}

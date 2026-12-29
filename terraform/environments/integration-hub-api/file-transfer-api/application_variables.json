@@ -3,6 +3,7 @@
     "development": {
       "entra": {
         "tenant_id": "0bb413d7-160d-4839-868a-f3d46537f6af",
+        "docs_client_id": "c661bffc-7f7c-47b3-adef-b7f01beb94a0",
         "api_audience": "e42002c9-c785-4d89-ba44-a280596f6fbd",
         "application_clients": {
           "0ded1120-7c5c-46ab-b0bb-1811a107f191": ["products-poc"]
@@ -12,6 +13,7 @@
         "cors_allowed_origins": [],
         "max_presigned_url_expiry_seconds": 3600,
         "presigned_url_expiry_seconds": 900,
+        "status_retention_days": 30,
         "multipart_upload": {
           "single_put_limit_bytes": 1073741824,
           "multipart_default_part_size_bytes": 104857600,
@@ -57,6 +59,7 @@
         "cors_allowed_origins": [],
         "max_presigned_url_expiry_seconds": 3600,
         "presigned_url_expiry_seconds": 900,
+        "status_retention_days": 30,
         "multipart_upload": {
           "single_put_limit_bytes": 1073741824,
           "multipart_default_part_size_bytes": 104857600,
@@ -76,6 +79,7 @@
         "cors_allowed_origins": [],
         "max_presigned_url_expiry_seconds": 3600,
         "presigned_url_expiry_seconds": 900,
+        "status_retention_days": 30,
         "multipart_upload": {
           "single_put_limit_bytes": 1073741824,
           "multipart_default_part_size_bytes": 104857600,
@@ -95,6 +99,7 @@
         "cors_allowed_origins": [],
         "max_presigned_url_expiry_seconds": 3600,
         "presigned_url_expiry_seconds": 900,
+        "status_retention_days": 30,
         "multipart_upload": {
           "single_put_limit_bytes": 1073741824,
           "multipart_default_part_size_bytes": 104857600,

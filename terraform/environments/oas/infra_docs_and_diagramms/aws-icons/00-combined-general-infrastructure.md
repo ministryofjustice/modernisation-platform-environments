@@ -14,8 +14,8 @@ direct connection between them.
   Route53, Secrets Manager, S3 logging, and the two automation Lambdas. Admin access is
   SSM Session Manager only — the bastion has been removed. Full detail in the
   [oas-only diagram](01-general-infrastructure.md).
-- **Right (`edw-19c` cluster):** the standalone RDS instance, its `S3_INTEGRATION` IAM
-  role, the cross-account replication bucket, and its own Secrets Manager entry. Full
+- **Right (`edw-19c` cluster):** the standalone RDS instance and its own Secrets Manager
+  entry (the S3 Data Pump bucket and IAM role were removed under STB-4967). Full
   detail in the [edw-19c-only diagram](../../../edw-19c/infra_docs_and_diagramms/aws-icons/01-general-infrastructure.md).
 - **Red dashed edge (`oas` EC2 → `edw-19c` RDS):** `oas/new-ec2-sg.tf` and
   `edw-19c/rds-sg.tf` both contain commented-out security group rules
@@ -36,6 +36,6 @@ direct connection between them.
 | **edw-19c compute** | None — RDS-only, `preproduction` environment only |
 | **Both use** | Oracle 19c EE RDS, KMS encryption, Secrets Manager for master passwords, LZ Workspaces SQL Developer access on 1521 |
 | **oas-only** | ALB/WAF/ACM/Route53, EBS volumes, password-rotation Lambda, Slack security alerting |
-| **edw-19c-only** | S3 `S3_INTEGRATION` Data Pump path, cross-account S3 replication from a separate migration account |
+| **edw-19c-only** | Nothing beyond the RDS instance since STB-4967 removed the S3 Data Pump bucket and cross-account replication |
 
 [← Back to index](README.md) · [See also: Combined Data Flow →](00-combined-data-flow.md)

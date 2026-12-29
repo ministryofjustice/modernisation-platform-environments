@@ -13,7 +13,10 @@ locals {
 
   reporting_apps = {
     prisons = {
-      irsa_role_name       = local.application_data.accounts[local.environment].reporting_app_irsa_role_names.prisons
+      irsa_role_names = [
+        local.application_data.accounts[local.environment].reporting_app_irsa_role_names.prisons,
+        local.application_data.accounts[local.environment].tools_app_irsa_role_names.prisons
+      ]
       access_policy_arn    = aws_iam_policy.reporting_prisons_access.arn
       results_database     = "reports_prisons"
       athena_workgroup_arn = module.athena_workgroup_reporting_app["prisons"].arn
@@ -22,7 +25,10 @@ locals {
       secret_version       = aws_secretsmanager_secret_version.redshift_app_user["prisons"]
     }
     probation = {
-      irsa_role_name       = local.application_data.accounts[local.environment].reporting_app_irsa_role_names.probation
+      irsa_role_names = [
+        local.application_data.accounts[local.environment].reporting_app_irsa_role_names.probation,
+        local.application_data.accounts[local.environment].tools_app_irsa_role_names.probation
+      ]
       access_policy_arn    = aws_iam_policy.reporting_probation_access.arn
       results_database     = "reports_probation"
       athena_workgroup_arn = module.athena_workgroup_reporting_app["probation"].arn
@@ -402,7 +408,10 @@ data "aws_iam_policy_document" "reporting_app_assume" {
     condition {
       test     = "ArnEquals"
       variable = "aws:PrincipalArn"
-      values   = ["arn:aws:iam::${local.cloud_platform_account_id}:role/${each.value.irsa_role_name}"]
+      values = [
+        for role_name in each.value.irsa_role_names :
+        "arn:aws:iam::${local.cloud_platform_account_id}:role/${role_name}"
+      ]
     }
   }
 }

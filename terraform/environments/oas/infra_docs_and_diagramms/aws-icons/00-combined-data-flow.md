@@ -1,8 +1,8 @@
 # 0. Combined Data Flow — oas + edw-19c
 
-How traffic and credentials move through both apps: end-user/admin/database access,
-edw-19c's S3 Data Pump and cross-account replication, and the two OAS-only automation
-paths. edw-19c has no compute tier and no automation of its own, so it only appears in
+How traffic and credentials move through both apps: end-user/admin/database access and
+the two OAS-only automation paths (edw-19c's S3 Data Pump and cross-account replication
+paths were removed under STB-4967). edw-19c has no compute tier and no automation of its own, so it only appears in
 the access-patterns flowchart below.
 
 ## Access patterns
@@ -19,11 +19,7 @@ flowchart LR
     WS["LZ Workspaces"] -.->|"6 . SQL Developer 1521<br/>(direct, bypasses app tier)"| RDSOAS
     WS -.->|"7 . SQL Developer 1521<br/>(troubleshooting only)"| RDSEDW[("edw-19c RDS Oracle 19c<br/>db.m6i.2xlarge")]
 
-    RDSEDW -->|"8 . assume role"| IAM["IAM Role<br/>rds-s3-access-role"]
-    IAM -->|"9 . GetObject/ListBucket<br/>(Data Pump import/export)"| S3EDW[("S3<br/>edw-19c-preprod-replica-bucket")]
-    REPL["Remote account 258180561819<br/>edw-upgrade replication role"] -.->|"10 . ReplicateObject/Delete/Tags<br/>(cross-account, versioned)"| S3EDW
-
-    ALB -.->|"11 . access logs"| S3LOGS[("S3<br/>ALB access logs")]
+    ALB -.->|"8 . access logs"| S3LOGS[("S3<br/>ALB access logs")]
 
     EC2 -.->|"planned, not active:<br/>Oracle 1521<br/>(SG rules commented out<br/>in Terraform on both sides)"| RDSEDW
 ```

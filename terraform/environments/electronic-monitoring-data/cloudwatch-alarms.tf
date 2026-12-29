@@ -83,6 +83,7 @@ locals {
       threshold      = local.is-production || local.is-preproduction ? 20000000000 : 1000000000
     }
   }
+  count_daily_files_metric_namespace = "EMDS/RawData"
 }
 
 resource "aws_cloudwatch_metric_alarm" "sqs_dlq_has_messages" {
@@ -876,6 +877,24 @@ resource "aws_cloudwatch_metric_alarm" "cadt_task_failed" {
   evaluation_periods  = 1
   metric_name         = "CadtTaskFailureCount"
   namespace           = "EMDS/ECS"
+  period              = 300
+  statistic           = "Sum"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions = [
+    aws_sns_topic.emds_alerts.arn,
+  ]
+}
+
+
+resource "aws_cloudwatch_metric_alarm" "copy_file_mismatch" {
+  alarm_name          = "copy-file-mismatch"
+  alarm_description   = "Count of files between raw formatted and data bucket have a mismatch."
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "SercoFmsRawFormattedDifference"
+  namespace           = local.count_daily_files_metric_namespace
   period              = 300
   statistic           = "Sum"
   threshold           = 1

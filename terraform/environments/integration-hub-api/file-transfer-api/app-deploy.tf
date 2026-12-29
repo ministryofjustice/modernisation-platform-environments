@@ -34,6 +34,8 @@ data "aws_iam_policy_document" "app_deploy" {
     resources = [
       module.lambda_api_authorizer.lambda_function_arn,
       module.lambda_api_docs.lambda_function_arn,
+      module.lambda_status_projector.lambda_function_arn,
+      module.lambda_transfer_status.lambda_function_arn,
       module.lambda_upload_ticket.lambda_function_arn,
     ]
   }

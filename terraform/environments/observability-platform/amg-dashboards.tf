@@ -1,5 +1,5 @@
 ########################################
-# dashboards.tf
+# amg-dashboards.tf
 # - Folders are owned by module.tenant_configuration
 # - This file only:
 #     - discovers dashboard files under ./dashboards
@@ -16,8 +16,8 @@ locals {
   dashboard_template_files = fileset("${path.module}/dashboards", "**/*.json.tftpl")
 
   # Raw mapping: JSON file -> team (or null if top-level)
-  # e.g. "observability-platform/demo.json" -> team = "observability-platform"
-  #      "op-landing-page.json"             -> team = null
+  # e.g. "observability-platform/securityhub-findings-core.json" -> team = "observability-platform"
+  #      "op-landing-page.json"                                  -> team = null
   raw_dashboard_json_by_file = {
     for f in local.dashboard_json_files :
     f => {

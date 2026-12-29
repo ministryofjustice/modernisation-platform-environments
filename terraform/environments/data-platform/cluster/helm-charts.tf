@@ -39,7 +39,9 @@ resource "helm_release" "coredns" {
   values = [
     templatefile(
       "${path.module}/configuration/helm/coredns/values.yml.tftpl",
-      {}
+      {
+        image_tag = try(local.cluster_configuration.helm_image_tags.coredns, null)
+      }
     )
   ]
 }
@@ -104,6 +106,7 @@ resource "helm_release" "cluster_autoscaler" {
         aws_region                = data.aws_region.current.region
         cluster_name              = module.eks.cluster_name
         eks_role_arn              = module.cluster_autoscaler_iam_role.arn
+        image_tag                 = try(local.cluster_configuration.helm_image_tags.cluster_autoscaler, null)
         service_monitor_namespace = module.cluster_autoscaler_namespace.name
       }
     )
@@ -436,7 +439,9 @@ resource "helm_release" "metrics_server" {
   values = [
     templatefile(
       "${path.module}/configuration/helm/metrics-server/values.yml.tftpl",
-      {}
+      {
+        image_tag = try(local.cluster_configuration.helm_image_tags.metrics_server, null)
+      }
     )
   ]
 

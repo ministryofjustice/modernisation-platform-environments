@@ -1,3 +1,7 @@
+data "aws_caller_identity" "test_harness_destination" {
+  count = var.environment == "test" ? 1 : 0
+}
+
 data "aws_kms_alias" "test_harness_destination" {
   count = var.environment == "test" ? 1 : 0
 
@@ -5,6 +9,10 @@ data "aws_kms_alias" "test_harness_destination" {
 }
 
 locals {
+  test_harness_destination_account_id = one(
+    data.aws_caller_identity.test_harness_destination[*].account_id
+  )
+
   test_harness_destination_kms_key_arn = one(
     data.aws_kms_alias.test_harness_destination[*].target_key_arn
   )
@@ -15,16 +23,34 @@ locals {
         action = {
           name = "push-to-s3"
           push_to_s3 = {
-            bucket_id          = "integration-hub-file-transfer-test-test-harness"
-            bucket_region      = "eu-west-2"
-            destination_prefix = "push-to-s3/"
-            kms_key_arn        = local.test_harness_destination_kms_key_arn
+            bucket_id              = "integration-hub-file-transfer-test-test-harness"
+            bucket_region          = "eu-west-2"
+            destination_account_id = local.test_harness_destination_account_id
+            destination_prefix     = "push-to-s3/"
+            kms_key_arn            = local.test_harness_destination_kms_key_arn
           }
         }
         notifications = {
-          email = null
-          slack = null
-          teams = null
+          on_failure = {
+            slack = {
+              recipient_id = "test-harness-failures"
+              workspace_id = "T02DYEB3A"   # Justice Digital
+              channel_id   = "C0CEGV299DJ" # integration-hub-test-alerts
+            }
+          }
+        }
+      }
+
+      "/quarantine/" = {
+        action = null
+        notifications = {
+          on_failure = {
+            slack = {
+              recipient_id = "test-harness-quarantine"
+              workspace_id = "T02DYEB3A"
+              channel_id   = "C0CV19B4FDZ"
+            }
+          }
         }
       }
 
@@ -36,20 +62,22 @@ locals {
             retention_days     = 1
           }
         }
-        notifications = {
-          email = null
-          slack = null
-          teams = null
-        }
+        notifications = {}
       }
 
       "/pull-from-presigned-url/" = {
         # The notification component retains the clean copy for the access-control test.
         action = null
         notifications = {
-          email = null
-          slack = "test-harness-presigned"
-          teams = null
+          on_pickup_ready = {
+            email = null
+            slack = {
+              recipient_id = "test-harness-presigned"
+              workspace_id = "T02DYEB3A"   # Justice Digital
+              channel_id   = "C0CEGV299DJ" # integration-hub-test-alerts
+            }
+            teams = null
+          }
         }
         pickup = {
           recipient_id = "test-harness-presigned"
@@ -57,8 +85,6 @@ locals {
           authorised_groups = {
             azure-aws-sso-integration-hub = "1622e2b4-9011-7000-b2fc-87228b7308cd"
           }
-          slack_channel_id = "C0CEGV299DJ" # integration-hub-test-alerts
-          slack_team_id    = "T02DYEB3A"   # Justice Digital
         }
       }
     }

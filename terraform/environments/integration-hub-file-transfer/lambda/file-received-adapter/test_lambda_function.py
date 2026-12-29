@@ -31,18 +31,47 @@ class FakeIdempotencyConfig:
         self.options = kwargs
 
 
+class FakeIdempotencyItemNotFoundError(Exception):
+    pass
+
+
+LEGACY_IDEMPOTENCY_CACHE = {}
+
+
+class FakePersistenceLayer:
+    def __init__(self, **_kwargs):
+        self.configured_config = None
+        self.configured_prefix = None
+
+    def configure(self, config=None, key_prefix=None):
+        self.configured_config = config
+        self.configured_prefix = key_prefix
+
+    def get_record(self, data):
+        event_id = data.get("id")
+        if event_id not in LEGACY_IDEMPOTENCY_CACHE:
+            raise FakeIdempotencyItemNotFoundError(event_id)
+        return LEGACY_IDEMPOTENCY_CACHE[event_id]
+
+
 IDEMPOTENCY_CACHE = {}
 
 
 def fake_idempotent(**_kwargs):
     def decorator(function):
         def wrapped(event, context):
-            event_id = event.get("id")
-            if event_id in IDEMPOTENCY_CACHE:
-                return IDEMPOTENCY_CACHE[event_id]
+            detail = event.get("detail") or {}
+            bucket = (detail.get("bucket") or {}).get("name")
+            obj = detail.get("object") or {}
+            key = obj.get("key")
+            version_id = obj.get("version-id")
+            cache_key = (bucket, key, version_id) if (bucket and key and version_id) else None
+            if cache_key is not None and cache_key in IDEMPOTENCY_CACHE:
+                return IDEMPOTENCY_CACHE[cache_key]
 
             result = function(event, context)
-            IDEMPOTENCY_CACHE[event_id] = result
+            if cache_key is not None:
+                IDEMPOTENCY_CACHE[cache_key] = result
             return result
 
         return wrapped
@@ -54,20 +83,30 @@ class FileReceivedAdapterTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.events_client = MagicMock()
+        cls.dynamodb_client = MagicMock()
+        cls.s3_client = MagicMock()
         boto3 = MagicMock()
-        boto3.client.return_value = cls.events_client
+        boto3.client.side_effect = lambda service: {
+            "dynamodb": cls.dynamodb_client,
+            "events": cls.events_client,
+            "s3": cls.s3_client,
+        }[service]
 
         powertools = SimpleNamespace(Logger=FakeLogger)
         powertools_idempotency = SimpleNamespace(
-            DynamoDBPersistenceLayer=lambda **_kwargs: SimpleNamespace(),
+            DynamoDBPersistenceLayer=FakePersistenceLayer,
             IdempotencyConfig=FakeIdempotencyConfig,
             idempotent=fake_idempotent,
+        )
+        powertools_idempotency_exceptions = SimpleNamespace(
+            IdempotencyItemNotFoundError=FakeIdempotencyItemNotFoundError,
         )
         cls.modules_patch = patch.dict(
             sys.modules,
             {
                 "aws_lambda_powertools": powertools,
                 "aws_lambda_powertools.utilities.idempotency": powertools_idempotency,
+                "aws_lambda_powertools.utilities.idempotency.exceptions": powertools_idempotency_exceptions,
                 "boto3": boto3,
             },
         )
@@ -76,6 +115,7 @@ class FileReceivedAdapterTest(unittest.TestCase):
         os.environ["IDEMPOTENCY_EXPIRY_SECONDS"] = "2592000"
         os.environ["IDEMPOTENCY_TABLE"] = "file-transfer-idempotency"
         os.environ["INCOMING_BUCKET_NAME"] = INCOMING_BUCKET
+        os.environ["WORKFLOW_IDEMPOTENCY_TABLE"] = "workflow-idempotency"
         cls.adapter = importlib.import_module("lambda_function")
 
     @classmethod
@@ -84,7 +124,13 @@ class FileReceivedAdapterTest(unittest.TestCase):
 
     def setUp(self):
         IDEMPOTENCY_CACHE.clear()
+        LEGACY_IDEMPOTENCY_CACHE.clear()
         self.events_client.reset_mock()
+        self.dynamodb_client.reset_mock()
+        self.dynamodb_client.get_item.return_value = {}
+        self.s3_client.reset_mock()
+        self.s3_client.head_object.side_effect = None
+        self.s3_client.head_object.return_value = {"Metadata": {}}
         self.events_client.put_events.return_value = {
             "FailedEntryCount": 0,
             "Entries": [{"EventId": "canonical-event-id"}],
@@ -126,8 +172,43 @@ class FileReceivedAdapterTest(unittest.TestCase):
             f"{INCOMING_BUCKET}:example/report.csv:3Lg...",
         )
         self.assertEqual(detail["data"]["object"]["sizeBytes"], 4096)
+        self.assertEqual(detail["data"]["provenance"], {"ingressMethod": "s3"})
         self.assertEqual(entry["Time"], datetime(2026, 7, 10, 14, tzinfo=timezone.utc))
         self.assertEqual(result, {"eventId": "canonical-event-id"})
+
+    def test_populates_api_provenance_from_object_metadata(self):
+        self.s3_client.head_object.return_value = {
+            "Metadata": {
+                "transfer-ticket": "9a1b2c3d-4e5f-6789-abcd-ef0123456789",
+                "client-id": "products-poc",
+            }
+        }
+
+        self.adapter.lambda_handler(self.event, None)
+
+        self.s3_client.head_object.assert_called_once_with(
+            Bucket=INCOMING_BUCKET,
+            Key="example/report.csv",
+            VersionId="3Lg...",
+        )
+        entry = self.events_client.put_events.call_args.kwargs["Entries"][0]
+        detail = json.loads(entry["Detail"])
+        self.assertEqual(
+            detail["data"]["provenance"],
+            {
+                "ingressMethod": "api",
+                "transferTicket": "9a1b2c3d-4e5f-6789-abcd-ef0123456789",
+                "clientId": "products-poc",
+            },
+        )
+
+    def test_raises_when_head_object_fails(self):
+        self.s3_client.head_object.side_effect = RuntimeError("AccessDenied")
+
+        with self.assertRaisesRegex(RuntimeError, "AccessDenied"):
+            self.adapter.lambda_handler(self.event, None)
+
+        self.events_client.put_events.assert_not_called()
 
     def test_identical_event_reuses_stable_identifiers(self):
         first_result = self.adapter.lambda_handler(self.event, None)
@@ -147,8 +228,52 @@ class FileReceivedAdapterTest(unittest.TestCase):
             second_detail["metadata"]["correlationId"],
         )
 
-    def test_configures_source_event_id_as_required_idempotency_key(self):
-        self.assertEqual(self.adapter.idempotency_config.options["event_key_jmespath"], "id")
+    def test_duplicate_notification_with_new_event_id_skips_head_object_after_deletion(self):
+        first_result = self.adapter.lambda_handler(self.event, None)
+        self.s3_client.head_object.side_effect = RuntimeError("404 Not Found")
+        duplicate_event = dict(self.event, id="a-new-native-event-id")
+
+        second_result = self.adapter.lambda_handler(duplicate_event, None)
+
+        self.assertEqual(first_result, second_result)
+        self.s3_client.head_object.assert_called_once()
+        self.events_client.put_events.assert_called_once()
+
+    def test_reuses_completed_legacy_event_id_record_without_reading_s3(self):
+        LEGACY_IDEMPOTENCY_CACHE[self.event["id"]] = SimpleNamespace(
+            status="COMPLETED",
+            is_expired=False,
+            response_json_as_dict=lambda: {"eventId": "legacy-canonical-event-id"},
+        )
+        self.s3_client.head_object.side_effect = RuntimeError("404 Not Found")
+
+        result = self.adapter.lambda_handler(self.event, None)
+
+        self.assertEqual(result, {"eventId": "legacy-canonical-event-id"})
+        self.s3_client.head_object.assert_not_called()
+        self.events_client.put_events.assert_not_called()
+
+    def test_skips_head_object_and_publish_when_stage_already_completed(self):
+        self.dynamodb_client.get_item.return_value = {
+            "Item": {"status": {"S": "COMPLETED"}}
+        }
+        self.s3_client.head_object.side_effect = RuntimeError("404 Not Found")
+
+        result = self.adapter.lambda_handler(self.event, None)
+
+        self.assertEqual(result, {"eventId": None, "alreadyStaged": True})
+        self.s3_client.head_object.assert_not_called()
+        self.events_client.put_events.assert_not_called()
+
+    def test_configures_object_version_as_required_idempotency_key(self):
+        self.assertEqual(
+            self.adapter.idempotency_config.options["event_key_jmespath"],
+            '[detail.bucket.name, detail.object.key, detail.object."version-id"]',
+        )
+        self.assertEqual(
+            self.adapter.idempotency_config.options["payload_validation_jmespath"],
+            '[source, "detail-type", detail.bucket.name, detail.object.key, detail.object."version-id", detail.object.size]',
+        )
         self.assertTrue(
             self.adapter.idempotency_config.options["raise_on_no_idempotency_key"]
         )

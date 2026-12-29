@@ -423,8 +423,6 @@ def run():
             "versions.tf",
             "grafana-cloud-stack.tf",
             "grafana-cloud-pdc-accounts.tf",
-            "grafana-cloud-pdc-bootstrap.tf",
-            "grafana-cloud-pdc-enrolment.tf",
             "grafana-cloud-pdc-rotation.tf",
             "grafana-cloud-pdc-rotator.tf",
         ):

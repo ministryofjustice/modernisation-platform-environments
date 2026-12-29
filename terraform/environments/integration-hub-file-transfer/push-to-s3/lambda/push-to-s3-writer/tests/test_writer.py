@@ -29,6 +29,7 @@ from runtime import (
 )
 
 SECRET_PREFIX = "arn:aws:secretsmanager:eu-west-2:123456789012:secret:dispatch-"
+DESTINATION_ACCOUNT_ID = "210987654321"
 DESTINATION_BUCKET = "destination-bucket"
 DESTINATION_KEY_ARN = "arn:aws:kms:eu-west-2:123456789012:key/abcdef12-3456-7890-abcd-ef1234567890"
 ROLE_ARN = "arn:aws:iam::123456789012:role/file-delivery"
@@ -78,6 +79,8 @@ def environment(action_name="push-to-s3", *, reporter=False):
         "destination_prefix": "customer-path/",
         "kms_key_arn": DESTINATION_KEY_ARN,
     }
+    if action_name == "push-to-s3":
+        destination["destination_account_id"] = DESTINATION_ACCOUNT_ID
     action_key = "DELIVERY_ROLE_MAP" if action_name == "push-to-s3" else "MOVER_ROLE_MAP"
     values = {
         "ACTION_NAME": action_name,
@@ -107,6 +110,7 @@ def dispatch_secret(action_name="push-to-s3"):
         details = {
             "bucket_id": DESTINATION_BUCKET,
             "bucket_region": "eu-west-2",
+            "destination_account_id": DESTINATION_ACCOUNT_ID,
             "destination_prefix": "customer-path/",
             "kms_key_arn": DESTINATION_KEY_ARN,
         }
@@ -379,10 +383,13 @@ def test_writer_copies_exact_source_version_with_explicit_kms(monkeypatch):
     }
     assert copied["ServerSideEncryption"] == "aws:kms"
     assert copied["SSEKMSKeyId"] == DESTINATION_KEY_ARN
+    assert copied["ExpectedBucketOwner"] == DESTINATION_ACCOUNT_ID
     assert services.secrets.calls == [
         {"SecretId": SECRET_PREFIX + "AbCdE1", "VersionId": "immutable-secret-version"}
     ]
-    assert services.table.items[requested_event()["detail"]["data"]["actionExecutionId"]]["state"] == "SUCCEEDED"
+    stored = services.table.items[requested_event()["detail"]["data"]["actionExecutionId"]]
+    assert stored["state"] == "SUCCEEDED"
+    assert stored["destinationAccountId"] == DESTINATION_ACCOUNT_ID
 
 
 def test_copy_object_request_passes_botocore_parameter_validation():
@@ -400,6 +407,7 @@ def test_copy_object_request_passes_botocore_parameter_validation():
         "sizeBytes": 4096,
     }
     route = {
+        "destination_account_id": DESTINATION_ACCOUNT_ID,
         "destination_bucket": DESTINATION_BUCKET,
         "destination_key": "customer-path/nested folder/report #1.csv",
         "kms_key_arn": DESTINATION_KEY_ARN,
@@ -421,6 +429,7 @@ def test_copy_object_request_passes_botocore_parameter_validation():
         {
             "Bucket": route["destination_bucket"],
             "Key": route["destination_key"],
+            "ExpectedBucketOwner": DESTINATION_ACCOUNT_ID,
             "CopySource": expected_source,
             "MetadataDirective": "COPY",
             "TaggingDirective": "REPLACE",
@@ -735,6 +744,7 @@ def test_multipart_copy_aborts_when_deadline_reserve_stops_part_work(monkeypatch
         "sizeBytes": 11 * 1024 * 1024,
     }
     route = {
+        "destination_account_id": DESTINATION_ACCOUNT_ID,
         "destination_bucket": DESTINATION_BUCKET,
         "destination_key": "pickup/a.bin",
         "kms_key_arn": DESTINATION_KEY_ARN,
@@ -744,6 +754,8 @@ def test_multipart_copy_aborts_when_deadline_reserve_stops_part_work(monkeypatch
         copy_versioned_object(s3, source, route, "push-to-s3", NearDeadlineAfterMultipartStart())
 
     assert [operation for operation, _ in s3.calls][-1] == "abort_multipart_upload"
+    abort_params = s3.calls[-1][1]
+    assert abort_params["ExpectedBucketOwner"] == DESTINATION_ACCOUNT_ID
 
 
 def test_multipart_copy_preserves_source_metadata_without_copying_tags(monkeypatch):
@@ -767,6 +779,7 @@ def test_multipart_copy_preserves_source_metadata_without_copying_tags(monkeypat
         "sizeBytes": 11 * 1024 * 1024,
     }
     route = {
+        "destination_account_id": DESTINATION_ACCOUNT_ID,
         "destination_bucket": DESTINATION_BUCKET,
         "destination_key": "customer-path/nested folder/report #1.csv",
         "kms_key_arn": DESTINATION_KEY_ARN,
@@ -776,9 +789,13 @@ def test_multipart_copy_preserves_source_metadata_without_copying_tags(monkeypat
 
     create = next(params for operation, params in s3.calls if operation == "create_multipart_upload")
     parts = [params for operation, params in s3.calls if operation == "upload_part_copy"]
+    complete = next(params for operation, params in s3.calls if operation == "complete_multipart_upload")
     assert {key: create[key] for key in metadata} == metadata
     assert "Tagging" not in create
+    assert create["ExpectedBucketOwner"] == DESTINATION_ACCOUNT_ID
     assert all(part["CopySource"]["VersionId"] == "exact-source-version" for part in parts)
+    assert all(part["ExpectedBucketOwner"] == DESTINATION_ACCOUNT_ID for part in parts)
+    assert complete["ExpectedBucketOwner"] == DESTINATION_ACCOUNT_ID
 
 
 def test_single_copy_explicitly_preserves_metadata_but_not_tags(monkeypatch):
@@ -1157,3 +1174,167 @@ def test_completion_details_match_eventbridge_schema(status, monkeypatch):
     jsonschema.Draft4Validator(schema).validate(envelope)
     assert detail["metadata"]["causationId"] == action["event"]["id"]
     assert detail["metadata"]["idempotencyKey"] == f"action-complete:{item['id']}"
+
+
+@pytest.mark.parametrize(
+    "invalid_account_id",
+    [None, "", "12345678901", "1234567890123", "12345678901a", 210987654321, "210987654321\n"],
+)
+def test_route_rejects_invalid_destination_account_id(monkeypatch, invalid_account_id):
+    config = writer_config(monkeypatch)
+    if invalid_account_id is None:
+        config.destinations[SECRET_PREFIX].pop("destination_account_id", None)
+    else:
+        config.destinations[SECRET_PREFIX]["destination_account_id"] = invalid_account_id
+    action = extract_requested_action(requested_event(), config.action_name)
+
+    with pytest.raises(InvalidMessage, match="destination account ID"):
+        validate_route(action, config)
+
+
+@pytest.mark.parametrize("bad_secret_mode", ["missing", "mismatch"])
+def test_writer_rejects_missing_or_mismatched_destination_account_id_in_secret(
+    monkeypatch, bad_secret_mode
+):
+    config = writer_config(monkeypatch)
+    services = FakeServices()
+    secret = json.loads(dispatch_secret())
+    if bad_secret_mode == "missing":
+        secret["action"]["push_to_s3"].pop("destination_account_id")
+    else:
+        secret["action"]["push_to_s3"]["destination_account_id"] = "999999999999"
+    services.secrets.value = json.dumps(secret)
+
+    with pytest.raises(InvalidMessage, match="does not match the authorised destination"):
+        process_writer_record(record(), config, services, Context())
+
+    assert not services.table.items
+    assert not services.s3.calls
+
+
+def test_action_fingerprint_and_snapshot_bind_destination_account_id(monkeypatch):
+    config = writer_config(monkeypatch)
+    action, route, snapshot = make_snapshot(config)
+    original_fingerprint = action_fingerprint(action, route, config)
+
+    assert snapshot["destinationAccountId"] == DESTINATION_ACCOUNT_ID
+
+    modified_route = dict(route, destination_account_id="999999999999")
+    assert action_fingerprint(action, modified_route, config) != original_fingerprint
+
+
+def test_multipart_copy_requests_pass_botocore_parameter_validation_with_expected_bucket_owner(
+    monkeypatch,
+):
+    monkeypatch.setattr(copy_module, "MAX_COPY_OBJECT_BYTES", 1)
+    monkeypatch.setattr(copy_module, "MULTIPART_PART_BYTES", 5 * 1024 * 1024)
+    s3 = boto3.client(
+        "s3",
+        region_name="eu-west-2",
+        aws_access_key_id="dummy",
+        aws_secret_access_key="dummy",
+        aws_session_token="dummy",
+    )
+    size = 6 * 1024 * 1024
+    source = {
+        "bucket": "clean-bucket",
+        "key": "identity/large.bin",
+        "versionId": "source-version-1",
+        "sizeBytes": size,
+    }
+    route = {
+        "destination_account_id": DESTINATION_ACCOUNT_ID,
+        "destination_bucket": DESTINATION_BUCKET,
+        "destination_key": "customer-path/large.bin",
+        "kms_key_arn": DESTINATION_KEY_ARN,
+    }
+    expected_source = {
+        "Bucket": source["bucket"],
+        "Key": source["key"],
+        "VersionId": source["versionId"],
+    }
+    stubber = Stubber(s3)
+    stubber.add_response(
+        "head_object",
+        {"ContentLength": size},
+        {"Bucket": source["bucket"], "Key": source["key"], "VersionId": source["versionId"]},
+    )
+    stubber.add_response(
+        "create_multipart_upload",
+        {"UploadId": "upload-1"},
+        {
+            "Bucket": route["destination_bucket"],
+            "Key": route["destination_key"],
+            "ExpectedBucketOwner": DESTINATION_ACCOUNT_ID,
+            "ServerSideEncryption": "aws:kms",
+            "SSEKMSKeyId": route["kms_key_arn"],
+        },
+    )
+    stubber.add_response(
+        "upload_part_copy",
+        {"CopyPartResult": {"ETag": '"etag-1"'}},
+        {
+            "Bucket": route["destination_bucket"],
+            "Key": route["destination_key"],
+            "ExpectedBucketOwner": DESTINATION_ACCOUNT_ID,
+            "UploadId": "upload-1",
+            "PartNumber": 1,
+            "CopySource": expected_source,
+            "CopySourceRange": f"bytes=0-{5 * 1024 * 1024 - 1}",
+        },
+    )
+    stubber.add_response(
+        "upload_part_copy",
+        {"CopyPartResult": {"ETag": '"etag-2"'}},
+        {
+            "Bucket": route["destination_bucket"],
+            "Key": route["destination_key"],
+            "ExpectedBucketOwner": DESTINATION_ACCOUNT_ID,
+            "UploadId": "upload-1",
+            "PartNumber": 2,
+            "CopySource": expected_source,
+            "CopySourceRange": f"bytes={5 * 1024 * 1024}-{size - 1}",
+        },
+    )
+    stubber.add_response(
+        "complete_multipart_upload",
+        {"VersionId": "multipart-version"},
+        {
+            "Bucket": route["destination_bucket"],
+            "Key": route["destination_key"],
+            "ExpectedBucketOwner": DESTINATION_ACCOUNT_ID,
+            "UploadId": "upload-1",
+            "MultipartUpload": {
+                "Parts": [
+                    {"PartNumber": 1, "ETag": '"etag-1"'},
+                    {"PartNumber": 2, "ETag": '"etag-2"'},
+                ]
+            },
+        },
+    )
+
+    with stubber:
+        assert copy_versioned_object(s3, source, route, "push-to-s3", Context()) == (
+            "multipart-version",
+            size,
+        )
+
+
+def test_copy_rejects_missing_destination_account_id_for_push_to_s3():
+    s3 = FakeS3()
+    source = {
+        "bucket": "clean-bucket",
+        "key": "identity/file.csv",
+        "versionId": "source-version-1",
+        "sizeBytes": 4096,
+    }
+    route = {
+        "destination_bucket": DESTINATION_BUCKET,
+        "destination_key": "customer-path/file.csv",
+        "kms_key_arn": DESTINATION_KEY_ARN,
+    }
+
+    with pytest.raises(InvalidMessage, match="destination account ID"):
+        copy_versioned_object(s3, source, route, "push-to-s3", Context())
+
+    assert not s3.calls

@@ -232,9 +232,10 @@ resource "aws_lb_listener_rule" "tribunals_lb_rule" {
 }
 
 # Maintenance page - uncomment whenever a maintenance page is needed.
-# Most recently used for RST-cve-2026-105519's production OS patch
-# catch-up window (2026-12-11), disabled again once production was
-# confirmed patched and all ECS services healthy.
+# Most recently used for the RST-8968 Windows Server 2022 cutover
+# (tribunals-shared instance) production change window - cutover
+# confirmed healthy (20/20 services, 29/29 target groups), maintenance
+# window closed.
 # resource "aws_lb_listener_rule" "maintenance_page" {
 #   count        = local.is-production ? 1 : 0
 #   listener_arn = aws_lb_listener.tribunals_lb.arn
@@ -250,11 +251,10 @@ resource "aws_lb_listener_rule" "tribunals_lb_rule" {
 # <head>
 #     <meta charset="UTF-8">
 #     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-#     <title>Maintenance - We'll be back soon</title>
+#     <title>HMCTS Tribunals System Maintenance</title>
 # </head>
 # <body style="font-family:Arial,sans-serif;text-align:center;padding:40px;max-width:600px;margin:0 auto">
 #     <div style="background:#fff;padding:20px;border-radius:10px">
-#         <h1>We'll be back soon!</h1>
 #         <p>We are currently performing scheduled maintenance to improve our services. We apologize for any inconvenience.</p>
 #         <p>Please check back shortly. Thank you for your patience.</p>
 #     </div>

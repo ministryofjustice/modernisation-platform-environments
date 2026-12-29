@@ -47,7 +47,7 @@ locals {
         "get_cloudwatch_metrics",
         "invoke_ses",
         "get_data_s3",
-        "get_ssm_parameter"        
+        "get_ssm_parameter"
       ]
       prod_policies = [
         "ec2_permissions"

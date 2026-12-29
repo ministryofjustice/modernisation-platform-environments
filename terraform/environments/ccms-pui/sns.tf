@@ -45,6 +45,30 @@ data "aws_iam_policy_document" "cloudwatch_alerting_sns" {
       ]
     }
   }
+
+  dynamic "statement" {
+    for_each = aws_cloudwatch_event_rule.inspector_findings
+
+    content {
+      sid    = "InspectorEventsAllowPublishSnsTopic"
+      effect = "Allow"
+      actions = [
+        "sns:Publish",
+      ]
+      resources = [
+        aws_sns_topic.cloudwatch_alerts.arn
+      ]
+      principals {
+        type        = "Service"
+        identifiers = ["events.amazonaws.com"]
+      }
+      condition {
+        test     = "ArnEquals"
+        variable = "aws:SourceArn"
+        values   = [statement.value.arn]
+      }
+    }
+  }
 }
 
 resource "aws_sns_topic_policy" "alert_default" {

@@ -86,3 +86,41 @@ module "kms_cloudwatch_logs" {
 
   tags = local.tags
 }
+
+module "kms_transfer_status" {
+  #checkov:skip=CKV_TF_1:Module registry does not support commit hashes for pinned versions
+  source  = "terraform-aws-modules/kms/aws"
+  version = "4.2.0"
+
+  aliases                 = ["integration-hub-api/transfer-status/${local.component_name}"]
+  description             = "KMS CMK for Integration Hub File Transfer API status table and DLQ encryption"
+  enable_default_policy   = true
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+  key_usage               = "ENCRYPT_DECRYPT"
+  is_enabled              = true
+
+  key_administrators = ["arn:aws:iam::${local.account_id}:root"]
+
+  key_statements = [
+    {
+      sid = "AllowEventBridgeDLQEncryption"
+      actions = [
+        "kms:Decrypt",
+        "kms:GenerateDataKey*",
+      ]
+      resources = ["*"]
+      principals = [{
+        type        = "Service"
+        identifiers = ["events.amazonaws.com"]
+      }]
+      condition = [{
+        test     = "StringEquals"
+        variable = "aws:SourceAccount"
+        values   = [local.account_id]
+      }]
+    }
+  ]
+
+  tags = local.tags
+}

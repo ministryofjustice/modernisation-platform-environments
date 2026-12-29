@@ -43,13 +43,30 @@ output "multipart_uploads_table_name" {
   value       = module.dynamodb_multipart_uploads.dynamodb_table_id
 }
 
+output "transfer_status_table_name" {
+  description = "DynamoDB table containing projected file transfer status records"
+  value       = module.dynamodb_transfer_status.dynamodb_table_id
+}
+
 output "lambda_function_names" {
   description = "Lambda function names for the app-owned deployment workflow"
   value = {
-    api_docs      = module.lambda_api_docs.lambda_function_name
-    authorizer    = module.lambda_api_authorizer.lambda_function_name
-    upload_ticket = module.lambda_upload_ticket.lambda_function_name
+    api_docs         = module.lambda_api_docs.lambda_function_name
+    authorizer       = module.lambda_api_authorizer.lambda_function_name
+    status_projector = module.lambda_status_projector.lambda_function_name
+    transfer_status  = module.lambda_transfer_status.lambda_function_name
+    upload_ticket    = module.lambda_upload_ticket.lambda_function_name
   }
+}
+
+output "status_event_bus_arn" {
+  description = "EventBridge bus ARN receiving cross-account MFT lifecycle events for status projection"
+  value       = module.eventbridge_status_bus.eventbridge_bus_arn
+}
+
+output "status_projector_dlq_arn" {
+  description = "SQS dead-letter queue ARN for failed transfer status projection events"
+  value       = module.sqs_status_projector_dlq.queue_arn
 }
 
 output "app_deploy_role_arn" {
