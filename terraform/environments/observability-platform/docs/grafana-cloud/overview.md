@@ -123,15 +123,15 @@ The repository is not a complete inventory of hosted resources.
 | Cloud-provisioned Loki and any other Loki UID except `cp3-logs` | Admin-only for users. Existing non-Admin users lose access to these UIDs. |
 | `grafanacloud-traces` and every other Tempo UID | Admin-only for users: CP3 traces share the stack's Tempo tenant. Existing non-Admin users lose access to these UIDs. The plan requires the read-only `grafanacloud-traces` source. |
 | `grafanacloud-prom` and any customer Mimir aliases except `cp3-metrics` | Admin-only for users. The authenticated `prometheus_user_id` identifies customer sources regardless of URL. The read-only default uses a London internal NLB rather than the public `prometheus_remote_endpoint`. Record URLs as evidence, not as customer identity. Plan addresses enumerate protected UIDs. |
-| `grafanacloud-usage` | Separate Cloud usage metrics. The [PDC rotator](pdc-token-rotation.md#manual-credentials-after-apply) needs its existing Query grant for `grafanacloud_grafana_pdc_connected_agents`. Do not manage its permissions here. Require the read-only Cloud UID and name, Grafana Cloud HTTPS endpoint, basic auth and a distinct numeric tenant. |
+| `grafanacloud-usage` | Separate Cloud usage metrics for [PDC connectivity checks](pdc-token-rotation.md#verify-each-network). Retire only the old rotator's Query grant. Require the read-only Cloud UID and name, Grafana Cloud HTTPS endpoint, basic auth and a distinct numeric tenant. |
 | `grafanacloud-ml-metrics` | The editable (`readOnly=false`) forecasting proxy uses the regional `/machine-learning/predict` endpoint and stack ID, not the customer Mimir tenant. Preserve grants only for the verified UID, name, flag, proxy, endpoint and identity. A confirmed customer alias is restricted even with this UID. |
 | `<account>-amp` and Amazon Managed Grafana | The `grafana-amazonprometheus-datasource` plugin uses AWS workspaces, not customer Mimir. AMG dashboards are on a separate stack. Both are unchanged. |
 
 `Unclassified Prometheus source` blocks the plan. Verify identities using
 the source details, not a name alone. A missing, ambiguous or differently
 formatted usage tenant, a repointed PDC source or an unknown non-customer backend
-requires review, not a blanket exception. Confirm the PDC service account
-can still query usage and that the usage source cannot return CP3 canaries.
+requires review, not a blanket exception. Confirm OP operators can query
+usage and that the usage source cannot return CP3 canaries.
 
 **Grafana-managed apps bypass team LBAC.** Ten app service accounts have
 fixed roles that can query CP3 and Admin-only sources without team filtering.
@@ -298,7 +298,8 @@ tenant_configuration = {
     aws_accounts = {
       "team-a-development" = {}
       "team-a-production" = {
-        pdc_enabled         = true # also set grafana_cloud.pdc_agent.enabled in the tenant module
+        pdc_enabled         = true # issue the token before enabling the tenant agent
+        pdc_agent_deployed  = false # change to true once ECS and the restarter role exist
         shared_with_tenants = ["team-b"]
         cloudwatch          = { custom_namespaces = ["ECS/ContainerInsights", "CWAgent"] }
         xray                = { enabled = true }
@@ -314,7 +315,8 @@ tenant_configuration = {
 
 | Account setting | Default | Effect |
 | --- | --- | --- |
-| `pdc_enabled` | `false` | Opt in to a PDC network and token for the account, for private data sources. Must match the tenant module's `grafana_cloud.pdc_agent.enabled` |
+| `pdc_enabled` | `false` | Opt in to a PDC network and signing token for private data sources |
+| `pdc_agent_deployed` | `false` | Enable rolling refresh for the tenant's deployed ECS service. Requires `pdc_enabled` |
 | `shared_with_tenants` | `[]` | Other tenants whose teams can also query the account's data sources |
 | `cloudwatch.enabled` | `true` | `<account>-cloudwatch` data source |
 | `cloudwatch.custom_namespaces` | `[]` | Custom metric namespaces, one per item |
@@ -329,12 +331,11 @@ or if the workspace ID or region is malformed.
 ## Private Data Source Connect (PDC)
 
 `grafana-cloud-pdc-accounts.tf` creates, for each AWS account in
-`grafana-cloud-tenant-environment-configurations.tf` with `pdc_enabled = true`
-(opt-in, matching the tenant module's `grafana_cloud.pdc_agent.enabled`):
+`grafana-cloud-tenant-environment-configurations.tf` with `pdc_enabled = true`:
 
 - a PDC network named `<stack slug>-<account name>`
 - a customer managed KMS key, aliased `alias/grafana-cloud-pdc-<account name>`
-- a `grafana-cloud/pdc/<account ID>` secret; Terraform owns the metadata, not the token value
+- a `grafana-cloud/pdc/<account ID>` secret for the raw PDC signing token
 
 Networks are per account, not per tenant. PDC load-balances across every agent in
 a network, so every agent must reach the same targets, and a tenant's accounts
@@ -345,8 +346,7 @@ derives the secret ARN from this account's ID and the tenant account ID, so the
 secret name must not change. The secret and KMS key policies allow only that
 account's `grafana-pdc-agent-execution` role to read the token. The tenant module
 also gives that role an identity policy allowing `secretsmanager:GetSecretValue`
-on the secret and `kms:Decrypt` on the key. Restart the agent service after the
-token changes, because ECS reads the secret at task start.
+on the secret and `kms:Decrypt` on the key. ECS reads it only at task start.
 
 The `grafana_cloud_pdc_accounts` output gives each account's ID, PDC network ID
 and token secret ARN, keyed by account name.
@@ -354,20 +354,24 @@ and token secret ARN, keyed by account name.
 PDC agents are not deployed from this environment. The tenant module provides them,
 together with the networking for each shared VPC.
 
-Every PDC opt-in follows the same sequence: the central apply invokes the rotator
-to issue the first `AWSCURRENT` token; the tenant starts its agents; an hourly
-readiness check enrols the secret in native 30-day rotation only when stable ECS
-agents are connected to that account's Grafana network. No team member supplies
-a token, and Terraform does not own the rotation schedule. See the
-[PDC token rotation runbook](pdc-token-rotation.md) for
-[onboarding a new account](pdc-token-rotation.md#first-issuance-for-a-new-opt-in),
-[moving older 90-day schedules to 30 days](pdc-token-rotation.md#move-existing-schedules-to-30-days)
-and the [retired development accounts](pdc-token-rotation.md#retired-accounts).
+`grafana-cloud-pdc-rotation.tf` issues a 60-day token on the existing signing
+policy. The first normal apply planned in the last 30 days publishes a new
+raw `AWSCURRENT` version and leaves the old token valid until expiry. **No
+apply means no renewal.** OP accepts the same Terraform state exposure as
+for [CP3](#cp3-credentials), including possible member-account CI access.
+The write-only Secrets Manager argument avoids a second copy in state.
+
+After [first issuance](pdc-token-rotation.md#first-issuance-for-a-new-opt-in),
+deploy the tenant service and set `pdc_agent_deployed = true`. A version change
+then triggers a rolling ECS deployment through the existing tenant restarter
+role. The helper cannot issue or read tokens. OP must verify connectivity;
+there is no Lambda, enrolment timer or automated Grafana rollback.
 
 Development's PDC accounts are Sprinkler, Cooker and Cloud Platform development.
 Cloud Platform preproduction, nonlive and live, and all eight Container Platform
-accounts, use the production stack; see the
-[rollout order](pdc-token-rotation.md#new-environment-rollout).
+accounts, use the production stack. Before migration, follow the
+[handoff](pdc-token-rotation.md#first-handoff) and check the
+[retired development accounts](pdc-token-rotation.md#retired-accounts).
 
 Grafana Cloud management API calls, browser access and alert notifications
 go over public HTTPS.

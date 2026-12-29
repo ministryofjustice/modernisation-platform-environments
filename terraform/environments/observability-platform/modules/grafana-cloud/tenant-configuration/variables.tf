@@ -8,6 +8,8 @@ variable "tenants" {
       # Opt in, for accounts with private data sources. Must match the tenant module's
       # grafana_cloud.pdc_agent.enabled in the account.
       pdc_enabled = optional(bool, false)
+      # The tenant deploys its ECS service and restarter role after first issuance.
+      pdc_agent_deployed = optional(bool, false)
       # Other tenants whose teams can also query the account's data
       shared_with_tenants = optional(list(string), [])
       cloudwatch = optional(object({
@@ -25,6 +27,15 @@ variable "tenants" {
       }))
     })), {})
   }))
+
+  validation {
+    condition = alltrue(flatten([
+      for tenant in values(var.tenants) : [
+        for account in values(tenant.aws_accounts) : !account.pdc_agent_deployed || account.pdc_enabled
+      ]
+    ]))
+    error_message = "An account with a deployed PDC agent must have pdc_enabled = true."
+  }
 
   validation {
     condition = (

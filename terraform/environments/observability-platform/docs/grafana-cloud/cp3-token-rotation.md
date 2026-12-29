@@ -35,8 +35,10 @@ production. Allow time for verification and the pilot rollout before expiry.
    both editable UIDs, LBAC, proxy URLs and users. Record the writer's
    `AWSCURRENT` version ID and tags in OP production (`eu-west-2`). Resolve
    any unfinished `ALLOY_BOOTSTRAP` stage or concurrent changes first.
-4. Expect **4 additions** (three rotating tokens and one secret version),
-   **2 in-place** sensitive password updates and **0 destroys**. Terraform
+4. Complete the [PDC handoff](pdc-token-rotation.md#first-handoff) before
+   the combined rollout. For **CP3 only**, expect **4 additions** (three
+   rotating tokens and one secret version), **2 in-place** sensitive password
+   updates and **no CP3 deletions**. PDC retires its old runtime. Terraform
    forgets three `terraform_data` markers without invoking the helper.
    Stop if a source, policy, grant, KMS key or secret container would change
    unexpectedly. Do not import one-time tokens, remove state manually or

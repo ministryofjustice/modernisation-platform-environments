@@ -3,12 +3,9 @@ locals {
   gc_cp3_api          = "${trimsuffix(grafana_cloud_stack.observability_platform.url, "/")}/api"
   gc_cp3_headers      = sensitive({ Authorization = "Bearer ${grafana_cloud_stack_service_account_token.terraform.key}" })
   gc_cp3_ml_uid       = "grafanacloud-ml-metrics"
+  gc_cp3_usage_uid    = "grafanacloud-usage"
   gc_cp3_cloud_traces = "grafanacloud-traces"
   gc_cp3_mimir_user   = tostring(grafana_cloud_stack.observability_platform.prometheus_user_id)
-
-  # Rotate on the first normal apply in the last 30 days of a 60-day lifetime.
-  gc_cp3_token_lifetime  = "1440h"
-  gc_cp3_rotation_window = "720h"
 
   # Match the explicit CP inventory, not an arbitrary cluster with a similar name.
   gc_cp3_clusters = sort(distinct(flatten([
@@ -105,9 +102,9 @@ data "http" "gc_cp3_inventory" {
     }
     postcondition {
       condition = anytrue([
-        for source in jsondecode(self.response_body) : source.uid == local.gc_pdc_usage_datasource_uid && source.type == "prometheus" && source.readOnly
+        for source in jsondecode(self.response_body) : source.uid == local.gc_cp3_usage_uid && source.type == "prometheus" && source.readOnly
       ])
-      error_message = "Cannot verify the Cloud usage source required for PDC rotation."
+      error_message = "Cannot verify the Cloud usage source used to monitor PDC connectivity."
     }
     postcondition {
       condition = anytrue([
@@ -156,11 +153,11 @@ data "http" "gc_cp3_prometheus" {
         for source in [jsondecode(self.response_body)] :
         source.uid == each.key && source.type == "prometheus" && source.basicAuth && (
           tostring(source.basicAuthUser) == local.gc_cp3_mimir_user ?
-          # The PDC grant would conflict with authoritative permissions. Stop if usage is repointed.
-          each.key != local.gc_pdc_usage_datasource_uid :
+          # Never allow the usage source to become an alternative customer Mimir read path.
+          each.key != local.gc_cp3_usage_uid :
           source.name == each.key && source.url == each.value.url && (
             (
-              each.key == local.gc_pdc_usage_datasource_uid && source.readOnly &&
+              each.key == local.gc_cp3_usage_uid && source.readOnly &&
               can(regex("^https://[a-z0-9-]+[.]grafana[.]net/api/prom/?$", source.url)) &&
               can(regex("^[1-9][0-9]*$", source.basicAuthUser))
               ) || (

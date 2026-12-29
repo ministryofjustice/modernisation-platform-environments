@@ -45,7 +45,8 @@ If rotation fails, follow
 | `grafana-cloud-cp3-access.tf` | Production GitHub team sync and label-based access control (LBAC) on `cp3-logs` and `cp3-metrics`. All Tempo sources are Admin-only for users. Review [source dependencies](docs/grafana-cloud/overview.md#before-approving-production-access-changes) before approval. |
 | `grafana-cloud-cp3-readers.tf` | Rotating Loki and Mimir reader tokens and password checks. Follow the [pre-collection checks](docs/grafana-cloud/overview.md#pre-collection-access-checks) before enabling either signal. |
 | `grafana-cloud-git-sync.tf` | Git Sync of dashboards. |
-| `grafana-cloud-pdc-*.tf` | Private Data Source Connect networks, token rotation and the rotator Lambda. |
+| `grafana-cloud-pdc-*.tf` | Private Data Source Connect networks, guarded migration, signing tokens and rolling agent refresh. |
+| `grafana-cloud-token-rotation.tf` | Common 60-day lifetime and 30-day renewal window for CP3 and PDC. |
 
 Documentation:
 
@@ -55,7 +56,8 @@ Documentation:
 - [CP3 token rotation runbook](docs/grafana-cloud/cp3-token-rotation.md):
   first cutover, manual workflow fallback, Alloy pod recreation and rollback.
 - [PDC token rotation runbook](docs/grafana-cloud/pdc-token-rotation.md):
-  onboarding, monitoring, failure and rollback.
+  **required before the first plan**: freeze enrolment, reconcile the journal
+  and disable external schedules. Also covers onboarding, monitoring and rollback.
 
 ## Other resources
 
@@ -69,8 +71,8 @@ Documentation:
 - `contrib/`: operational scripts:
   - `delete-contact-point.sh`: removes an AMG contact point from the
     notification policy tree, then deletes it.
-  - `bootstrap-pdc-secret.py`: the PDC first-token bootstrap.
-  - `check-pdc-readiness.sh`: read-only PDC readiness checks.
+  - `refresh-pdc-agents.py`: ECS rolling refresh and deployment checks only.
+    Terraform issues and publishes tokens; the helper never receives them.
 
 Identity Centre groups are resolved by display name using `ListGroups`, as the
 read-only SSO role does not permit the alternative `GetGroupId` lookup.
@@ -92,8 +94,10 @@ for module in modules/grafana-cloud/{account-ownership,aws-account-data-sources,
 done
 ```
 
-The same workflow plans both environments on pull requests and applies them
-from `main`.
+The same workflow plans both environments on pull requests. A branch can
+apply development after approval; production applies from `main`. Tests use
+disposable local state and mocks. The PDC tests also use real provider diffs
+and a loopback Secrets Manager endpoint, not AWS or Grafana accounts.
 
 ### Local CP3 rotation and access checks
 

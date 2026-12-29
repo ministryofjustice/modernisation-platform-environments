@@ -5,8 +5,8 @@ resource "grafana_cloud_access_policy_rotating_token" "cp3_read" {
   access_policy_id      = grafana_cloud_access_policy.cp3_read[each.key].policy_id
   region                = grafana_cloud_access_policy.cp3_read[each.key].region
   name_prefix           = grafana_cloud_access_policy.cp3_read[each.key].name
-  expire_after          = local.gc_cp3_token_lifetime
-  early_rotation_window = local.gc_cp3_rotation_window
+  expire_after          = local.gc_token_lifetime
+  early_rotation_window = local.gc_rotation_window
   delete_on_destroy     = false
 }
 

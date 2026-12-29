@@ -24,6 +24,7 @@ run "defaults_and_sharing" {
   assert {
     condition = (
       !output.accounts["account-a"].pdc_enabled &&
+      !output.accounts["account-a"].pdc_agent_deployed &&
       output.accounts["account-a"].cloudwatch.enabled &&
       !output.accounts["account-a"].xray.enabled &&
       output.accounts["account-a"].amazon_prometheus == null
@@ -52,6 +53,18 @@ run "defaults_and_sharing" {
     )
     error_message = "query_accounts should list a tenant's own accounts and those shared with it."
   }
+}
+
+run "agent_without_network" {
+  command = plan
+
+  variables {
+    tenants = {
+      "team-a" = { aws_accounts = { "account-a" = { pdc_agent_deployed = true } } }
+    }
+  }
+
+  expect_failures = [var.tenants]
 }
 
 run "account_in_two_tenants" {

@@ -7,7 +7,8 @@
 # `shared_with_tenants` lets other tenants' teams query it too. The defaults are:
 #
 #   "<account name>" = {
-#     pdc_enabled         = false # opt in; must match the tenant module's grafana_cloud.pdc_agent.enabled
+#     pdc_enabled         = false # provision the network and signing token first
+#     pdc_agent_deployed  = false # enable automatic refresh once the tenant service exists
 #     shared_with_tenants = []
 #     cloudwatch          = { enabled = true, custom_namespaces = [] }
 #     xray                = { enabled = false }
@@ -19,17 +20,12 @@
 # Set `pdc_enabled = true` only for accounts with private data sources to query, which gives them a
 # PDC network (grafana-cloud-pdc-accounts.tf). AWS data sources use the account's `grafana-cloud`
 # role, created by the tenant module.
+# The deployed flags reflect the tenant configurations. Verify actual services against
+# docs/grafana-cloud/pdc-token-rotation.md before attesting to the first handoff.
 locals {
   environment_configuration_gc = local.environment_configurations_gc[local.environment]
   environment_configurations_gc = {
     development = {
-      pdc_token_rotator = {
-        image_digest      = "sha256:e5f367b6af986020ff291b095f7ef0a44f56c7c7acd241fbaaae9484c81884c2" # v0.1.0-alpha.6
-        bootstrap_enabled = true
-      }
-      pdc_failure_alerts = {
-        slack_channel_id = "C06ALD6LX55"
-      }
       tenant_configuration = {
         "observability-platform" = {
           github_team = "observability-platform"
@@ -41,11 +37,13 @@ locals {
             }
             # Modernisation Platform sandbox accounts, used to test the tenant module and its PDC agent.
             "sprinkler-development" = {
-              pdc_enabled = true
-              xray        = { enabled = true }
+              pdc_enabled        = true
+              pdc_agent_deployed = true
+              xray               = { enabled = true }
             }
             "cooker-development" = {
-              pdc_enabled = true
+              pdc_enabled        = true
+              pdc_agent_deployed = true
             }
           }
         }
@@ -53,64 +51,62 @@ locals {
         # The cloud-platform team already has query access via grafana-cloud-sso.tf.
         "cloud-platform" = {
           aws_accounts = {
-            "cloud-platform-development" = { pdc_enabled = true }
+            "cloud-platform-development" = { pdc_enabled = true, pdc_agent_deployed = true }
           }
         }
       }
     }
     production = {
-      pdc_token_rotator = {
-        image_digest      = "sha256:e5f367b6af986020ff291b095f7ef0a44f56c7c7acd241fbaaae9484c81884c2" # v0.1.0-alpha.6
-        bootstrap_enabled = true
-      }
-      pdc_failure_alerts = {
-        slack_channel_id = "C06RA6C52TW"
-      }
       tenant_configuration = {
-        # The Cloud Platform and Container Platform accounts that use the production Grafana Cloud
-        # stack. Each is bootstrapped centrally before its tenant module enables the PDC agent. The
-        # cloud-platform team already has query access through grafana-cloud-sso.tf,
-        # which maps container-platform-* accounts to it. Apply only after both rotator credentials
-        # have been uploaded (docs/grafana-cloud/pdc-token-rotation.md).
+        # The cloud-platform team already has query access through grafana-cloud-sso.tf,
+        # which maps container-platform-* accounts to it.
         "cloud-platform" = {
           aws_accounts = {
-            "cloud-platform-preproduction" = { pdc_enabled = true }
-            "cloud-platform-nonlive"       = { pdc_enabled = true }
-            "cloud-platform-live"          = { pdc_enabled = true }
+            "cloud-platform-preproduction" = { pdc_enabled = true, pdc_agent_deployed = true }
+            "cloud-platform-nonlive"       = { pdc_enabled = true, pdc_agent_deployed = true }
+            "cloud-platform-live"          = { pdc_enabled = true, pdc_agent_deployed = true }
             # Each container-platform account gets an "<account>-amp" data source once CP3 has created
             # its Amazon Managed Service for Prometheus workspace; until then lookup returns null and
             # there is no data source. See gc_cloud_platform_amp below.
             "container-platform-octo-nonlive" = {
-              pdc_enabled       = true
-              amazon_prometheus = lookup(local.gc_cloud_platform_amp, "container-platform-octo-nonlive", null)
+              pdc_agent_deployed = true
+              pdc_enabled        = true
+              amazon_prometheus  = lookup(local.gc_cloud_platform_amp, "container-platform-octo-nonlive", null)
             }
             "container-platform-octo-live" = {
-              pdc_enabled       = true
-              amazon_prometheus = lookup(local.gc_cloud_platform_amp, "container-platform-octo-live", null)
+              pdc_agent_deployed = true
+              pdc_enabled        = true
+              amazon_prometheus  = lookup(local.gc_cloud_platform_amp, "container-platform-octo-live", null)
             }
             "container-platform-laa-nonlive" = {
-              pdc_enabled       = true
-              amazon_prometheus = lookup(local.gc_cloud_platform_amp, "container-platform-laa-nonlive", null)
+              pdc_agent_deployed = true
+              pdc_enabled        = true
+              amazon_prometheus  = lookup(local.gc_cloud_platform_amp, "container-platform-laa-nonlive", null)
             }
             "container-platform-laa-live" = {
-              pdc_enabled       = true
-              amazon_prometheus = lookup(local.gc_cloud_platform_amp, "container-platform-laa-live", null)
+              pdc_agent_deployed = true
+              pdc_enabled        = true
+              amazon_prometheus  = lookup(local.gc_cloud_platform_amp, "container-platform-laa-live", null)
             }
             "container-platform-hmpps-nonlive" = {
-              pdc_enabled       = true
-              amazon_prometheus = lookup(local.gc_cloud_platform_amp, "container-platform-hmpps-nonlive", null)
+              pdc_agent_deployed = true
+              pdc_enabled        = true
+              amazon_prometheus  = lookup(local.gc_cloud_platform_amp, "container-platform-hmpps-nonlive", null)
             }
             "container-platform-hmpps-live" = {
-              pdc_enabled       = true
-              amazon_prometheus = lookup(local.gc_cloud_platform_amp, "container-platform-hmpps-live", null)
+              pdc_agent_deployed = true
+              pdc_enabled        = true
+              amazon_prometheus  = lookup(local.gc_cloud_platform_amp, "container-platform-hmpps-live", null)
             }
             "container-platform-cd-nonlive" = {
-              pdc_enabled       = true
-              amazon_prometheus = lookup(local.gc_cloud_platform_amp, "container-platform-cd-nonlive", null)
+              pdc_agent_deployed = true
+              pdc_enabled        = true
+              amazon_prometheus  = lookup(local.gc_cloud_platform_amp, "container-platform-cd-nonlive", null)
             }
             "container-platform-cd-live" = {
-              pdc_enabled       = true
-              amazon_prometheus = lookup(local.gc_cloud_platform_amp, "container-platform-cd-live", null)
+              pdc_agent_deployed = true
+              pdc_enabled        = true
+              amazon_prometheus  = lookup(local.gc_cloud_platform_amp, "container-platform-cd-live", null)
             }
           }
         }

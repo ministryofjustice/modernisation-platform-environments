@@ -80,9 +80,8 @@ def fixture(directory):
     cp3 = cp3.replace("grafana_cloud_stack_service_account_token.terraform.key", "local.stack.key")
     cp3 = cp3.replace("data.aws_caller_identity.current.account_id", '"000000000001"')
     cp3 = cp3.replace("data.aws_region.current.region", '"eu-west-2"')
-    pdc = (ROOT / "grafana-cloud-pdc-rotator.tf").read_text()
-    usage = re.search(r"gc_pdc_usage_datasource_uid\s*=.*", pdc)[0]
-    (directory / "main.tf").write_text(sso + tenants + cp3 + "\nlocals {\n  " + usage + "\n}\n" + """
+    rotation = (ROOT / "grafana-cloud-token-rotation.tf").read_text()
+    (directory / "main.tf").write_text(sso + tenants + cp3 + rotation + """
 variable "environment" { default = "production" }
 locals {
   environment = var.environment

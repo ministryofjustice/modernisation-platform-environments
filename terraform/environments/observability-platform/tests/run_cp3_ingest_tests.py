@@ -39,11 +39,10 @@ def fixture(directory, port):
     config = config.replace("grafana_cloud_access_policy.cp3_ingest[0]", "local.writer")
     config = config.replace("grafana_cloud_access_policy.cp3_read[each.key]", "local.readers[each.key]")
     config = config.replace("aws_secretsmanager_secret.cp3_ingest[0].arn", json.dumps(SECRET))
-    durations = "\n".join(re.findall(r"(?m)^  gc_cp3_(?:token_lifetime|rotation_window) .*", access))
+    (directory / "rotation.tf").write_text((ROOT / "grafana-cloud-token-rotation.tf").read_text())
     (directory / "versions.tf").write_text((ROOT / "versions.tf").read_text())
     (directory / "main.tf").write_text(config + f"""
 locals {{
-{durations}
   gc_ingest_enabled = true
   gc_ingest_cluster = "container-platform-octo-nonlive"
   gc_cp3_sources = {json.dumps(SOURCES)}
@@ -84,7 +83,7 @@ class SecretsManager(BaseHTTPRequestHandler):
     def do_POST(self):
         action = self.headers["X-Amz-Target"].removeprefix("secretsmanager.")
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        body = {"ARN": SECRET}
+        body = {"ARN": self.server.secret_arn}
         if action == "PutSecretValue":
             self.server.writes.append(request)
             body["VersionId"] = request["ClientRequestToken"]
@@ -151,6 +150,7 @@ override_resource {
 run "deliver" {}
 run "unchanged" {}
 """)
+        server.secret_arn = SECRET
         server.writes = []
         thread = Thread(target=server.serve_forever)
         thread.start()

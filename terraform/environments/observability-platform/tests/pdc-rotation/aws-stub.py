@@ -1,48 +1,35 @@
 #!/usr/bin/env python3
-"""Stand in for the AWS CLI: reject anything other than the bootstrap contract."""
-
+"""Accept only the runner -> OP -> tenant -> one forced deployment contract."""
 import json
 import os
 from pathlib import Path
 import sys
 
-
 args = sys.argv[1:]
-assert args[:2] == ["lambda", "invoke"]
-assert args[args.index("--invocation-type") + 1] == "RequestResponse"
-assert args[args.index("--function-name") + 1] == os.environ["EXPECTED_FUNCTION_ARN"]
-assert args[args.index("--region") + 1] == "eu-west-2"
-target = os.environ["PDC_SECRET_ARN"]
-assert json.loads(args[args.index("--payload") + 1]) == {
-    "Step": "bootstrapSecret",
-    "SecretId": target,
-}
-assert os.environ["AWS_MAX_ATTEMPTS"] == "1"
-prefix = f"arn:aws:secretsmanager:eu-west-2:{4:012d}:secret:grafana-cloud/pdc/"
-for account, label in ((1, "sprinkler"), (2, "cooker"), (8, "new")):
-    if target == f"{prefix}{account:012d}-ABCDEF":
-        break
+calls = Path(os.environ["PDC_CALLS"])
+assert args[-4:] == ["--region", "eu-west-2", "--output", "json"]
+args = args[:-4]
+identity = os.environ.get("AWS_ACCESS_KEY_ID")
+if args[:2] == ["sts", "assume-role"]:
+    role = ("000000000004:role/grafana-pdc-token-rotator" if identity is None
+            else "000000000100:role/grafana-pdc-agent-restarter")
+    assert args[2:] == ["--role-arn", "arn:aws:iam::" + role, "--role-session-name", "pdc-agent-refresh",
+                        "--duration-seconds", "900"]
+    print(json.dumps({"Credentials": {"AccessKeyId": role, "SecretAccessKey": "synthetic", "SessionToken": "test"}}))
 else:
-    sys.exit("Unexpected bootstrap target in AWS stub.")
-
-log = Path(os.environ["PDC_TEST_INVOCATIONS"])
-attempt = len(log.read_text().splitlines()) if log.exists() else 0
-with log.open("a", encoding="utf-8") as calls:
-    calls.write(label + "\n")
-
-sequence = os.environ.get("PDC_TEST_RESPONSE", "success").split(",")
-case = sequence[min(attempt, len(sequence) - 1)]
-private = "DO-NOT-EMIT arn:example:test:region:000000000004:fixture"
-throttle = f"An error occurred (TooManyRequestsException) when calling the Invoke operation (reached max retries: 0): {private}"
-if case in ("throttle", "legacy-throttle"):
-    print(f"\naws: [ERROR]: {throttle}\n\nAdditional error details:\nmessage: {private}" if case == "throttle" else throttle, file=sys.stderr)
-    sys.exit(254)
-if case in ("denied", "unknown-format", "unsafe-code"):
-    code = {"denied": "AccessDeniedException", "unsafe-code": "Error000000000004"}.get(case)
-    print(f"An error occurred ({code}) when calling the Invoke operation: {private}\n{throttle}" if code else private, file=sys.stderr)
-    sys.exit(254)
-if case in ("transport", "read-timeout"):
-    print(f"Read timeout on endpoint URL: {private}" if case == "read-timeout" else throttle, file=sys.stderr)
-    sys.exit(255)
-Path(args[-1]).write_text("null" if case == "success" else '"DO-NOT-EMIT"', encoding="utf-8")
-print(json.dumps({"StatusCode": 200} | ({"FunctionError": "Unhandled"} if case == "function" else {})))
+    assert identity == "000000000100:role/grafana-pdc-agent-restarter"
+    service = "grafana-pdc-agent"
+    assert args[:4] == ["ecs", args[1], "--cluster", service]
+    if args[1] == "update-service":
+        assert args[4:] == ["--service", service, "--force-new-deployment"]
+        with calls.open("a") as record:
+            record.write("roll\n")
+    else:
+        assert args[1] == "describe-services" and args[4:] == ["--services", service]
+    result = {
+        "serviceArn": f"arn:aws:ecs:eu-west-2:000000000100:service/{service}/{service}",
+        "status": "ACTIVE", "desiredCount": 2, "runningCount": 2, "pendingCount": 0,
+        "deploymentController": {"type": "ECS"},
+        "deployments": [{"status": "PRIMARY", "id": "new" if calls.exists() else "old", "rolloutState": "COMPLETED"}],
+    }
+    print(json.dumps({"service": result} if args[1] == "update-service" else {"services": [result]}))

@@ -105,8 +105,8 @@ resource "grafana_cloud_access_policy_rotating_token" "cp3_ingest" {
   access_policy_id      = grafana_cloud_access_policy.cp3_ingest[0].policy_id
   region                = grafana_cloud_access_policy.cp3_ingest[0].region
   name_prefix           = "${local.gc_ingest_cluster}-alloy"
-  expire_after          = local.gc_cp3_token_lifetime
-  early_rotation_window = local.gc_cp3_rotation_window
+  expire_after          = local.gc_token_lifetime
+  early_rotation_window = local.gc_rotation_window
   delete_on_destroy     = false
 }
 
