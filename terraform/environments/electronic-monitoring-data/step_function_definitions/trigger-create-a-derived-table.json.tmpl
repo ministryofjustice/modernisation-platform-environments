@@ -92,7 +92,43 @@
           "JitterStrategy": "FULL"
         }
       ],
-      "End": true
+      "Next": "SendDataQualityMessages"
+    },
+    "SendDataQualityMessages": {
+      "Type": "Map",
+      "Items": "{% [{'database_name': 'derived${dbt_suffix}', 'table_name': 'data_quality_device_wearer'}] %}",
+      "ItemProcessor": {
+        "ProcessorConfig": {
+          "Mode": "INLINE"
+        },
+      "StartAt": "SendDataQualityMessage",
+      "States": {
+        "SendDataQualityMessage": {
+          "Type": "Task",
+          "Resource": "arn:aws:states:::lambda:invoke",
+          "Arguments": {
+            "Payload": "{% $states.input %}",
+            "FunctionName": "${dq_lambda_function}"
+          },
+          "Retry": [
+            {
+              "ErrorEquals": [
+                "Lambda.ServiceException",
+                "Lambda.AWSLambdaException",
+                "Lambda.SdkClientException",
+                "Lambda.TooManyRequestsException"
+              ],
+              "IntervalSeconds": 5,
+              "MaxAttempts": 3,
+              "BackoffRate": 2,
+              "JitterStrategy": "FULL"
+            }
+          ],
+          "End": true
+        }
+      }
+    },
+    "End": true
     }
   },
   "QueryLanguage": "JSONata"
