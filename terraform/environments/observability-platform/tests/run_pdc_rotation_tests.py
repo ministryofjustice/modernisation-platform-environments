@@ -158,6 +158,7 @@ run "unchanged" {}
         return {key: c["change"]["actions"] for key, c in changes.items() if c["change"]["actions"] != ["no-op"]}
 
     module = 'module.grafana_pdc_token_rotator["this"]'
+    chatbot = 'module.gc_pdc_failure_chatbot["this"]'
     role = dict(id=ROLE, name=ROLE, arn=f"{IAM}:role/{ROLE}", path="/", max_session_duration=3600,
                 force_detach_policies=True, assume_role_policy=json.dumps({
                     "Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "sts:AssumeRole",
@@ -173,6 +174,9 @@ run "unchanged" {}
         resource("aws_iam_policy", "gc_pdc_rotator", AWS, {"this": policy}),
         resource("terraform_data", "gc_pdc_bootstrap", BUILTIN, {ACCOUNT: {"id": "old-marker"}}),
         resource("aws_lambda_function", "this", AWS, {0: {"id": ROLE, "function_name": ROLE}}) | {"module": module},
+        resource("random_string", "this", 'provider["registry.terraform.io/hashicorp/random"]',
+                 {None: {"id": "mockx", "result": "mockx", "length": 5, "upper": False, "special": False}},
+                 schema=2) | {"module": chatbot},
         resource("aws_dynamodb_table", "gc_pdc_rotation_state", AWS, {"this": {
             "id": ROLE + "-state", "deletion_protection_enabled": True}}),
     ]
@@ -186,6 +190,7 @@ run "unchanged" {}
     bridge = ["aws_iam_role", "aws_iam_role_policy_attachment", "aws_iam_policy"]
     expected = {key: ["create"] for key in [token, version, marker]}
     expected[f"{module}.aws_lambda_function.this[0]"] = ["delete"]
+    expected[f"{chatbot}.random_string.this"] = ["delete"]
     expected['aws_iam_role.gc_pdc_refresh[0]'] = ["update"]
     expected['aws_iam_policy.gc_pdc_refresh[0]'] = ["update"]
     expected[f'terraform_data.gc_pdc_bootstrap["{ACCOUNT}"]'] = ["forget"]

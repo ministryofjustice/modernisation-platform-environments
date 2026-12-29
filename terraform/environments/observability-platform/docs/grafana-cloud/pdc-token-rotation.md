@@ -140,11 +140,12 @@ versions. Never edit or clear journal records to make the checks pass.
 | --- | --- |
 | Add | One rotating signing token and one secret version per opt-in (3 development, 11 production as configured); one `terraform_data.gc_pdc_refresh` per deployed service. Production CP3 adds three tokens and a version and changes two passwords in place. |
 | Update/move | Remove obsolete enrolment tags and per-key rotator access in place. Move the trusted role, managed policy and attachment from the old addresses; narrow the trust and permissions. Do not replace the role. |
-| Destroy | Old Lambda and module-only logging resources, invoke grants, enrolment rules, targets and alarms, rotation failure rules, alarms, SNS, alert key and Chatbot resources, development ECR URI parameter, dedicated Grafana management policy, query account and its usage grant. |
+| Destroy | Old Lambda and module-only logging resources, invoke grants, enrolment rules, targets and alarms, rotation failure rules, alarms, SNS, alert key and Chatbot resources (including the `random_string` name suffix), development ECR URI parameter, dedicated Grafana management policy, query account and its usage grant. |
 | Forget only | Old bootstrap markers, protected journal, two dedicated credential containers, their keys and aliases. No credential or journal deletion. |
 | Preserve | PDC networks/signing policies, tenant secret containers, aliases and keys, tenant read grants, ECS and data sources, CP3 access controls and the separate AMG rotator. Stop on unexpected replacement or destruction. |
 
-Do not import bootstrap tokens or run the old scripts. Terraform issues
+Keep `hashicorp/random` declared until both stacks have removed the Chatbot
+suffix. Do not import bootstrap tokens or run the old scripts. Terraform issues
 successors; the old signing tokens stay valid for recovery until expiry.
 
 ## Agent refresh
