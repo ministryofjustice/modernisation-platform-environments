@@ -45,20 +45,17 @@ def validate(record, config, now):
     age = now - requested.timestamp()
     if age < -300:
         raise InvalidNotification("Future event")
-    # Do not notify from old DLQs once the one-day clean retention is likely exhausted.
-    if age > MAX_EVENT_AGE:
-        return None
     portal = config["portal_url"]
     if not re.fullmatch(r"https://web(?:\.(?:development|test|preproduction))?\.file-transfer\.service\.justice\.gov\.uk", portal):
         raise InvalidNotification("Unexpected portal")
     key = hashlib.sha256(json.dumps([data["actionExecutionId"], ref["secretArn"],
                                     ref["secretVersionId"], route["recipient_id"]]).encode()).hexdigest()
-    return data, route, key, event
+    # Do not start notifying from old DLQs once the one-day clean retention is likely exhausted.
+    return data, route, key, event, age > MAX_EVENT_AGE
 
 
-def build_completion_detail(event, data, now):
+def build_completion_detail(event, data, completed_at):
     metadata = event.get("detail", {}).get("metadata") or {}
-    completed_at = datetime.fromtimestamp(now, timezone.utc).isoformat().replace("+00:00", "Z")
     return {
         "metadata": {
             "correlationId": metadata.get("correlationId") or data["fileId"],
@@ -98,10 +95,15 @@ def message(data, portal, receipt):
 
 def process(record, config, store, secrets, send, clock=time.time, retainer=None, complete=None):
     now = int(clock())
-    validated = validate(record, config, now)
-    if validated is None:
+    data, route, key, event, expired = validate(record, config, now)
+    pending_completed_at = store.pending_completion(key) if hasattr(store, "pending_completion") else None
+    if isinstance(pending_completed_at, str) and pending_completed_at:
+        if complete is not None and not data.get("action"):
+            complete(build_completion_detail(event, data, pending_completed_at))
+        store.complete(key)
+        return "published"
+    if expired:
         return "expired"
-    data, route, key, event = validated
     ref = data["configurationReference"]
     dispatch = json.loads(secrets.get_secret_value(SecretId=ref["secretArn"],
                           VersionId=ref["secretVersionId"])["SecretString"])
@@ -115,8 +117,10 @@ def process(record, config, store, secrets, send, clock=time.time, retainer=None
         raise InvalidNotification("Pickup retention is not configured")
     receipt = retainer.prepare(key, data, route, now)
     send(route["notification_topic_arn"], message(data, config["portal_url"], receipt))
-    if complete is not None:
-        complete(build_completion_detail(event, data, now))
+    if complete is not None and not data.get("action"):
+        completed_at = datetime.fromtimestamp(int(clock()), timezone.utc).isoformat().replace("+00:00", "Z")
+        store.mark_notified(key, completed_at)
+        complete(build_completion_detail(event, data, completed_at))
     store.complete(key)
     return "published"
 
@@ -124,6 +128,20 @@ def process(record, config, store, secrets, send, clock=time.time, retainer=None
 class Store:
     def __init__(self, table):
         self.table = table
+
+    def pending_completion(self, key):
+        item = self.table.get_item(Key={"id": key}, ConsistentRead=True).get("Item", {})
+        if item.get("status") == "NOTIFIED":
+            return item.get("completedAt")
+        return None
+
+    def mark_notified(self, key, completed_at):
+        self.table.update_item(
+            Key={"id": key},
+            UpdateExpression="SET #s = :notified, completedAt = :completed_at",
+            ExpressionAttributeNames={"#s": "status"},
+            ExpressionAttributeValues={":notified": "NOTIFIED", ":completed_at": completed_at},
+        )
 
     def claim(self, key, now):
         try:
