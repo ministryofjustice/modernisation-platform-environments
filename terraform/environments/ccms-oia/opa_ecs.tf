@@ -72,6 +72,11 @@ resource "aws_ecs_service" "opahub" {
 
   health_check_grace_period_seconds = 120
 
+  # Dev OPA runs one 6 GB task on an 8 GB host, so there's no room to start
+  # the new task alongside the old one. Dev stops the old task first instead.
+  deployment_minimum_healthy_percent = lookup(local.application_data.accounts[local.environment], "opa_deployment_minimum_healthy_percent", 100)
+  deployment_maximum_percent         = lookup(local.application_data.accounts[local.environment], "opa_deployment_maximum_percent", 200)
+
   lifecycle {
     ignore_changes = [
       task_definition
