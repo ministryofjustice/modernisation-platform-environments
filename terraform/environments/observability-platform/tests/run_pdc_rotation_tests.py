@@ -24,7 +24,7 @@ ACCOUNT = "new-development"
 ROLE = "grafana-pdc-token-rotator"
 TENANT_ACCOUNT = f"{21:012d}"
 IAM = f"arn:aws:iam::{PLATFORM_ACCOUNT}"
-SECRET = f"arn:aws:secretsmanager:eu-west-2:{PLATFORM_ACCOUNT}:secret:grafana-cloud/pdc/{TENANT_ACCOUNT}-ABCDEF"
+MOCK_PDC_ARN = f"arn:aws:secretsmanager:eu-west-2:{PLATFORM_ACCOUNT}:secret:grafana-cloud/pdc/{TENANT_ACCOUNT}-ABCDEF"
 AWS = 'provider["registry.terraform.io/hashicorp/aws"]'
 GRAFANA = 'provider["registry.terraform.io/grafana/grafana"].cloud'
 BUILTIN = 'provider["terraform.io/builtin/terraform"]'
@@ -93,7 +93,7 @@ def provider_plans(directory, cache, server):
     config = re.sub(r"(?ms)^  depends_on = \[\n.*?^  \]\n", "", config)
     config = config.replace("  depends_on = [aws_secretsmanager_secret_policy.gc_pdc_token]", "")
     config = config.replace("grafana_cloud_private_data_source_connect_network.account[each.key]", "local.network")
-    config = config.replace("aws_secretsmanager_secret.gc_pdc_token[each.key].arn", json.dumps(SECRET))
+    config = config.replace("aws_secretsmanager_secret.gc_pdc_token[each.key].arn", json.dumps(MOCK_PDC_ARN))
     config = config.replace("data.aws_caller_identity.current.account_id", json.dumps(PLATFORM_ACCOUNT))
     handoff = (ROOT / "grafana-cloud-pdc-handoff.tf").read_text()
     (directory / "moves.tf").write_text(handoff[handoff.index("moved {"):])
@@ -133,7 +133,7 @@ variables { deployed = false }
 run "deliver" {}
 run "unchanged" {}
 """)
-    server.secret_arn = SECRET
+    server.secret_arn = MOCK_PDC_ARN
     server.writes = []
     thread = Thread(target=server.serve_forever)
     thread.start()
@@ -143,7 +143,7 @@ run "unchanged" {}
         server.shutdown()
         thread.join()
     write, = server.writes
-    assert write["SecretId"] == SECRET and write["SecretString"] == "synthetic-token-pdc"
+    assert write["SecretId"] == MOCK_PDC_ARN and write["SecretString"] == "synthetic-token-pdc"
     assert "VersionStages" not in write
     print("PDC delivery: one raw token, default staging, no rewrite on repeat.")
 
@@ -166,7 +166,7 @@ run "unchanged" {}
     policy = dict(id=f"{IAM}:policy/{ROLE}", arn=f"{IAM}:policy/{ROLE}", name=ROLE, path="/",
                   description="Rotate central PDC secrets and assume only opted-in tenant restart roles",
                   policy=json.dumps({"Version": "2012-10-17", "Statement": [
-                      {"Effect": "Allow", "Action": "secretsmanager:GetSecretValue", "Resource": SECRET}]}))
+                      {"Effect": "Allow", "Action": "secretsmanager:GetSecretValue", "Resource": MOCK_PDC_ARN}]}))
     attachment = dict(id="old", role=ROLE, policy_arn=policy["arn"])
     old = [
         resource("aws_iam_role", "lambda", AWS, {0: role}) | {"module": module},
@@ -226,7 +226,8 @@ run "unchanged" {}
         name = f'{settings["name_prefix"]}-{int(expiry.timestamp())}'
         attrs = settings | dict(id=f"prod-gb-south-1:{name}", name=name, display_name=name,
                                 expires_at=expiry.isoformat(), token="synthetic-token-old", ready_for_rotation=False)
-        published = dict(id=f"{SECRET}|current", secret_id=SECRET, secret_arn=SECRET, version_id="current",
+        published = dict(id=f"{MOCK_PDC_ARN}|current", secret_id=MOCK_PDC_ARN,
+                         secret_arn=MOCK_PDC_ARN, version_id="current",
                          region="eu-west-2", version_stages=["AWSCURRENT"], has_secret_string_wo=True,
                          secret_string_wo_version=int(expiry.strftime("%Y%m%d%H%M%S")))
         renewed = current + [

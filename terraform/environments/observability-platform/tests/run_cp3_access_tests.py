@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 from uuid import uuid4
 
-from run_cp3_ingest_tests import PLATFORM_ACCOUNT, SECRET
+from run_cp3_ingest_tests import MOCK_INGEST_ARN, PLATFORM_ACCOUNT
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -168,7 +168,7 @@ mock_provider "github" {}
 mock_provider "http" {}
 mock_provider "aws" {
   mock_resource "aws_secretsmanager_secret" {
-    defaults = { arn = "@MOCK_WRITER_SECRET@" }
+    defaults = { arn = "@MOCK_INGEST_ARN@" }
   }
   mock_resource "aws_kms_key" {
     defaults = { arn = "@MOCK_WRITER_KEY@" }
@@ -271,7 +271,7 @@ run "reconcile" {
             source += override("gc_cp3_inventory[0]", [s | {"url": value["url"]} if s["uid"] == value["uid"] else s for s in INVENTORY])
         source += f'  expect_failures = [data.http.{target}]\n}}\n'
     key_arn = f"arn:aws:kms:eu-west-2:{PLATFORM_ACCOUNT}:key/{uuid4()}"
-    return source.replace("@MOCK_WRITER_SECRET@", SECRET).replace("@MOCK_WRITER_KEY@", key_arn)
+    return source.replace("@MOCK_INGEST_ARN@", MOCK_INGEST_ARN).replace("@MOCK_WRITER_KEY@", key_arn)
 
 
 def override(target, value):

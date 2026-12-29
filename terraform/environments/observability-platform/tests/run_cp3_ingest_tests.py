@@ -13,7 +13,7 @@ from threading import Thread
 
 ROOT = Path(__file__).resolve().parents[1]
 PLATFORM_ACCOUNT = f"{10:012d}"
-SECRET = f"arn:aws:secretsmanager:eu-west-2:{PLATFORM_ACCOUNT}:secret:grafana-cloud/ingest/container-platform-octo-nonlive-ABC123"
+MOCK_INGEST_ARN = f"arn:aws:secretsmanager:eu-west-2:{PLATFORM_ACCOUNT}:secret:grafana-cloud/ingest/container-platform-octo-nonlive-ABC123"
 SOURCES = {
     "cp3-logs": dict(type="loki", user="123", url="https://logs.example.invalid"),
     "cp3-metrics": dict(type="prometheus", user="456", url="https://metrics.example.invalid/api/prom"),
@@ -39,7 +39,7 @@ def fixture(directory, port):
     config = re.sub(r"(?m)^  depends_on = .*$", "", config)
     config = config.replace("grafana_cloud_access_policy.cp3_ingest[0]", "local.writer")
     config = config.replace("grafana_cloud_access_policy.cp3_read[each.key]", "local.readers[each.key]")
-    config = config.replace("aws_secretsmanager_secret.cp3_ingest[0].arn", json.dumps(SECRET))
+    config = config.replace("aws_secretsmanager_secret.cp3_ingest[0].arn", json.dumps(MOCK_INGEST_ARN))
     (directory / "rotation.tf").write_text((ROOT / "grafana-cloud-token-rotation.tf").read_text())
     (directory / "versions.tf").write_text((ROOT / "versions.tf").read_text())
     (directory / "main.tf").write_text(config + f"""
@@ -151,7 +151,7 @@ override_resource {
 run "deliver" {}
 run "unchanged" {}
 """)
-        server.secret_arn = SECRET
+        server.secret_arn = MOCK_INGEST_ARN
         server.writes = []
         thread = Thread(target=server.serve_forever)
         thread.start()
@@ -161,7 +161,7 @@ run "unchanged" {}
             server.shutdown()
             thread.join()
         write, = server.writes
-        assert write["SecretId"] == SECRET and write["SecretString"] == "synthetic-token-writer"
+        assert write["SecretId"] == MOCK_INGEST_ARN and write["SecretString"] == "synthetic-token-writer"
         assert "VersionStages" not in write  # AWS moves AWSCURRENT and AWSPREVIOUS automatically.
         print("Alloy delivery: one raw writer token, default staging, no rewrite on repeat")
 
@@ -208,7 +208,8 @@ run "unchanged" {}
             for uid, token in READERS.items():
                 sources[uid]["secure_json_data_encoded"] = json.dumps({"basicAuthPassword": tokens[token]["token"]})
             revision = int(datetime.fromisoformat(tokens[WRITER]["expires_at"]).strftime("%Y%m%d%H%M%S"))
-            version = dict(id=f"{SECRET}|current", secret_id=SECRET, secret_arn=SECRET, version_id="current",
+            version = dict(id=f"{MOCK_INGEST_ARN}|current", secret_id=MOCK_INGEST_ARN,
+                           secret_arn=MOCK_INGEST_ARN, version_id="current",
                            region="eu-west-2", version_stages=["AWSCURRENT"], has_secret_string_wo=True,
                            secret_string_wo_version=revision)
             changes = plan([
