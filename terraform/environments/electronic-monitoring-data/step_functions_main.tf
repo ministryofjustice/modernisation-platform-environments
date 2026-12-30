@@ -424,6 +424,7 @@ resource "aws_sfn_state_machine" "landing_dlq_redriver" {
 # Trigger create-a-derived-table step function
 # --------------------------------------------
 
+
 # module "trigger_cadt_step_function" {
 #   source       = "./modules/step_function"
 #   name         = "trigger-create-a-derived-table"
@@ -446,5 +447,3 @@ resource "aws_sfn_state_machine" "landing_dlq_redriver" {
 #   )
 #   type = "STANDARD"
 # }
-
-
