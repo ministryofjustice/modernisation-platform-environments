@@ -426,8 +426,8 @@ resource "aws_sfn_state_machine" "landing_dlq_redriver" {
 
 locals {
   cpr_lf_grants = [{
-      database             = "intermediate_fms${local.dbt_suffix}"
-      principal_arn        = module.emd_api_integration_role.iam_role_arn
+      database      = "intermediate_fms${local.dbt_suffix}"
+      principal_arn = module.emd_api_integration_role.iam_role_arn
       tables = [
         "int_device_wearer_incr",
       ]
@@ -436,7 +436,47 @@ locals {
         "DESCRIBE",
       ]
     }]
+  post_cadt_lf_grants = [
+    {
+      database             = "acquisitive_crime${local.dbt_suffix}"
+      principal_arn        = aws_iam_role.merge_redrive_planner.arn
+      database_permissions = ["DESCRIBE"]
+      tables = [
+        "position",
+        "device_activations",
+      ]
+      table_permissions = [
+        "SELECT",
+        "DESCRIBE",
+      ]
+    },
+    {
+      database             = "data_insights${local.dbt_suffix}"
+      principal_arn        = aws_iam_role.merge_redrive_planner.arn
+      database_permissions = ["DESCRIBE"]
+      tables = [
+        "position",
+        "device_activations",
+      ]
+      table_permissions = [
+        "SELECT",
+        "DESCRIBE",
+      ]
+    },
+    {
+      database      = "derived${local.dbt_suffix}"
+      principal_arn = module.send_data_quality_tables_to_serco_iam_role.arn
+      tables = [
+        "data_quality_device_wearer",
+      ]
+      table_permissions = [
+        "SELECT",
+        "DESCRIBE",
+      ]
+    }
+  ]
 }
+
 
 
 module "trigger_cadt_step_function" {
@@ -460,7 +500,7 @@ module "trigger_cadt_step_function" {
       "dbt_suffix"         = local.dbt_suffix,
       "lf_permission_grants" = jsonencode({
         fail_on_missing = true
-        grants          = local.downstream_reconciliation_lf_grants
+        grants          = local.post_cadt_lf_grants
       })
     }
   )
