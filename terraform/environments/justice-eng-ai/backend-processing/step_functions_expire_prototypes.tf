@@ -296,6 +296,14 @@ resource "aws_ecs_task_definition" "expire_prototypes" {
 
   container_definitions = jsonencode([local.script_runner_container_definition])
 
+  dynamic "volume" {
+    for_each = local.script_runner_scratch_volumes
+
+    content {
+      name = volume.key
+    }
+  }
+
   depends_on = [terraform_data.expiry_guard]
 }
 
