@@ -22,9 +22,9 @@ module "multiphase_cleanup_lambda" {
   log_retention_in_days = local.lambda_log_retention_in_days
 
   env_vars = {
-    "REDSHIFT_CLUSTER_ID"   = local.lambda_multiphase_cleanup_cluster_id
-    "DB_NAME"               = local.lambda_multiphase_cleanup_database_name
-    "CREDENTIAL_SECRET_ARN" = aws_secretsmanager_secret.redshift_lambda_user["multiphase_lambda"].arn
+    "REDSHIFT_CLUSTER_ID"            = local.lambda_multiphase_cleanup_cluster_id
+    "DB_NAME"                        = local.lambda_multiphase_cleanup_database_name
+    "REDSHIFT_CREDENTIAL_SECRET_ARN" = aws_secretsmanager_secret.redshift_lambda_user["multiphase_lambda"].arn
   }
 
   vpc_settings = {
