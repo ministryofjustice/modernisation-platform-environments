@@ -1,5 +1,6 @@
 # S3 Bucket - Artefacts
-module "s3-bucket" {                                                                                                              #tfsec:ignore:aws-s3-enable-versioning
+module "s3-bucket" { #tfsec:ignore:aws-s3-enable-versioning
+  count  = local.deploy_sandbox ? 1 : 0
   source = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=52a40b0dd18aaef0d7c5565d93cc8997aad79636" # v8.2.0
 
   bucket_name        = local.artefact_bucket_name
@@ -13,8 +14,8 @@ module "s3-bucket" {                                                            
         "Principal" : "*",
         "Action" : "s3:*",
         "Resource" : [
-          module.s3-bucket.bucket.arn,
-          "${module.s3-bucket.bucket.arn}/*"
+          module.s3-bucket[0].bucket.arn,
+          "${module.s3-bucket[0].bucket.arn}/*"
         ],
         "Condition" : {
           "Bool" : {
@@ -38,8 +39,8 @@ module "s3-bucket" {                                                            
         "Action" : "s3:*",
         "Effect" : "Deny",
         "Resource" : [
-          module.s3-bucket.bucket.arn,
-          "${module.s3-bucket.bucket.arn}/*"
+          module.s3-bucket[0].bucket.arn,
+          "${module.s3-bucket[0].bucket.arn}/*"
         ],
         "Condition" : {
           "Bool" : {
@@ -127,6 +128,7 @@ module "s3-bucket" {                                                            
 
 # S3 Bucket - Logging
 module "s3-bucket-logging" {
+  count  = local.deploy_sandbox ? 1 : 0
   source = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=52a40b0dd18aaef0d7c5565d93cc8997aad79636" # v8.2.0
 
   bucket_name        = local.logging_bucket_name
@@ -140,8 +142,8 @@ module "s3-bucket-logging" {
         "Principal" : "*",
         "Action" : "s3:*",
         "Resource" : [
-          module.s3-bucket-logging.bucket.arn,
-          "${module.s3-bucket-logging.bucket.arn}/*"
+          module.s3-bucket-logging[0].bucket.arn,
+          "${module.s3-bucket-logging[0].bucket.arn}/*"
         ],
         "Condition" : {
           "Bool" : {
@@ -156,7 +158,7 @@ module "s3-bucket-logging" {
           Service = "logdelivery.elasticloadbalancing.amazonaws.com"
         }
         Action   = "s3:PutObject"
-        Resource = "${module.s3-bucket-logging.bucket.arn}/*"
+        Resource = "${module.s3-bucket-logging[0].bucket.arn}/*"
         Condition = {
           StringEquals = {
             "aws:SourceAccount" = data.aws_caller_identity.current.account_id
@@ -169,8 +171,8 @@ module "s3-bucket-logging" {
         "Action" : "s3:*",
         "Effect" : "Deny",
         "Resource" : [
-          module.s3-bucket-logging.bucket.arn,
-          "${module.s3-bucket-logging.bucket.arn}/*"
+          module.s3-bucket-logging[0].bucket.arn,
+          "${module.s3-bucket-logging[0].bucket.arn}/*"
         ],
         "Condition" : {
           "Bool" : {
@@ -258,6 +260,7 @@ module "s3-bucket-logging" {
 
 # S3 Bucket - R-sync
 module "s3-bucket-dbbackup" {
+  count  = local.deploy_sandbox ? 1 : 0
   source = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=52a40b0dd18aaef0d7c5565d93cc8997aad79636" # v8.2.0
 
   bucket_name        = local.rsync_bucket_name
@@ -271,8 +274,8 @@ module "s3-bucket-dbbackup" {
         "Principal" : "*",
         "Action" : "s3:*",
         "Resource" : [
-          module.s3-bucket-dbbackup.bucket.arn,
-          "${module.s3-bucket-dbbackup.bucket.arn}/*"
+          module.s3-bucket-dbbackup[0].bucket.arn,
+          "${module.s3-bucket-dbbackup[0].bucket.arn}/*"
         ],
         "Condition" : {
           "Bool" : {
@@ -289,15 +292,15 @@ module "s3-bucket-dbbackup" {
           ]
         }
         Action   = "s3:PutObject"
-        Resource = "${module.s3-bucket-dbbackup.bucket.arn}/*"
+        Resource = "${module.s3-bucket-dbbackup[0].bucket.arn}/*"
       },
       {
         "Sid" = "RestrictToTLSRequestsOnly",
         "Action" : "s3:*",
         "Effect" : "Deny",
         "Resource" : [
-          module.s3-bucket-dbbackup.bucket.arn,
-          "${module.s3-bucket-dbbackup.bucket.arn}/*"
+          module.s3-bucket-dbbackup[0].bucket.arn,
+          "${module.s3-bucket-dbbackup[0].bucket.arn}/*"
         ],
         "Condition" : {
           "Bool" : {
@@ -384,11 +387,13 @@ module "s3-bucket-dbbackup" {
 # }
 
 resource "aws_s3_bucket" "ccms_ebs_shared" {
+  count  = local.deploy_sandbox ? 1 : 0
   bucket = "ccms-ebs-${local.component_name}-shared"
 }
 
 resource "aws_s3_bucket_public_access_block" "ccms_ebs_shared" {
-  bucket                  = aws_s3_bucket.ccms_ebs_shared.id
+  count                   = local.deploy_sandbox ? 1 : 0
+  bucket                  = aws_s3_bucket.ccms_ebs_shared[0].id
   block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
@@ -396,7 +401,8 @@ resource "aws_s3_bucket_public_access_block" "ccms_ebs_shared" {
 }
 
 resource "aws_s3_bucket_versioning" "ccms_ebs_shared" {
-  bucket = aws_s3_bucket.ccms_ebs_shared.id
+  count  = local.deploy_sandbox ? 1 : 0
+  bucket = aws_s3_bucket.ccms_ebs_shared[0].id
 
   versioning_configuration {
     status = "Enabled"
@@ -404,6 +410,7 @@ resource "aws_s3_bucket_versioning" "ccms_ebs_shared" {
 }
 
 data "aws_iam_policy_document" "shared_bucket_secure_transport" {
+  count = local.deploy_sandbox ? 1 : 0
   statement {
     sid    = "DenyInsecureTransport"
     effect = "Deny"
@@ -413,8 +420,8 @@ data "aws_iam_policy_document" "shared_bucket_secure_transport" {
     }
     actions = ["s3:*"]
     resources = [
-      aws_s3_bucket.ccms_ebs_shared.arn,
-      "${aws_s3_bucket.ccms_ebs_shared.arn}/*",
+      aws_s3_bucket.ccms_ebs_shared[0].arn,
+      "${aws_s3_bucket.ccms_ebs_shared[0].arn}/*",
     ]
     condition {
       test     = "Bool"
@@ -425,23 +432,24 @@ data "aws_iam_policy_document" "shared_bucket_secure_transport" {
 }
 
 resource "aws_s3_bucket_policy" "shared_bucket_secure_transport" {
-  bucket = aws_s3_bucket.ccms_ebs_shared.id
-  policy = data.aws_iam_policy_document.shared_bucket_secure_transport.json
+  count  = local.deploy_sandbox ? 1 : 0
+  bucket = aws_s3_bucket.ccms_ebs_shared[0].id
+  policy = data.aws_iam_policy_document.shared_bucket_secure_transport[0].json
 }
 
 # Development
 
 moved {
-  from = module.s3-bucket.aws_s3_bucket_logging.default["ccms-ebs-sandbox-logging"]
-  to   = module.s3-bucket.aws_s3_bucket_logging.default_single_name["ccms-ebs-sandbox-logging"]
+  from = module.s3-bucket[0].aws_s3_bucket_logging.default["ccms-ebs-sandbox-logging"]
+  to   = module.s3-bucket[0].aws_s3_bucket_logging.default_single_name["ccms-ebs-sandbox-logging"]
 }
 
 moved {
-  from = module.s3-bucket-logging.aws_s3_bucket_logging.default["ccms-ebs-sandbox-logging"]
-  to   = module.s3-bucket-logging.aws_s3_bucket_logging.default_single_name["ccms-ebs-sandbox-logging"]
+  from = module.s3-bucket-logging[0].aws_s3_bucket_logging.default["ccms-ebs-sandbox-logging"]
+  to   = module.s3-bucket-logging[0].aws_s3_bucket_logging.default_single_name["ccms-ebs-sandbox-logging"]
 }
 
 moved {
-  from = module.s3-bucket-dbbackup.aws_s3_bucket_logging.default["ccms-ebs-sandbox-logging"]
-  to   = module.s3-bucket-dbbackup.aws_s3_bucket_logging.default_single_name["ccms-ebs-sandbox-logging"]
+  from = module.s3-bucket-dbbackup[0].aws_s3_bucket_logging.default["ccms-ebs-sandbox-logging"]
+  to   = module.s3-bucket-dbbackup[0].aws_s3_bucket_logging.default_single_name["ccms-ebs-sandbox-logging"]
 }

@@ -4,6 +4,7 @@
 #   *.laa-preproduction.modernisation-platform.service.justice.gov.uk
 
 resource "aws_acm_certificate" "external" {
+  count = local.deploy_sandbox ? 1 : 0
 
   validation_method = "DNS"
   domain_name       = format("%s-%s.modernisation-platform.service.justice.gov.uk", "laa", local.environment)
@@ -48,7 +49,7 @@ resource "aws_route53_record" "external_validation" {
 }
 
 resource "aws_acm_certificate_validation" "external" {
-  count = local.is-production ? 1 : 1
+  count = local.deploy_sandbox ? 1 : 0
 
   depends_on = [
     aws_route53_record.external_validation

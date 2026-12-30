@@ -1,6 +1,7 @@
 # Security Group for EBSAPP LB
 
 resource "aws_security_group" "sg_ebsapps_lb" {
+  count       = local.deploy_sandbox ? 1 : 0
   name        = "lb_sg_sandbox"
   description = "Inbound traffic control for Sandbox EBSAPPS loadbalancer"
   vpc_id      = data.aws_vpc.shared.id
@@ -13,7 +14,8 @@ resource "aws_security_group" "sg_ebsapps_lb" {
 # INGRESS Rules
 
 resource "aws_vpc_security_group_ingress_rule" "sandbox_lb_ingress_workspace" {
-  security_group_id = aws_security_group.sg_ebsapps_lb.id
+  count             = local.deploy_sandbox ? 1 : 0
+  security_group_id = aws_security_group.sg_ebsapps_lb[0].id
   from_port         = 443
   to_port           = 443
   description       = "HTTPS from LZ AWS Workspace"
@@ -25,7 +27,8 @@ resource "aws_vpc_security_group_ingress_rule" "sandbox_lb_ingress_workspace" {
 # EGRESS Rules
 
 resource "aws_vpc_security_group_egress_rule" "sandbox_lb_egress" {
-  security_group_id = aws_security_group.sg_ebsapps_lb.id
+  count             = local.deploy_sandbox ? 1 : 0
+  security_group_id = aws_security_group.sg_ebsapps_lb[0].id
   from_port         = 0
   to_port           = 65535
   description       = "All"

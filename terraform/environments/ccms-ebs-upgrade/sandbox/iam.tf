@@ -1,5 +1,6 @@
 ## SSM Specific
 resource "aws_iam_policy" "ec2_ssm_policy" {
+  count       = local.deploy_sandbox ? 1 : 0
   name        = "ssm_ec2_policy-${local.component_name}"
   description = "Allows SSM Connect logging for Sandbox"
 
@@ -50,6 +51,7 @@ resource "aws_iam_policy" "ec2_ssm_policy" {
 
 ## Oracle EC2 Role
 resource "aws_iam_role" "role_stsassume_oracle_base" {
+  count                = local.deploy_sandbox ? 1 : 0
   name                 = "role_stsassume_oracle_base_sandbox"
   path                 = "/"
   max_session_duration = "3600"
@@ -74,27 +76,31 @@ resource "aws_iam_role" "role_stsassume_oracle_base" {
 }
 
 resource "aws_iam_role_policy_attachment" "ssm_logging_oracle_base" {
-  role       = aws_iam_role.role_stsassume_oracle_base.name
-  policy_arn = aws_iam_policy.ec2_ssm_policy.arn
+  count      = local.deploy_sandbox ? 1 : 0
+  role       = aws_iam_role.role_stsassume_oracle_base[0].name
+  policy_arn = aws_iam_policy.ec2_ssm_policy[0].arn
 }
 
 
 
 resource "aws_iam_role_policy_attachment" "ssm_policy_oracle_base" {
-  role       = aws_iam_role.role_stsassume_oracle_base.name
+  count      = local.deploy_sandbox ? 1 : 0
+  role       = aws_iam_role.role_stsassume_oracle_base[0].name
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
 # Attach Secrets Manager Policy to Role
 resource "aws_iam_role_policy_attachment" "secrets_manager_policy_oracle_base" {
-  role       = aws_iam_role.role_stsassume_oracle_base.name
+  count      = local.deploy_sandbox ? 1 : 0
+  role       = aws_iam_role.role_stsassume_oracle_base[0].name
   policy_arn = "arn:aws:iam::aws:policy/SecretsManagerReadWrite"
 }
 
 resource "aws_iam_instance_profile" "iam_instace_profile_ccms_base" {
-  name = "iam_instace_profile_ccms_base_sandbox"
-  role = aws_iam_role.role_stsassume_oracle_base.name
-  path = "/"
+  count = local.deploy_sandbox ? 1 : 0
+  name  = "iam_instace_profile_ccms_base_sandbox"
+  role  = aws_iam_role.role_stsassume_oracle_base[0].name
+  path  = "/"
   tags = merge(local.tags,
     { Name = lower(format("IamProfile-%s-OracleBase", local.component_name)) }
   )
@@ -102,6 +108,7 @@ resource "aws_iam_instance_profile" "iam_instace_profile_ccms_base" {
 
 # Cloudwatch Logging
 resource "aws_iam_policy" "cw_logging_policy" {
+  count       = local.deploy_sandbox ? 1 : 0
   name        = "cw_log_policy-${local.component_name}"
   description = "Allows EC2 CW logging for Sandbox"
 
@@ -128,12 +135,14 @@ resource "aws_iam_policy" "cw_logging_policy" {
 }
 
 resource "aws_iam_role_policy_attachment" "cw_logging_policy" {
-  role       = aws_iam_role.role_stsassume_oracle_base.name
-  policy_arn = aws_iam_policy.cw_logging_policy.arn
+  count      = local.deploy_sandbox ? 1 : 0
+  role       = aws_iam_role.role_stsassume_oracle_base[0].name
+  policy_arn = aws_iam_policy.cw_logging_policy[0].arn
 }
 
 # RMAN policy
 resource "aws_iam_policy" "rman_to_s3" {
+  count       = local.deploy_sandbox ? 1 : 0
   name        = "ec2_to_s3_policy-${local.component_name}"
   description = "Allows EC2 to write to S3 for Sandbox"
 
@@ -176,8 +185,9 @@ resource "aws_iam_policy" "rman_to_s3" {
 }
 
 resource "aws_iam_role_policy_attachment" "rman_to_s3_policy" {
-  role       = aws_iam_role.role_stsassume_oracle_base.name
-  policy_arn = aws_iam_policy.rman_to_s3.arn
+  count      = local.deploy_sandbox ? 1 : 0
+  role       = aws_iam_role.role_stsassume_oracle_base[0].name
+  policy_arn = aws_iam_policy.rman_to_s3[0].arn
 }
 
 # # Oracle Licensing policy
@@ -249,6 +259,7 @@ resource "aws_iam_role_policy_attachment" "rman_to_s3_policy" {
 
 # Allow EC2 operations.
 resource "aws_iam_policy" "ec2_operations_policy" {
+  count       = local.deploy_sandbox ? 1 : 0
   name        = "ec2_operations-${local.component_name}"
   description = "Allows EC2 operations for Sandbox"
 
@@ -275,13 +286,15 @@ resource "aws_iam_policy" "ec2_operations_policy" {
 }
 
 resource "aws_iam_role_policy_attachment" "ec2_operations_policy_att" {
-  role       = aws_iam_role.role_stsassume_oracle_base.name
-  policy_arn = aws_iam_policy.ec2_operations_policy.arn
+  count      = local.deploy_sandbox ? 1 : 0
+  role       = aws_iam_role.role_stsassume_oracle_base[0].name
+  policy_arn = aws_iam_policy.ec2_operations_policy[0].arn
 }
 
 # S3 shared bucket
 
 data "aws_iam_policy_document" "ccms_ebs_shared_s3" {
+  count = local.deploy_sandbox ? 1 : 0
   statement {
     effect = "Allow"
     actions = [
@@ -295,19 +308,21 @@ data "aws_iam_policy_document" "ccms_ebs_shared_s3" {
       "s3:PutObject"
     ]
     resources = [
-      aws_s3_bucket.ccms_ebs_shared.arn,
-      "${aws_s3_bucket.ccms_ebs_shared.arn}/*"
+      aws_s3_bucket.ccms_ebs_shared[0].arn,
+      "${aws_s3_bucket.ccms_ebs_shared[0].arn}/*"
     ]
   }
 }
 
 resource "aws_iam_policy" "ccms_ebs_shared_s3" {
-  description = "Policy to allow operations in ${aws_s3_bucket.ccms_ebs_shared.id}"
+  count       = local.deploy_sandbox ? 1 : 0
+  description = "Policy to allow operations in ${aws_s3_bucket.ccms_ebs_shared[0].id}"
   name        = "ccms_ebs_shared_s3-${local.component_name}"
-  policy      = data.aws_iam_policy_document.ccms_ebs_shared_s3.json
+  policy      = data.aws_iam_policy_document.ccms_ebs_shared_s3[0].json
 }
 
 resource "aws_iam_role_policy_attachment" "ccms_ebs_shared_s3" {
-  role       = aws_iam_role.role_stsassume_oracle_base.name
-  policy_arn = aws_iam_policy.ccms_ebs_shared_s3.arn
+  count      = local.deploy_sandbox ? 1 : 0
+  role       = aws_iam_role.role_stsassume_oracle_base[0].name
+  policy_arn = aws_iam_policy.ccms_ebs_shared_s3[0].arn
 }
