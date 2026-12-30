@@ -28,7 +28,7 @@ locals {
     jelilat = {
       environments         = ["development"]
       server_id_allow_list = []
-      cidr_blocks          = ["35.176.92.0/22"]
+      cidr_blocks          = ["92.41.188.0/22"]
       ssh_public_keys = [
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGYaZakUZqOqDdMi9TeLzm5E7uD8UExhlbwf9D/UAv4K"
       ]
@@ -56,7 +56,7 @@ locals {
     waquas-moj = {
       environments         = ["development"]
       server_id_allow_list = []
-      cidr_blocks          = ["128.77.72.0/22"]
+      cidr_blocks          = ["84.67.216.0/22"]
       ssh_public_keys = [
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILVUHLC8+Zcu92kL/WcHr1MhOE5XRVvai4dVQICQWJvp"
       ]
