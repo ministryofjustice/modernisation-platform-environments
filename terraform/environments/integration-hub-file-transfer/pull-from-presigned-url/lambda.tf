@@ -49,6 +49,7 @@ module "lambda_notifier" {
       routes         = local.routes
       pickup_bucket  = module.s3_pickup.s3_bucket_id
       pickup_kms_key = module.kms_notifications_pipeline.key_arn
+      event_bus_name = data.aws_cloudwatch_event_bus.file_transfer.name
     })
   }
   attach_policy_statements = true
@@ -85,6 +86,10 @@ module "lambda_notifier" {
     publish_slack = {
       actions   = ["sns:Publish"]
       resources = [for topic in module.sns_slack : topic.topic_arn]
+    }
+    publish_completion = {
+      actions   = ["events:PutEvents"]
+      resources = [data.aws_cloudwatch_event_bus.file_transfer.arn]
     }
     secrets = {
       actions   = ["secretsmanager:GetSecretValue"]

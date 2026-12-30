@@ -29,12 +29,28 @@ locals {
   script_runner_task_cpu    = 1024
   script_runner_task_memory = 2048
 
+  script_runner_scratch_volumes = {
+    workspace = "/workspace"
+    tmp       = "/tmp"
+  }
+
   script_runner_container_definition = {
     name      = "script-runner"
     image     = "${local.script_runner_ecr_repository_url}:${local.script_runner_image_tag}"
     essential = true
-    # Runtime scripts may install tools; the EC2 task also needs root for the Docker socket.
+    # Root so the empty scratch volumes (root:root on Fargate) are writable and, on EC2, the Docker socket is usable.
     user = "root"
+
+    # The image keeps everything immutable; /workspace (S3-synced stage output) and /tmp
+    # (HOME, Docker config, temp files) are the only writable paths.
+    readonlyRootFilesystem = true
+    mountPoints = [
+      for volume, path in local.script_runner_scratch_volumes : {
+        sourceVolume  = volume
+        containerPath = path
+        readOnly      = false
+      }
+    ]
 
     environment = local.script_runner_environment_variables
 
@@ -56,11 +72,11 @@ locals {
   }
 
   script_runner_ec2_container_definition = merge(local.script_runner_container_definition, {
-    mountPoints = [{
+    mountPoints = concat(local.script_runner_container_definition.mountPoints, [{
       sourceVolume  = "docker-socket"
       containerPath = "/var/run/docker.sock"
       readOnly      = false
-    }]
+    }])
   })
 }
 
@@ -650,6 +666,14 @@ resource "aws_ecs_task_definition" "script_runner" {
     host_path = "/var/run/docker.sock"
   }
 
+  dynamic "volume" {
+    for_each = local.script_runner_scratch_volumes
+
+    content {
+      name = volume.key
+    }
+  }
+
   container_definitions = jsonencode([local.script_runner_ec2_container_definition])
 }
 
@@ -663,6 +687,14 @@ resource "aws_ecs_task_definition" "script_runner_fargate" {
   task_role_arn            = aws_iam_role.script_runner_ecs_task.arn
   container_definitions    = jsonencode([local.script_runner_container_definition])
   tags                     = local.tags
+
+  dynamic "volume" {
+    for_each = local.script_runner_scratch_volumes
+
+    content {
+      name = volume.key
+    }
+  }
 }
 
 data "aws_iam_policy_document" "script_runner_ebs" {
