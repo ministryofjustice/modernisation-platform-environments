@@ -13,6 +13,21 @@ resource "aws_wafv2_ip_set" "allowed_ip_set" {
   ip_address_version = "IPV4"
 }
 
+resource "aws_wafv2_ip_set" "blocked_ip_set" {
+  provider           = aws.us-east-1
+  name               = "blocked-ip-set"
+  scope              = "CLOUDFRONT"
+  ip_address_version = "IPV4"
+  addresses = [
+    "159.26.119.67/32",
+    "18.168.1.44/32",
+    "52.56.214.195/32",
+    "13.42.111.82/32",
+    "35.177.145.184/32",
+    "13.230.30.133/32",
+  ]
+}
+
 resource "aws_wafv2_web_acl" "tribunals_web_acl" {
   #checkov:skip=CKV2_AWS_31:"WAF logging is not required for this implementation as we use CloudWatch metrics for monitoring"
   provider = aws.us-east-1
@@ -21,6 +36,27 @@ resource "aws_wafv2_web_acl" "tribunals_web_acl" {
 
   default_action {
     allow {}
+  }
+
+  rule {
+    name     = "BlockMaliciousIPs"
+    priority = 0
+
+    action {
+      block {}
+    }
+
+    statement {
+      ip_set_reference_statement {
+        arn = aws_wafv2_ip_set.blocked_ip_set.arn
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "BlockMaliciousIPs"
+      sampled_requests_enabled   = true
+    }
   }
 
   rule {
