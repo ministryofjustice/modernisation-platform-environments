@@ -425,7 +425,7 @@ resource "aws_sfn_state_machine" "landing_dlq_redriver" {
 # --------------------------------------------
 
 locals {
-  cpr_lf_grants = {
+  cpr_lf_grants = [{
       database             = "intermediate_fms${local.dbt_suffix}"
       principal_arn        = module.emd_api_integration_role.iam_role_arn
       tables = [
@@ -435,7 +435,7 @@ locals {
         "SELECT",
         "DESCRIBE",
       ]
-    }
+    }]
 }
 
 
