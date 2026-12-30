@@ -51,7 +51,7 @@ jobs:
         run: bash ./scripts/git-setup.sh
 
       - name: Commit and Create PR with Signed Commit
-        uses: ministryofjustice/modernisation-platform-github-actions/signed-commit@528b093c979c965e1004e0a21a442345ae1cc211 # v6.6.0
+        uses: ministryofjustice/modernisation-platform-github-actions/signed-commit@4ab6f739af9efd1dc427fe23d44c13d2ebfe7bff # v6.8.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           pr_title: "Automated Update: Dependabot File"
