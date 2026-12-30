@@ -478,38 +478,38 @@ resource "aws_api_gateway_method_response" "remove_status_404" {
 }
 
 
-module "trigger_cadt_api" {
-  source              = "./modules/api_step_function"
-  api_name            = "trigger_cadt_api"
-  api_description     = "Trigger CADT API"
-  api_path            = "execute"
-  step_function       = module.trigger_cadt_step_function
-  sfn_type            = "standard"
-  enable_status_check = true
-  stages = [
-    {
-      stage_name             = "request",
-      stage_description      = "API Stage for testing",
-      burst_limit            = 20,
-      rate_limit             = 200,
-      throttling_burst_limit = 20,
-      throttling_rate_limit  = 200
+# module "trigger_cadt_api" {
+#   source              = "./modules/api_step_function"
+#   api_name            = "trigger_cadt_api"
+#   api_description     = "Trigger CADT API"
+#   api_path            = "execute"
+#   step_function       = module.trigger_cadt_step_function
+#   sfn_type            = "standard"
+#   enable_status_check = true
+#   stages = [
+#     {
+#       stage_name             = "request",
+#       stage_description      = "API Stage for testing",
+#       burst_limit            = 20,
+#       rate_limit             = 200,
+#       throttling_burst_limit = 20,
+#       throttling_rate_limit  = 200
 
-    }
-  ]
-  schema = {
-    type = "object"
-    properties = {
-      full_refresh = { type = "boolean" }
-      all_models   = { type = "boolean" }
-    }
-    required = [
-      "full_refresh",
-      "all_models",
-    ]
-  }
-  api_version = "0.1.0"
+#     }
+#   ]
+#   schema = {
+#     type = "object"
+#     properties = {
+#       full_refresh = { type = "boolean" }
+#       all_models   = { type = "boolean" }
+#     }
+#     required = [
+#       "full_refresh",
+#       "all_models",
+#     ]
+#   }
+#   api_version = "0.1.0"
 
-  api_gateway_endpoint = data.aws_vpc_endpoint.api_gateway.id
-  roles_to_allow       = tolist(data.aws_iam_roles.mod_plat_roles.arns)
-}
+#   api_gateway_endpoint = data.aws_vpc_endpoint.api_gateway.id
+#   roles_to_allow       = tolist(data.aws_iam_roles.mod_plat_roles.arns)
+# }
