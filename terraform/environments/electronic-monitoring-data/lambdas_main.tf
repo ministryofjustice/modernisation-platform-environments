@@ -1956,8 +1956,8 @@ module "send_data_quality_tables_to_serco" {
     GOV_NOTIFY_DQ_TEMPLATE     = jsondecode(data.aws_secretsmanager_secret_version.send_data_quality_tables_to_serco.secret_string)["template"]
     SERCO_DATA_QUALITY_EMAIL   = jsondecode(data.aws_secretsmanager_secret_version.send_data_quality_tables_to_serco.secret_string)["email"]
     GOV_NOTIFY_REPLY_KEY       = jsondecode(data.aws_secretsmanager_secret_version.send_data_quality_tables_to_serco.secret_string)["reply_key"]
-    SECRET_AZURE_TENANT_ID     = jsondecode(data.aws_secretsmanager_secret_version.entra_app_details[0].secret_string)["tenant_id"]
-    SECRET_AZURE_CLIENT_ID     = jsondecode(data.aws_secretsmanager_secret_version.entra_app_details[0].secret_string)["client_id"]
-    SECRET_AZURE_CLIENT_SECRET = jsondecode(data.aws_secretsmanager_secret_version.entra_app_details[0].secret_string)["client_secret"]
+    # SECRET_AZURE_TENANT_ID     = jsondecode(data.aws_secretsmanager_secret_version.entra_app_details[0].secret_string)["tenant_id"]
+    # SECRET_AZURE_CLIENT_ID     = jsondecode(data.aws_secretsmanager_secret_version.entra_app_details[0].secret_string)["client_id"]
+    # SECRET_AZURE_CLIENT_SECRET = jsondecode(data.aws_secretsmanager_secret_version.entra_app_details[0].secret_string)["client_secret"]
   }
 }
