@@ -61,51 +61,6 @@ locals {
       }
     }
 
-    ec2_autoscaling_groups = {
-      dev-win-2022 = merge(local.ec2_autoscaling_groups.base_windows, {
-        autoscaling_group = merge(local.ec2_autoscaling_groups.base_windows.autoscaling_group, {
-          # clean up Computer and DNS entry from azure.hmpp.root domain before using
-          desired_capacity = 0
-        })
-        config = merge(local.ec2_autoscaling_groups.base_windows.config, {
-          ami_name = "hmpps_windows_server_2022_release_2024-*"
-        })
-        ebs_volumes = {
-          "/dev/sda1" = { type = "gp3", size = 100 }
-        }
-        instance = merge(local.ec2_autoscaling_groups.base_windows.instance, {
-          instance_type = "t3.medium"
-        })
-        tags = merge(local.ec2_autoscaling_groups.base_windows.tags, {
-          description = "Windows Server 2022 instance for testing domain join and patching"
-          domain-name = "azure.hmpp.root"
-        })
-      })
-
-      dev-rhel85 = merge(local.ec2_autoscaling_groups.base_linux, {
-        autoscaling_group = merge(local.ec2_autoscaling_groups.base_linux.autoscaling_group, {
-          # clean up Computer and DNS entry from azure.hmpp.root domain before using
-          desired_capacity = 0
-        })
-        config = merge(local.ec2_autoscaling_groups.base_linux.config, {
-          ami_name = "base_rhel_8_5*"
-        })
-        instance = merge(local.ec2_autoscaling_groups.base_linux.instance, {
-          instance_type = "t3.medium"
-        })
-        user_data_cloud_init = merge(local.ec2_autoscaling_groups.base_linux.user_data_cloud_init, {
-          args = merge(local.ec2_autoscaling_groups.base_linux.user_data_cloud_init.args, {
-            branch = "main"
-          })
-        })
-        tags = merge(local.ec2_autoscaling_groups.base_linux.tags, {
-          ami         = "rhel_8_5"
-          description = "RHEL 8.5 instance for testing domain join and patching"
-          domain-name = "azure.hmpp.root"
-        })
-      })
-    }
-
     ec2_instances = {
 
       pp-jump2022-1 = merge(local.ec2_instances.jumpserver, {
