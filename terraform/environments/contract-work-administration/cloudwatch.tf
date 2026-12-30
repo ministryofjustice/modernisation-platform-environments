@@ -1113,22 +1113,10 @@ resource "aws_cloudwatch_metric_alarm" "database_ec2_swap" {
 ### CloudWatch Dashboard
 ################################
 
-data "template_file" "dashboard_ha" {
-  count    = contains(["development", "test"], local.environment) ? 0 : 1
-  template = file("${path.module}/dashboard_ha.tpl")
-
+resource "aws_cloudwatch_dashboard" "dashboard" {
+  dashboard_name = "${upper(local.application_name_short)}-Monitoring-Dashboard"
   # TODO Update the local variables to reference the correct alarms once they are created
-  vars = {
-    aws_region = "eu_west_2"
-  }
-}
-
-data "template_file" "dashboard_no_ha" {
-  count    = contains(["development", "test"], local.environment) ? 1 : 0
-  template = file("${path.module}/dashboard_no_ha.tpl")
-
-  # TODO Update the local variables to reference the correct alarms once they are created
-  vars = {
+  dashboard_body = contains(["development", "test"], local.environment) ? templatefile("${path.module}/dashboard_no_ha.tpl", {
     aws_region                       = "eu-west-2"
     dashboard_refresh_period         = 60
     database_instance_id             = aws_instance.database.id
@@ -1164,10 +1152,7 @@ data "template_file" "dashboard_no_ha" {
     efs_data_write_alarm             = aws_cloudwatch_metric_alarm.efs_data_write.arn
     database_ec2_swap_alarm          = aws_cloudwatch_metric_alarm.database_ec2_swap.arn
 
-  }
-}
-
-resource "aws_cloudwatch_dashboard" "dashboard" {
-  dashboard_name = "${upper(local.application_name_short)}-Monitoring-Dashboard"
-  dashboard_body = contains(["development", "test"], local.environment) ? data.template_file.dashboard_no_ha[0].rendered : data.template_file.dashboard_ha[0].rendered
+    }) : templatefile("${path.module}/dashboard_ha.tpl", {
+    aws_region = "eu_west_2"
+  })
 }
