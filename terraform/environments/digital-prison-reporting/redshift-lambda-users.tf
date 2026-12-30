@@ -4,6 +4,7 @@
 locals {
   redshift_lambda_users = {
     multiphase_lambda = "multiphase_lambda"
+    scheduled_dataset = "scheduled_dataset"
   }
 }
 
