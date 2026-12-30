@@ -370,13 +370,21 @@ resource "aws_ecs_task_definition" "wipe_environment" {
   container_definitions = jsonencode([merge(
     local.script_runner_container_definition,
     local.wipe_efs ? {
-      mountPoints = [{
+      mountPoints = concat(local.script_runner_container_definition.mountPoints, [{
         sourceVolume  = "efs"
         containerPath = local.wipe_efs_mount_path
         readOnly      = false
-      }]
+      }])
     } : {},
   )])
+
+  dynamic "volume" {
+    for_each = local.script_runner_scratch_volumes
+
+    content {
+      name = volume.key
+    }
+  }
 
   dynamic "volume" {
     for_each = local.wipe_efs ? [1] : []
