@@ -2,7 +2,7 @@
 # https://docs.aws.amazon.com/AWSEC2/latest/WindowsGuide/ec2launch-v2-settings.html#ec2launch-v2-task-configuration
 # See C:\ProgramData\Amazon\EC2Launch\log for logs
 # See C:\Windows\System32\config\systemprofile\AppData\Local\Temp\EC2Launch* for script output
-version: ${try(version, "1.0")} # 1.0 (to be deprecated) runs after SSM Agent starts whereas 1.1 runs before.
+version: 1.0 # 1.0 (to be deprecated) runs after SSM Agent starts whereas 1.1 runs before.
 tasks:
   - task: executeScript
     inputs:
