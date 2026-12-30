@@ -98,7 +98,7 @@ module "cross_account_details" {
 }
 
 module "entra_app_details" {
-  count  = local.is-test ? 0 : 1
+  count  = 1
   source = "terraform-aws-modules/secrets-manager/aws"
 
   name_prefix             = "entra_app_details"
