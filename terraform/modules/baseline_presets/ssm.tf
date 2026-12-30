@@ -29,7 +29,7 @@ locals {
       patch-manager-run-patch-baseline-group2     = "cron(30 7 ? * THU *)"
       update-ssm-agent-patchgroup1                = "cron(30 7 ? * MON *)"
       update-ssm-agent-patchgroup2                = "cron(30 7 ? * WED *)"
-      update-configuration-management-daily       = "cron(00 8 ? * * *)"
+      update-configuration-management-daily       = "cron(10 16 ? * * *)"
       update-configuration-management-patchgroup1 = "cron(00 8 ? * MON *)"
       update-configuration-management-patchgroup2 = "cron(00 8 ? * WED *)"
     }
@@ -110,6 +110,10 @@ locals {
     ec2-configuration-management-windows-daily = {
       apply_only_at_cron_interval = true
       name                        = "ec2-configuration-management-windows"
+      parameters = {
+        branch               = "PLATOPS/issue-399/HmppsJump2022-patching"
+        powershellScriptArgs = "@(\"-Patch\")"
+      }
       schedule_expression         = local.ssm_schedule_expressions[var.environment.environment].update-configuration-management-daily
       targets = [
         { key = "tag:update-configuration-management", values = ["daily"] },
