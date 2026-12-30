@@ -1201,6 +1201,7 @@ variable "ssm_associations" {
     name                        = string
     max_concurrency             = optional(number)
     max_errors                  = optional(number)
+    parameters                  = optional(map(string))
     schedule_expression         = optional(string)
     output_location = optional(object({
       s3_bucket_name = string # or s3_buckets map key
@@ -1231,9 +1232,9 @@ variable "ssm_maintenance_window_run_commands" {
     description = optional(string)
 
     # window settings
-    cutoff            = number # hours
+    cutoff            = number # hours
     duration          = number # hours
-    schedule          = string # cron format
+    schedule          = string # cron format
     schedule_timezone = optional(string)
     targets_by_tag    = map(list(string))
 
