@@ -275,6 +275,7 @@ data "aws_iam_policy_document" "trigger_cadt_step_function_policy_document" {
       module.trigger_cadt.lambda_function_arn,
       module.poll_cadt.lambda_function_arn,
       module.lake_formation_permission_granter.lambda_function_arn,
+      module.send_data_quality_tables_to_serco.lambda_function_arn,
     ]
   }
 }
