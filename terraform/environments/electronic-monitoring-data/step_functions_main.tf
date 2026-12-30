@@ -424,6 +424,21 @@ resource "aws_sfn_state_machine" "landing_dlq_redriver" {
 # Trigger create-a-derived-table step function
 # --------------------------------------------
 
+locals {
+  cpr_lf_grants = {
+      database             = "intermediate_fms${local.dbt_suffix}"
+      principal_arn        = module.emd_api_integration_role.iam_role_arn
+      tables = [
+        "int_device_wearer_incr",
+      ]
+      table_permissions = [
+        "SELECT",
+        "DESCRIBE",
+      ]
+    },
+}
+
+
 module "trigger_cadt_step_function" {
   source       = "./modules/step_function"
   name         = "trigger-create-a-derived-table"
@@ -437,6 +452,10 @@ module "trigger_cadt_step_function" {
       "grant_lf_permissions" = (
         module.lake_formation_permission_granter.lambda_function_name
       ),
+      "cpr_lf_permission_grants" = jsonencode({
+        fail_on_missing = true
+        grants          = local.cpr_lf_grants
+      })
       "dq_lambda_function" = module.send_data_quality_tables_to_serco.lambda_function_name,
       "dbt_suffix"         = local.dbt_suffix,
       "lf_permission_grants" = jsonencode({
