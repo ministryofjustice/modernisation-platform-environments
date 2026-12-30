@@ -1,6 +1,6 @@
 #tfsec:ignore:AVD-AWS-0132:TODO Will be addressed as part of https://dsdmoj.atlassian.net/browse/LASB-3390
 module "s3-bucket" {
-  source = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=568694e50e03630d99cb569eafa06a0b879a1239"
+  source = "github.com/ministryofjustice/modernisation-platform-terraform-s3-bucket?ref=494aa4438cec612e45387109caa832aff4cac1ce" # v9.0.1
 
   bucket_prefix      = "athena-query-s3-bucket"
   versioning_enabled = false
@@ -79,6 +79,5 @@ data "aws_iam_policy_document" "bucket_policy" {
     }
   }
 }
-
 
 

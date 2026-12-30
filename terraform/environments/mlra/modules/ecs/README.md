@@ -47,13 +47,13 @@ module "mlra-ecs" {
 | Name                                                                     | Version  |
 | ------------------------------------------------------------------------ | -------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement_terraform) | >= 1.0.1 |
-| <a name="requirement_aws"></a> [aws](#requirement_aws)                   | ~> 4.0   |
+| <a name="requirement_aws"></a> [aws](#requirement_aws)                   | ~> 6.0   |
 
 ## Providers
 
 | Name                                             | Version |
 | ------------------------------------------------ | ------- |
-| <a name="provider_aws"></a> [aws](#provider_aws) | ~> 4.0  |
+| <a name="provider_aws"></a> [aws](#provider_aws) | ~> 6.0  |
 
 ## Modules
 
@@ -94,8 +94,8 @@ No modules.
 
 ## Inputs
 
-| Name                                                                                                   | Description                                                                                                    | Type                                                                                                                                                                                         | Default | Required |
-| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | :------: |
+| Name | Description | Type | Default | Required |
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_app_count"></a> [app_count](#input_app_count)                                           | Number of docker containers to run                                                                             | `string`                                                                                                                                                                                     | n/a     |   yes    |
 | <a name="input_app_name"></a> [app_name](#input_app_name)                                              | Name of the application                                                                                        | `string`                                                                                                                                                                                     | n/a     |   yes    |
 | <a name="input_appscaling_max_capacity"></a> [appscaling_max_capacity](#input_appscaling_max_capacity) | Maximum capacity of the application scaling target                                                             | `number`                                                                                                                                                                                     | `3`     |    no    |
