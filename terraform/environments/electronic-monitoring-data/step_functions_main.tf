@@ -431,7 +431,7 @@ module "trigger_cadt_step_function" {
   variable_dictionary = tomap(
     {
       "trigger_cadt" = module.trigger_cadt.lambda_function_name,
-      "trigger_cpr"  = module.[0].lambda_function_name,
+      "trigger_cpr"  = module.trigger_api_integration[0].lambda_function_name,
       "environment"  = local.environment,
       "poll_cadt"    = module.poll_cadt.lambda_function_name,
       "grant_lf_permissions" = (
