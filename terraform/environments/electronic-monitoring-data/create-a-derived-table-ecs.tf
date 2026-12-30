@@ -3,6 +3,20 @@ resource "aws_cloudwatch_log_group" "ecs_cadt" {
   retention_in_days = 14
 }
 
+data "aws_iam_policy_document" "ecs_logging" {
+  statement {
+    effect = "Allow"
+    principals {
+      type        = "Service"
+      identifiers = ["ecs.amazonaws.com"]
+    }
+    actions = [
+      "logs:PutLogEvents",
+      "logs:CreateLogStream",
+    ]
+    resources = ["${aws_cloudwatch_log_group.ecs_cadt.arn}:*"]
+  }
+}
 
 resource "aws_cloudwatch_log_resource_policy" "ecs_cadt" {
   policy_name     = "cadt-logs-policy"
