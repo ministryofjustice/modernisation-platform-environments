@@ -110,27 +110,6 @@ locals {
         })
       })
 
-      dev-donotuse-1 = merge(local.ec2_instances.jumpserver, {
-        cloudwatch_metric_alarms = {}
-        config = merge(local.ec2_instances.jumpserver.config, {
-          ami_name          = "hmpps_windows_server_2022_release_2025-01-02T00-00-40.487Z"
-          availability_zone = "eu-west-2c"
-          user_data_raw = base64encode(templatefile(
-            "../../modules/baseline_presets/ec2-user-data/user-data-pwsh.yaml.tftpl", {
-              branch = "PLATOPS/issue-399/HmppsJump2022-patching"
-            }
-          ))
-        })
-        instance = merge(local.ec2_instances.jumpserver.instance, {
-          instance_type = "t3.large"
-        })
-        tags = merge(local.ec2_instances.jumpserver.tags, {
-          domain-name                     = "azure.noms.root"
-          gha-jumpserver-startstop        = "development"
-          instance-scheduling             = "skip-scheduling"
-          update-configuration-management = "daily"
-        })
-      })
     }
 
     lbs = {
