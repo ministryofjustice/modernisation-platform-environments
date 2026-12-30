@@ -424,27 +424,27 @@ resource "aws_sfn_state_machine" "landing_dlq_redriver" {
 # Trigger create-a-derived-table step function
 # --------------------------------------------
 
-module "trigger_cadt_step_function" {
-  source       = "./modules/step_function"
-  name         = "trigger-create-a-derived-table"
-  iam_policies = tomap({ "trigger_cadt_step_function_policy" = aws_iam_policy.trigger_cadt_step_function_policy })
-  variable_dictionary = tomap(
-    {
-      "trigger_cadt" = module.trigger_cadt.lambda_function_name,
-      "environment"  = local.environment,
-      "poll_cadt"    = module.poll_cadt.lambda_function_name,
-      "grant_lf_permissions" = (
-        module.lake_formation_permission_granter.lambda_function_name
-      ),
-      # "dq_lambda_function" = module.send_data_quality_tables_to_serco.lambda_function_name,
-      "dbt_suffix"         = local.dbt_suffix,
-      "lf_permission_grants" = jsonencode({
-        fail_on_missing = true
-        grants          = local.downstream_reconciliation_lf_grants
-      })
-    }
-  )
-  type = "STANDARD"
-}
+# module "trigger_cadt_step_function" {
+#   source       = "./modules/step_function"
+#   name         = "trigger-create-a-derived-table"
+#   iam_policies = tomap({ "trigger_cadt_step_function_policy" = aws_iam_policy.trigger_cadt_step_function_policy })
+#   variable_dictionary = tomap(
+#     {
+#       "trigger_cadt" = module.trigger_cadt.lambda_function_name,
+#       "environment"  = local.environment,
+#       "poll_cadt"    = module.poll_cadt.lambda_function_name,
+#       "grant_lf_permissions" = (
+#         module.lake_formation_permission_granter.lambda_function_name
+#       ),
+#       # "dq_lambda_function" = module.send_data_quality_tables_to_serco.lambda_function_name,
+#       "dbt_suffix"         = local.dbt_suffix,
+#       "lf_permission_grants" = jsonencode({
+#         fail_on_missing = true
+#         grants          = local.downstream_reconciliation_lf_grants
+#       })
+#     }
+#   )
+#   type = "STANDARD"
+# }
 
 

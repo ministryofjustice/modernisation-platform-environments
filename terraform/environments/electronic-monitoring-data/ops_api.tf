@@ -71,30 +71,30 @@ locals {
         ]
       })
     }
-    cadt = {
-      path              = "cadt"
-      enabled           = true
-      state_machine_arn = module.trigger_cadt_step_function.arn
-      start_action      = "StartExecution"
-      response_type     = "standard"
-      status_enabled    = true
-      burst_limit       = 20
-      rate_limit        = 200
-      principals        = [module.cadt_api_trigger.iam_role_arn]
-      schema = jsonencode({
-        type = "object"
-        properties = {
-          full_refresh = { type = "boolean" }
-          all_models   = { type = "boolean" }
-          branch_name  = { type = "string" }
-        }
-        required = [
-          "full_refresh",
-          "all_models",
-          "branch_name",
-        ]
-      })
-    }
+    # cadt = {
+    #   path              = "cadt"
+    #   enabled           = true
+    #   state_machine_arn = module.trigger_cadt_step_function.arn
+    #   start_action      = "StartExecution"
+    #   response_type     = "standard"
+    #   status_enabled    = true
+    #   burst_limit       = 20
+    #   rate_limit        = 200
+    #   principals        = [module.cadt_api_trigger.iam_role_arn]
+    #   schema = jsonencode({
+    #     type = "object"
+    #     properties = {
+    #       full_refresh = { type = "boolean" }
+    #       all_models   = { type = "boolean" }
+    #       branch_name  = { type = "string" }
+    #     }
+    #     required = [
+    #       "full_refresh",
+    #       "all_models",
+    #       "branch_name",
+    #     ]
+    #   })
+    # }
   }
 
   ops_api_routes = {
@@ -403,23 +403,23 @@ data "aws_iam_policy_document" "ops_api_integrations" {
     resources = [module.get_zipped_file_api.arn]
   }
 
-  statement {
-    effect  = "Allow"
-    actions = ["states:StartExecution"]
-    resources = compact([
-      module.trigger_cadt_step_function.arn,
-      local.ops_api_p1_ears_sars_routes_enabled ? module.ears_sars_step_function[0].arn : null,
-    ])
-  }
+  # statement {
+  #   effect  = "Allow"
+  #   actions = ["states:StartExecution"]
+  #   resources = compact([
+  #     module.trigger_cadt_step_function.arn,
+  #     local.ops_api_p1_ears_sars_routes_enabled ? module.ears_sars_step_function[0].arn : null,
+  #   ])
+  # }
 
-  statement {
-    effect  = "Allow"
-    actions = ["states:DescribeExecution"]
-    resources = compact([
-      "${replace(module.trigger_cadt_step_function.arn, "stateMachine", "execution")}:*",
-      local.ops_api_p1_ears_sars_routes_enabled ? "${replace(module.ears_sars_step_function[0].arn, "stateMachine", "execution")}:*" : null,
-    ])
-  }
+  # statement {
+  #   effect  = "Allow"
+  #   actions = ["states:DescribeExecution"]
+  #   resources = compact([
+  #     "${replace(module.trigger_cadt_step_function.arn, "stateMachine", "execution")}:*",
+  #     local.ops_api_p1_ears_sars_routes_enabled ? "${replace(module.ears_sars_step_function[0].arn, "stateMachine", "execution")}:*" : null,
+  #   ])
+  # }
 
   dynamic "statement" {
     for_each = local.ops_api_p1_ears_sars_routes_enabled ? [1] : []
