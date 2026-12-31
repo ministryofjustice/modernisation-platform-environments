@@ -61,7 +61,7 @@
       "slack_confirmations_enabled": true,
       "usage_report_enabled": false,
       "usage_report_interval_minutes": 15,
-      "prototype_expiry_enabled": false,
+      "prototype_expiry_enabled": true,
       "prototype_expiry_schedule": "cron(0 1 * * ? *)",
       "prototype_expiry_max_age_days": 30,
       "prototype_expiry_warning_days": 7
@@ -81,9 +81,9 @@
       "slack_confirmations_enabled": true,
       "usage_report_enabled": true,
       "usage_report_interval_minutes": 15,
-      "prototype_expiry_enabled": false,
+      "prototype_expiry_enabled": true,
       "prototype_expiry_schedule": "cron(0 1 * * ? *)",
-      "prototype_expiry_max_age_days": 180,
+      "prototype_expiry_max_age_days": 30,
       "prototype_expiry_warning_days": 7
     }
   }
