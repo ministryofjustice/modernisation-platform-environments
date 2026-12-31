@@ -21,48 +21,54 @@ locals {
     }
   }
 
-  # ssm agent / config management updates are at different times to patching
   # non-prod environments typically up 7am - 7pm
+  # - Windows definition applied daily (tag os-type = Windows)
+  # - OS Patching  applied weekly (opt-in tag run-patch-baseline = weekly and Patch Group = patchgroup1 or patchgroup2)
+  # - SSM Agent    updated weekly (opt-in tag update-ssm-agent = patchgroup1 or patchgroup2) 
+  # - App Patching applied weekly (opt-in tag update-configuration-management = patchgroup1 or patchgroup2)
+  #
+  # patchgroup1: OS patching on day1 (TUE or WED), SSMAgent/ConfigManagement on day2 (THU)
+  # patchgroup2: OS patching on day2 (THU),        SSMAgent/ConfigManagement on day1 (TUE or WED)
   ssm_schedule_expressions = {
     development = {
       install-windows-definition-updates          = "cron(15 7 ? * * *)"
       patch-manager-run-patch-baseline-group1     = "cron(30 7 ? * TUE *)"
       patch-manager-run-patch-baseline-group2     = "cron(30 7 ? * THU *)"
-      update-ssm-agent-patchgroup1                = "cron(30 7 ? * MON *)"
-      update-ssm-agent-patchgroup2                = "cron(30 7 ? * WED *)"
+      update-ssm-agent-patchgroup1                = "cron(30 7 ? * THU *)"
+      update-ssm-agent-patchgroup2                = "cron(30 7 ? * TUE *)"
+      update-configuration-management-patchgroup1 = "cron(45 7 ? * THU *)"
+      update-configuration-management-patchgroup2 = "cron(45 7 ? * TUE *)"
       update-configuration-management-daily       = "cron(00 8 ? * * *)"
-      update-configuration-management-patchgroup1 = "cron(00 8 ? * MON *)"
-      update-configuration-management-patchgroup2 = "cron(00 8 ? * WED *)"
     }
     test = {
       install-windows-definition-updates          = "cron(15 7 ? * * *)"
       patch-manager-run-patch-baseline-group1     = "cron(30 7 ? * TUE *)"
       patch-manager-run-patch-baseline-group2     = "cron(30 7 ? * THU *)"
-      update-ssm-agent-patchgroup1                = "cron(30 7 ? * MON *)"
-      update-ssm-agent-patchgroup2                = "cron(30 7 ? * WED *)"
+      update-ssm-agent-patchgroup1                = "cron(30 7 ? * THU *)"
+      update-ssm-agent-patchgroup2                = "cron(30 7 ? * TUE *)"
+      update-configuration-management-patchgroup1 = "cron(45 7 ? * THU *)"
+      update-configuration-management-patchgroup2 = "cron(45 7 ? * TUE *)"
       update-configuration-management-daily       = "cron(00 8 ? * * *)"
-      update-configuration-management-patchgroup1 = "cron(00 8 ? * MON *)"
-      update-configuration-management-patchgroup2 = "cron(00 8 ? * WED *)"
     }
     preproduction = {
       install-windows-definition-updates          = "cron(15 7 ? * * *)"
       patch-manager-run-patch-baseline-group1     = "cron(30 7 ? * WED *)"
       patch-manager-run-patch-baseline-group2     = "cron(30 7 ? * THU *)"
-      update-ssm-agent-patchgroup1                = "cron(00 12 ? * TUE *)"
-      update-ssm-agent-patchgroup2                = "cron(00 12 ? * WED *)"
-      update-configuration-management-daily       = "cron(30 12 ? * * *)"
-      update-configuration-management-patchgroup1 = "cron(30 12 ? * TUE *)"
-      update-configuration-management-patchgroup2 = "cron(30 12 ? * WED *)"
+      update-ssm-agent-patchgroup1                = "cron(30 7 ? * THU *)"
+      update-ssm-agent-patchgroup2                = "cron(30 7 ? * WED *)"
+      update-configuration-management-patchgroup1 = "cron(45 7 ? * THU *)"
+      update-configuration-management-patchgroup2 = "cron(45 7 ? * WED *)"
+      update-configuration-management-daily       = "cron(00 8 ? * * *)"
     }
     production = {
       install-windows-definition-updates          = "cron(00 01 ? * * *)"
       patch-manager-run-patch-baseline-group1     = "cron(00 03 ? * TUE *)"
       patch-manager-run-patch-baseline-group2     = "cron(00 03 ? * THU *)"
-      update-ssm-agent-patchgroup1                = "cron(00 18 ? * WED *)"
-      update-ssm-agent-patchgroup2                = "cron(00 18 ? * THU *)"
-      update-configuration-management-daily       = "cron(30 18 ? * * *)"
-      update-configuration-management-patchgroup1 = "cron(30 18 ? * WED *)"
-      update-configuration-management-patchgroup2 = "cron(30 18 ? * THU *)"
+      update-ssm-agent-patchgroup1                = "cron(00 04 ? * THU *)"
+      update-ssm-agent-patchgroup2                = "cron(00 04 ? * TUE *)"
+      update-configuration-management-patchgroup1 = "cron(30 04 ? * THU *)"
+      update-configuration-management-patchgroup2 = "cron(30 04 ? * TUE *)"
+      update-configuration-management-daily       = "cron(00 05 ? * * *)"
     }
   }
 
