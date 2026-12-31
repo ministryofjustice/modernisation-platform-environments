@@ -27,6 +27,7 @@ class WorkerTests(unittest.TestCase):
     def setUp(self):
         self.store = Mock()
         self.store.claim.return_value = True
+        self.store.pending_completion.return_value = None
         self.secrets = Mock()
         self.secrets.get_secret_value.side_effect = [
             {"SecretString": json.dumps({"notifications": {"slack": "products"}})}]
@@ -134,6 +135,47 @@ class WorkerTests(unittest.TestCase):
         from urllib.parse import unquote
         self.assertEqual(unquote(description.split("Pickup path (URL-encoded): ", 1)[1].split("\n", 1)[0]), key)
         self.assertFalse(payload["metadata"]["enableCustomActions"])
+
+    def test_emits_completion_event_after_slack_notification(self):
+        complete = Mock()
+        ticks = iter([NOW, NOW + 120])
+        result = process(record(), CONFIG, self.store, self.secrets, self.send, lambda: next(ticks), self.retainer, complete=complete)
+        self.assertEqual(result, "published")
+        complete.assert_called_once()
+        detail = complete.call_args.args[0]
+        self.assertEqual(detail["data"]["fileId"], DATA["fileId"])
+        self.assertEqual(detail["data"]["actionExecutionId"], DATA["actionExecutionId"])
+        self.assertEqual(detail["data"]["actionDefinitionId"], "pull-from-presigned-url")
+        self.assertEqual(detail["data"]["status"], "succeeded")
+        self.assertEqual(detail["data"]["completedAt"], "2026-09-30T10:02:00Z")
+        self.assertEqual(detail["data"]["result"], {"pattern": "pull-from-presigned-url"})
+        self.assertEqual(detail["metadata"]["idempotencyKey"], f"action-complete:{DATA['actionExecutionId']}")
+        self.store.mark_notified.assert_called_once()
+        self.store.complete.assert_called_once()
+
+    def test_skips_completion_event_when_dispatch_also_has_delivery_action(self):
+        complete = Mock()
+        data = copy.deepcopy(DATA)
+        data["action"] = {"name": "push-to-s3"}
+        result = process(record(data), CONFIG, self.store, self.secrets, self.send, lambda: NOW, self.retainer, complete=complete)
+        self.assertEqual(result, "published")
+        self.send.assert_called_once()
+        complete.assert_not_called()
+        self.store.mark_notified.assert_not_called()
+        self.store.complete.assert_called_once()
+
+    def test_retries_pending_completion_even_after_12h_expiry_without_resending_slack(self):
+        complete = Mock()
+        data = copy.deepcopy(DATA)
+        data["requestedAt"] = "2026-09-28T10:00:00Z"
+        self.store.pending_completion.return_value = "2026-09-28T21:59:00Z"
+        result = process(record(data), CONFIG, self.store, self.secrets, self.send, lambda: NOW, self.retainer, complete=complete)
+        self.assertEqual(result, "published")
+        self.send.assert_not_called()
+        self.retainer.prepare.assert_not_called()
+        complete.assert_called_once()
+        self.assertEqual(complete.call_args.args[0]["data"]["completedAt"], "2026-09-28T21:59:00Z")
+        self.store.complete.assert_called_once()
 
     def test_store_retries_in_progress_but_acknowledges_sent(self):
         class ConditionalError(Exception):

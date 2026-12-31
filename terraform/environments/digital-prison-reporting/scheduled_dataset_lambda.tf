@@ -1,13 +1,20 @@
 module "scheduled_dataset_lambda" {
   source = "./modules/lambdas/generic"
 
-  enable_lambda  = local.lambda_scheduled_dataset_enabled
-  name           = local.lambda_scheduled_dataset_name
-  s3_bucket      = local.lambda_scheduled_dataset_code_s3_bucket
-  s3_key         = local.lambda_scheduled_dataset_code_s3_key
-  handler        = local.lambda_scheduled_dataset_handler
-  runtime        = local.lambda_scheduled_dataset_runtime
-  policies       = local.lambda_scheduled_dataset_policies
+  enable_lambda = local.lambda_scheduled_dataset_enabled
+  name          = local.lambda_scheduled_dataset_name
+  s3_bucket     = local.lambda_scheduled_dataset_code_s3_bucket
+  s3_key        = local.lambda_scheduled_dataset_code_s3_key
+  handler       = local.lambda_scheduled_dataset_handler
+  runtime       = local.lambda_scheduled_dataset_runtime
+  policies = [
+    "arn:aws:iam::${local.account_id}:policy/${local.s3_read_access_policy}",
+    "arn:aws:iam::${local.account_id}:policy/${local.kms_read_access_policy}",
+    "arn:aws:iam::${local.account_id}:policy/${local.project}-redshift-scheduled_dataset-secret-${local.environment}",
+    "arn:aws:iam::${local.account_id}:policy/${local.project}-redshift-dataapi-query-execution-access",
+    aws_iam_policy.dpd_table_read_policy.arn,
+    aws_iam_policy.dpr_event_bus_write_events_policy.arn
+  ]
   tracing        = local.lambda_scheduled_dataset_tracing
   timeout        = local.lambda_scheduled_dataset_timeout_seconds
   memory_size    = local.lambda_scheduled_dataset_memory_size
@@ -18,7 +25,7 @@ module "scheduled_dataset_lambda" {
   env_vars = {
     "CLUSTER_ID"            = local.lambda_scheduled_dataset_cluster_id
     "DB_NAME"               = local.lambda_scheduled_dataset_database_name
-    "CREDENTIAL_SECRET_ARN" = local.lambda_scheduled_dataset_secret_arn
+    "CREDENTIAL_SECRET_ARN" = aws_secretsmanager_secret.redshift_lambda_user["scheduled_dataset"].arn
     "DPD_DDB_TABLE_ARN"     = local.lambda_scheduled_dataset_dpd_ddb_table_arn
   }
 
@@ -37,6 +44,10 @@ module "scheduled_dataset_lambda" {
     }
   )
 
+  depends_on = [
+    aws_iam_policy.lambda_secret["scheduled_dataset"],
+    aws_secretsmanager_secret_version.redshift_lambda_user["scheduled_dataset"]
+  ]
 }
 
 module "scheduled_dataset_lambda_trigger" {

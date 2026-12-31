@@ -1,6 +1,6 @@
 {
   "Comment": "TriggerCreateADerivedTable",
-  "StartAt": "${environment == "production" ? "CheckFullRefresh" : "Lambda Invoke"}",
+  "StartAt": "${environment == "production" ? "CheckFullRefresh" : "RunStages"}",
   "States": {
     %{ if environment == "production" }
     "CheckFullRefresh": {
@@ -11,7 +11,7 @@
           "Condition": "{% $states.input.full_refresh = true %}"
         },
         {
-          "Next": "Lambda Invoke",
+          "Next": "RunStages",
           "Condition": "{% $states.input.full_refresh = false %}"
         }
       ]
@@ -19,54 +19,220 @@
     "WaitUntil11pm": {
       "Type": "Wait",
       "Timestamp": "{% $substringBefore($now(), 'T') & 'T23:00:00Z' %}",
-      "Next": "Lambda Invoke"
+      "Next": "RunStages"
     },
     %{ endif }
-    "Lambda Invoke": {
-      "Type": "Task",
-      "Resource": "arn:aws:states:::lambda:invoke",
-      "Output": "{% $merge([$states.input, {'task_arns': $states.result.Payload}]) %}",
-      "Arguments": {
-        "Payload": "{% $states.input %}",
-        "FunctionName": "${trigger_cadt}"
-      },
-      "Retry": [
+    "RunStages": {
+      "Type": "Parallel",
+      "Branches": [
         {
-          "ErrorEquals": [
-            "Lambda.ServiceException",
-            "Lambda.AWSLambdaException",
-            "Lambda.SdkClientException",
-            "Lambda.TooManyRequestsException"
-          ],
-          "IntervalSeconds": 1,
-          "MaxAttempts": 3,
-          "BackoffRate": 2,
-          "JitterStrategy": "FULL"
-        }
-      ],
-      "Next": "PollCadt"
-    },
-  "PollCadt": {
-      "Type": "Task",
-      "Resource": "arn:aws:states:::lambda:invoke",
-      "Output": "{% $states.result.Payload %}",
-      "Arguments": {
-        "Payload": "{% $states.input %}",
-        "FunctionName": "${poll_cadt}"
-      },
-      "Retry": [
-        {
-          "ErrorEquals": ["NotCompleteError"],
-          "IntervalSeconds": 60,
-          "MaxAttempts": 480,
-          "BackoffRate": 1
+          "StartAt": "InvokePreCPR",
+          "States": {
+            "InvokePreCPR": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Arguments": {
+                "FunctionName": "${trigger_cadt}",
+                "Payload": "{% $merge([$states.context.Execution.Input, {'stage': 'pre_cpr'}]) %}"
+              },
+              "Output": "{% $merge([$states.context.Execution.Input, {'stage': 'pre_cpr', 'task_arns': $states.result.Payload}]) %}",
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException",
+                    "Lambda.TooManyRequestsException"
+                  ],
+                  "IntervalSeconds": 1,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "Next": "PollPreCPR"
+            },
+            "PollPreCPR": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Arguments": {
+                "FunctionName": "${poll_cadt}",
+                "Payload": "{% $states.input %}"
+              },
+              "Output": "{% $states.result.Payload %}",
+              "Retry": [
+                {
+                  "ErrorEquals": ["NotCompleteError"],
+                  "IntervalSeconds": 60,
+                  "MaxAttempts": 480,
+                  "BackoffRate": 1
+                },
+                {
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException",
+                    "Lambda.TooManyRequestsException"
+                  ],
+                  "IntervalSeconds": 5,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "Next": "CPRGrantLakeFormationPermissions"
+            },
+            "CPRGrantLakeFormationPermissions": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Arguments": {
+                "Payload": ${cpr_lf_permission_grants},
+                "FunctionName": "${grant_lf_permissions}"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException",
+                    "Lambda.TooManyRequestsException"
+                  ],
+                  "IntervalSeconds": 5,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "Next": "RunCPRMatching"
+            },
+            "RunCPRMatching": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+              "Arguments": {
+                "FunctionName": "${trigger_cpr}",
+                "Payload": {
+                  "taskToken": "{% $states.context.Task.Token %}",
+                  "pipeline_name": "person_record",
+                  "input": "{% $states.input %}"
+                }
+              },
+              "TimeoutSeconds": 28800,
+              "Next": "InvokePostCPR"
+            },
+            "InvokePostCPR": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Arguments": {
+                "FunctionName": "${trigger_cadt}",
+                "Payload": "{% $merge([$states.context.Execution.Input, {'stage': 'post_cpr'}]) %}"
+              },
+              "Output": "{% $merge([$states.context.Execution.Input, {'stage': 'post_cpr', 'task_arns': $states.result.Payload}]) %}",
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException",
+                    "Lambda.TooManyRequestsException"
+                  ],
+                  "IntervalSeconds": 1,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "Next": "PollPostCPR"
+            },
+            "PollPostCPR": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Arguments": {
+                "FunctionName": "${poll_cadt}",
+                "Payload": "{% $states.input %}"
+              },
+              "Output": "{% $states.result.Payload %}",
+              "Retry": [
+                {
+                  "ErrorEquals": ["NotCompleteError"],
+                  "IntervalSeconds": 60,
+                  "MaxAttempts": 480,
+                  "BackoffRate": 1
+                },
+                {
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException",
+                    "Lambda.TooManyRequestsException"
+                  ],
+                  "IntervalSeconds": 5,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "End": true
+            }
+          }
         },
         {
-          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
-          "IntervalSeconds": 5,
-          "MaxAttempts": 3,
-          "BackoffRate": 2,
-          "JitterStrategy": "FULL"
+          "StartAt": "InvokeNoCPR",
+          "States": {
+            "InvokeNoCPR": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Arguments": {
+                "FunctionName": "${trigger_cadt}",
+                "Payload": "{% $merge([$states.context.Execution.Input, {'stage': 'no_cpr'}]) %}"
+              },
+              "Output": "{% $merge([$states.context.Execution.Input, {'stage': 'no_cpr', 'task_arns': $states.result.Payload}]) %}",
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException",
+                    "Lambda.TooManyRequestsException"
+                  ],
+                  "IntervalSeconds": 1,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "Next": "PollNoCPR"
+            },
+            "PollNoCPR": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Arguments": {
+                "FunctionName": "${poll_cadt}",
+                "Payload": "{% $states.input %}"
+              },
+              "Output": "{% $states.result.Payload %}",
+              "Retry": [
+                {
+                  "ErrorEquals": ["NotCompleteError"],
+                  "IntervalSeconds": 60,
+                  "MaxAttempts": 480,
+                  "BackoffRate": 1
+                },
+                {
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException",
+                    "Lambda.TooManyRequestsException"
+                  ],
+                  "IntervalSeconds": 5,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "End": true
+            }
+          }
         }
       ],
       "Next": "GrantLakeFormationPermissions"
@@ -92,7 +258,43 @@
           "JitterStrategy": "FULL"
         }
       ],
-      "End": true
+      "Next": "SendDataQualityMessages"
+    },
+    "SendDataQualityMessages": {
+      "Type": "Map",
+      "Items": "{% [{'database_name': 'derived${dbt_suffix}', 'table_name': 'data_quality_device_wearer'}] %}",
+      "ItemProcessor": {
+        "ProcessorConfig": {
+          "Mode": "INLINE"
+        },
+      "StartAt": "SendDataQualityMessage",
+      "States": {
+        "SendDataQualityMessage": {
+          "Type": "Task",
+          "Resource": "arn:aws:states:::lambda:invoke",
+          "Arguments": {
+            "Payload": "{% $states.input %}",
+            "FunctionName": "${dq_lambda_function}"
+          },
+          "Retry": [
+            {
+              "ErrorEquals": [
+                "Lambda.ServiceException",
+                "Lambda.AWSLambdaException",
+                "Lambda.SdkClientException",
+                "Lambda.TooManyRequestsException"
+              ],
+              "IntervalSeconds": 5,
+              "MaxAttempts": 3,
+              "BackoffRate": 2,
+              "JitterStrategy": "FULL"
+            }
+          ],
+          "End": true
+        }
+      }
+    },
+    "End": true
     }
   },
   "QueryLanguage": "JSONata"

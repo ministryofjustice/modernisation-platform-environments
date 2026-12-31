@@ -133,6 +133,7 @@ resource "aws_cloudwatch_metric_alarm" "ecs_healthy_hosts_fatal" {
   statistic           = "Minimum"
   metric_name         = "HealthyHostCount"
   comparison_operator = "LessThanThreshold"
+  treat_missing_data  = "notBreaching"
   threshold           = 1
   evaluation_periods  = 2
   period              = 60

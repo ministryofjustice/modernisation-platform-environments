@@ -129,6 +129,13 @@ data "aws_iam_policy_document" "api_integration" {
       "${module.s3-raw-formatted-data-bucket.bucket.arn}/person_record/*",
     ]
   }
+  statement {
+    actions = [
+      "states:SendTaskFailure",
+      "states:SendTaskSuccess",
+    ]
+    resources = [module.trigger_cadt_step_function.arn]
+  }
 }
 
 resource "aws_glue_catalog_database" "person_record" {
