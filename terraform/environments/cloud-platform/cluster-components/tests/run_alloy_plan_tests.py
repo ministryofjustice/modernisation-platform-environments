@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -156,6 +157,18 @@ def check_rbac(values, rendered, flags):
         assert len(ingress) == 1 + (name == "alloy-receiver"), (name, ingress)
 
 
+def check_cadvisor_devices(node):
+    """Exercise the rendered cAdvisor filters with the metric@device pairs Alloy matches."""
+    rules = node.split('prometheus.relabel "cadvisor" {')[1].split('} // prometheus.relabel "cadvisor"')[0]
+    filesystem, = re.findall(r'regex = "(container_fs_[^"]+@[^"]+)"', rules)
+    network, = re.findall(r'regex = "(container_network_[^"]+@[^"]+)"', rules)
+    for device in ("mmcblk0p1", "/dev/nvme0n1", "rbd0", "sda", "vda", "xvda", "dasda", "overlay_123"):
+        assert re.fullmatch(filesystem, f"container_fs_usage_bytes@{device}"), (device, filesystem)
+    assert not re.fullmatch(filesystem, "container_fs_usage_bytes@tmpfs"), filesystem
+    assert re.fullmatch(network, "container_network_receive_bytes_total@eth0"), network
+    assert not re.fullmatch(network, "container_network_receive_bytes_total@eni0123456789"), network
+
+
 def check_network_policy(policy):
     """Only alloy-cluster, only to a port named metrics, only in app-baseline namespaces."""
     assert policy["apiVersion"] == "networking.k8s.aws/v1alpha1" and policy["kind"] == "ClusterNetworkPolicy", policy
@@ -204,13 +217,15 @@ class Planner:
         values = outputs["alloy_values"]
         assert set(values) == collectors, values.keys()
         check_rbac(values, outputs["alloy_rbac"], self.flags)
+        configs = {name: release["alloy"]["configMap"]["content"] for name, release in values.items()}
         policy = outputs["alloy_network_policy"]
         if self.flags["pod_metrics"]:
+            check_cadvisor_devices(configs["alloy-node"])
             check_network_policy(policy)
         else:
             assert policy is None
         self.outputs = outputs
-        return {name: release["alloy"]["configMap"]["content"] for name, release in values.items()}
+        return configs
 
 
 def check(directory):

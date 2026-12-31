@@ -144,7 +144,7 @@ tail inputs find no such files on Auto Mode nodes.
 | Job | Source | Notes |
 | --- | --- | --- |
 | `integrations/kubernetes/kube-state-metrics` | `monitoring` KSM pods, port `http` | Every family. `label_*` and `annotation_*` are dropped. |
-| `integrations/kubernetes/kubelet`, `/resources`, `/probes`, `/cadvisor` | The node's kubelet at `<node IP>:10250` | HTTPS with the service account token, verified against the cluster CA by node IP. Every metric. cAdvisor keeps pod-level series and drops virtual network and filesystem devices. |
+| `integrations/kubernetes/kubelet`, `/resources`, `/probes`, `/cadvisor` | The node's kubelet at `<node IP>:10250` | HTTPS with the service account token, verified against the cluster CA by node IP. All metric families. cAdvisor keeps pod-level series and `overlay_*` devices for container writable-layer usage. It still excludes `tmpfs` and host-side `eni*` interfaces. |
 | `integrations/kubernetes/kube-apiserver` | Each `default/kubernetes` `https` endpoint | Verified against the cluster CA as `kubernetes`. Every metric. |
 | `integrations/node_exporter` | The node's `monitoring` node-exporter pod, port `metrics` | Every metric except `ramfs`/`tmpfs` filesystems. |
 | `integrations/alloy` | Every collector, port `http-metrics`, only in `grafana-alloy` | Every metric, marked as Alloy's. |
@@ -298,6 +298,9 @@ Grafana Cloud bills by active series and log volume. cAdvisor and the API
 server's histograms dominate; with every kubelet, cAdvisor, API server, KSM,
 node-exporter and Alloy metric, expect active series to be several times the
 previous KSM-only pilot and to grow with nodes, containers and API resources.
+Overlay filesystems add an estimated 18 active series per `container_fs_*`
+metric on the current three-node OCTO non-live cluster. This increase scales
+with the number of containers.
 Annotated applications, Envoy and OTLP add their own; traces are billed by
 ingested volume. Review usage in OP after
 activation. Adaptive Metrics can later aggregate or drop unused series without
@@ -369,6 +372,7 @@ count by (job) ({cluster="container-platform-octo-nonlive"})
 topk(20, count by (__name__) ({cluster="container-platform-octo-nonlive"}))
 up{cluster="container-platform-octo-nonlive"} == 0
 sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{cluster="container-platform-octo-nonlive",container!=""}[5m]))
+container_fs_usage_bytes{cluster="container-platform-octo-nonlive",job="integrations/kubernetes/cadvisor",container!="",device=~"overlay.+"}
 kubelet_volume_stats_used_bytes{cluster="container-platform-octo-nonlive"}
 sum by (verb, code) (rate(apiserver_request_total{cluster="container-platform-octo-nonlive"}[5m]))
 node_load1{cluster="container-platform-octo-nonlive"}
@@ -417,8 +421,8 @@ not install anything or contact a cluster.
 - `run_alloy_plan_tests.py` checks the activation gate in every workspace and
   each switch combination, the resources created, each rendered ClusterRole's
   exact grants and ServiceAccount binding, the Service, NetworkPolicy and
-  controller settings, and the `ClusterNetworkPolicy` selectors and single
-  named port.
+  controller settings, the rendered cAdvisor device filters and the
+  `ClusterNetworkPolicy` selectors and single named port.
 - `run_alloy_tests.py` runs every planned collector with real Alloy against
   local endpoints: synthetic kubelet and API server endpoints behind a test
   CA, KSM, node-exporter, annotated pods and services, a fake Kubernetes API
