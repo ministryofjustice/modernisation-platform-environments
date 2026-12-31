@@ -12,14 +12,4 @@ locals {
       slack_channel_id = slack.channel_id
     }
   }
-
-  # A physical Slack channel has one Chatbot connection, even if its recipients have different IDs.
-  pickup_channel_owners = {
-    for id, channel in local.pickup_recipients : "${channel.slack_team_id}/${channel.slack_channel_id}" => id
-  }
-  shared_failure_recipients = {
-    for id, channel in local.failure_channels :
-    local.pickup_channel_owners["${channel.slack_team_id}/${channel.slack_channel_id}"] => id
-    if contains(keys(local.pickup_channel_owners), "${channel.slack_team_id}/${channel.slack_channel_id}")
-  }
 }

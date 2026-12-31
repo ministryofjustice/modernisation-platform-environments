@@ -134,9 +134,11 @@ and group names stable: Terraform uses them as resource keys.
 
 ### Enabling failure alerts on an existing route
 
-1. Apply the parent file-transfer component to create the failure topic. For a
-   shared channel, apply the pickup component **after the parent succeeds** so
-   it can subscribe the existing Slack connection to the new topic.
+1. Apply the parent file-transfer component. It manages one Amazon Q connection
+   per Slack workspace/channel pair and attaches the configured pickup and
+   failure topics by resource reference. This orders topic creation before
+   connection creation or update, including when both settings are new.
+   Adding a failure topic to a pickup channel does not require a pickup apply.
 2. Terraform seeds new dispatch secrets but does not overwrite existing secret
    values. For an existing route, use the approved secret-management process to
    add `"failure_notifications": {"slack": "partner-alerts"}` to the live secret,

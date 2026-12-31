@@ -91,14 +91,24 @@ output "slack_failure_topic_names" {
   }
 }
 
-output "shared_failure_recipients" {
-  description = "Failure recipient IDs keyed by the pickup recipient managing their Slack connection."
-  value       = local.shared_failure_recipients
+output "slack_pickup_topic_names" {
+  description = "Pickup-ready SNS topic names, keyed by pickup recipient ID."
+  value = { for id in keys(local.pickup_recipients) :
+    id => "integration-hub-file-transfer-pull-from-presigned-url-${id}-slack"
+  }
 }
 
-output "slack_failure_only_channels" {
-  description = "Slack channels that need a dedicated sender failure connection."
-  value = { for id, channel in local.failure_channels : id => channel
-    if !contains(values(local.shared_failure_recipients), id)
+output "slack_channels" {
+  description = "One connection per workspace/channel pair, with the recipients whose topics it subscribes to."
+  value = {
+    for channel in distinct(concat(
+      [for r in local.pickup_recipients : { slack_team_id = r.slack_team_id, slack_channel_id = r.slack_channel_id }],
+      values(local.failure_channels),
+      )) : "${channel.slack_team_id}/${channel.slack_channel_id}" => {
+      slack_team_id    = channel.slack_team_id
+      slack_channel_id = channel.slack_channel_id
+      pickup_ids       = [for id, r in local.pickup_recipients : id if r.slack_team_id == channel.slack_team_id && r.slack_channel_id == channel.slack_channel_id]
+      failure_ids      = [for id, r in local.failure_channels : id if r == channel]
+    }
   }
 }
