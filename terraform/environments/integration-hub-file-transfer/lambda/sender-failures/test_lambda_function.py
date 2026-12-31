@@ -24,7 +24,11 @@ class SenderFailureTests(unittest.TestCase):
         self.target = {"secret": "arn:route", "recipient": "products-test", "topic": "sender-team"}
         self.parameter = {"Value": json.dumps({"sender/sftp/": self.target}),
                           "LastModifiedDate": datetime.fromisoformat("2025-12-01T00:00:00Z")}
-        self.ssm.get_parameter.return_value = {"Parameter": self.parameter}
+        self.preference = {"Value": "sender-team", "LastModifiedDate": self.parameter["LastModifiedDate"]}
+        self.preferences = {"sender/sftp/": "/dev/preference"}
+        self.ssm.get_parameter.side_effect = lambda Name: {"Parameter": {
+            "/dev/sender": self.parameter, "/dev/preference": self.preference,
+        }[Name]}
         self.secret = {"SecretString": json.dumps({"notifications": {"slack": "pickup-team"},
                                                    "failure_notifications": {"slack": "products-test"}}),
                        "ARN": "arn:route", "VersionId": "1", "CreatedDate": self.parameter["LastModifiedDate"]}
@@ -33,7 +37,7 @@ class SenderFailureTests(unittest.TestCase):
         self.metadata = {"VersionIdsToStages": {"1": ["AWSCURRENT"]},
                          "LastChangedDate": self.secret["CreatedDate"]}
         self.secrets.describe_secret.return_value = self.metadata
-        resolver = partial(sender_topic, parameters={"sender": "/dev/sender"}, ssm=self.ssm,
+        resolver = partial(sender_topic, parameters={"sender": "/dev/sender"}, preferences=self.preferences, ssm=self.ssm,
                            secrets=self.secrets, secret_prefix="mft/dispatch/",
                            workflow=self.workflow, incoming_bucket="dev-incoming", now=1767225600)
         self.config = dict(account="123", region="eu-west-2", bucket_prefix="dev-", now=1767225600,
@@ -48,7 +52,7 @@ class SenderFailureTests(unittest.TestCase):
         self.assertNotIn("report.csv", json.dumps(message))
         self.assertNotIn("Operator-only diagnostic", json.dumps(message))
         self.assertIn(self.data["fileId"], message["content"]["description"])
-        self.ssm.get_parameter.assert_called_once_with(Name="/dev/sender")
+        self.ssm.get_parameter.assert_any_call(Name="/dev/sender")
         self.assertEqual(self.workflow.get_item.call_args.kwargs["Key"],
                          {"concurrencyId": self.data["fileId"], "operation": "STAGE"})
         self.obj["key"] = "sender/other/report.csv"
@@ -64,7 +68,7 @@ class SenderFailureTests(unittest.TestCase):
         self.ssm.get_parameter.assert_not_called()
 
     def test_delayed_first_failure_never_goes_to_reassigned_channel(self):
-        self.parameter.update(Value=json.dumps({"sender/sftp/": {**self.target, "topic": "new-team"}}),
+        self.preference.update(Value="new-team",
                               LastModifiedDate=datetime.fromisoformat("2025-12-31T18:00:00Z"))
         self.assertIsNone(notice(self.event, **self.config))
         # The failure is recent in both cases; only the original landing time changes.
@@ -73,9 +77,9 @@ class SenderFailureTests(unittest.TestCase):
         self.receipt["received_at"] = "2025-12-31T18:00:01Z"
         self.assertEqual(notice(self.event, **self.config)[0], "new-team")
 
-    def test_null_slack_or_more_specific_route_does_not_use_parent_channel(self):
+    def test_enables_without_editing_secret_and_does_not_fall_back_from_child(self):
         self.secret["SecretString"] = json.dumps({"notifications": {"slack": "products-test"}})
-        self.assertIsNone(notice(self.event, **self.config))
+        self.assertEqual(notice(self.event, **self.config)[0], "sender-team")
         self.secret.update(ARN="arn:child", SecretString=json.dumps({"notifications": {},
                                                                      "failure_notifications": {"slack": "other"}}))
         self.assertIsNone(notice(self.event, **self.config))
@@ -94,11 +98,25 @@ class SenderFailureTests(unittest.TestCase):
         self.receipt["received_at"] = "2025-12-31T18:00:01Z"
         self.assertEqual(notice(self.event, **self.config)[0], "sender-team")
 
-    def test_rejects_unregistered_channel_and_suppresses_changed_secret(self):
+    def test_disabling_one_of_two_routes_sharing_a_channel_then_reenabling_it(self):
+        sibling = "sender/other/"
+        self.parameter["Value"] = json.dumps({"sender/sftp/": self.target, sibling: self.target})
+        self.preferences[sibling] = self.preferences.pop("sender/sftp/")
+        self.assertIsNone(notice(self.event, **self.config))
+        self.obj["key"] = self.receipt["source_key"] = sibling + "report.csv"
+        self.assertEqual(notice(self.event, **self.config)[0], "sender-team")
+
+        self.obj["key"] = self.receipt["source_key"] = "sender/sftp/report.csv"
+        self.preferences["sender/sftp/"] = "/dev/preference"
+        self.preference["LastModifiedDate"] = datetime.fromisoformat("2025-12-31T18:00:00Z")
+        self.assertIsNone(notice(self.event, **self.config))
+        self.receipt["received_at"] = "2025-12-31T18:00:01Z"
+        self.assertEqual(notice(self.event, **self.config)[0], "sender-team")
+
+    def test_stale_secret_recipient_cannot_redirect_and_changed_secret_is_suppressed(self):
         self.secret["SecretString"] = json.dumps({"notifications": {"slack": "products-test"},
                                                   "failure_notifications": {"slack": "other"}})
-        with self.assertRaisesRegex(ValueError, "authorised route"):
-            notice(self.event, **self.config)
+        self.assertEqual(notice(self.event, **self.config)[0], "sender-team")
         self.secret.update(SecretString=json.dumps({"notifications": {}, "failure_notifications": {"slack": "products-test"}}),
                            CreatedDate=datetime.fromisoformat(self.receipt["received_at"]))
         self.assertIsNone(notice(self.event, **self.config))

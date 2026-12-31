@@ -81,7 +81,7 @@ def find_dispatch_secret(secret_client, secret_name_prefix, object_key):
     return None
 
 
-def parse_dispatch_configuration(response, *, for_sender_failures=False):
+def parse_dispatch_configuration(response):
     secret_arn = _required_string(response.get("ARN"), "secret.ARN")
     secret_version_id = _required_string(
         response.get("VersionId"), "secret.VersionId"
@@ -106,10 +106,7 @@ def parse_dispatch_configuration(response, *, for_sender_failures=False):
     )
 
     configured_notifications = _recipient_ids(configuration.get("notifications"), "notifications")
-    if for_sender_failures:
-        # Older secrets authorise pickup only, never sender failure notices.
-        configured_notifications = _recipient_ids(configuration.get("failure_notifications", {}), "failure_notifications")
-    elif configuration.get("pickup_recipient_id") is not None:
+    if configuration.get("pickup_recipient_id") is not None:
         _required_string(configuration["pickup_recipient_id"], "secret.pickup_recipient_id")
         if action_name is None:
             action_name = "pull-from-presigned-url"

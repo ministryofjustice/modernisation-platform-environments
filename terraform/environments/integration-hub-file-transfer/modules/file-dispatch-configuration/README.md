@@ -142,18 +142,22 @@ and group names stable: Terraform uses them as resource keys.
    failure topics by resource reference. This orders topic creation before
    connection creation or update, including when both settings are new.
    Adding a failure topic to a pickup channel does not require a pickup apply.
-2. Terraform seeds new dispatch secrets but does not overwrite existing secret
-   values. For an existing route, use the approved secret-management process to
-   add `"failure_notifications": {"slack": "partner-alerts"}` to the live secret,
-   using the actual sender recipient ID. Leave the existing `action` and
-   `notifications.slack` (pickup) unchanged. A secret without the new field
-   authorises no failure notice.
+2. Add, change or remove `notifications.on_failure.slack` on the route.
+   No manual edit to the dispatch secret is needed for failure alerts.
 3. Use a **new upload** for the [sender failure check](../../README.md#sender-failure-alerts).
    A delayed failure for a file uploaded before the routing change is not a
    valid test: the notifier suppresses it rather than alert a newly assigned channel.
 
 Moving the current-version label back to an older dispatch secret version also
 counts as a routing change. Only uploads after the change can use that version.
+
+**Before the first rollout in each environment**, compare each affected route's
+live failure alert setting with Terraform. Review any differences
+with the route owner without copying secret values into the PR.
+
+Failure alerts check the original upload's
+STAGE record and the sender route revision instead; a clean-file dispatch is
+not required for failures.
 
 An explicit SNS throttle allows a subsequent attempt. If publication is
 unconfirmed (for example, the request timed out), preserve the DynamoDB record and investigate the

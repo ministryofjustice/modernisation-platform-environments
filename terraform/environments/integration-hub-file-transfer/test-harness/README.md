@@ -83,8 +83,8 @@ prefixes in incoming storage and list them in clean, investigation and
 quarantine storage to verify where they landed. It cannot read those objects.
 
 To check sender failure alerts, follow the [existing-route rollout steps](../modules/file-dispatch-configuration/README.md#enabling-failure-alerts-on-an-existing-route).
-Set `failure_notifications.slack` to `test-harness-failures` in the existing
-push-to-S3 dispatch secret, preserving its action. Use a fresh upload under
+Configure `notifications.on_failure.slack` on the existing push-to-S3 route
+in Terraform, preserving its action. Use a fresh upload under
 `test-harness/push-to-s3/`. After a confirmed terminal failure, check
 `#integration-hub-test-alerts` for the matching MFT support reference and no
 pickup link. A direct writer rejection is not a terminal transfer failure,
