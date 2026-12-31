@@ -29,7 +29,7 @@ locals {
       patch-manager-run-patch-baseline-group2     = "cron(30 7 ? * THU *)"
       update-ssm-agent-patchgroup1                = "cron(30 7 ? * MON *)"
       update-ssm-agent-patchgroup2                = "cron(30 7 ? * WED *)"
-      update-configuration-management-daily       = "cron(15 16 ? * * *)"
+      update-configuration-management-daily       = "cron(50 09 ? * * *)"
       update-configuration-management-patchgroup1 = "cron(00 8 ? * MON *)"
       update-configuration-management-patchgroup2 = "cron(00 8 ? * WED *)"
     }
@@ -111,10 +111,9 @@ locals {
       apply_only_at_cron_interval = true
       name                        = "ec2-configuration-management-windows"
       parameters = {
-        branch               = "PLATOPS/issue-399/HmppsJump2022-patching"
         powershellScriptArgs = "@(\"-Patch\")"
       }
-      schedule_expression         = local.ssm_schedule_expressions[var.environment.environment].update-configuration-management-daily
+      schedule_expression = local.ssm_schedule_expressions[var.environment.environment].update-configuration-management-daily
       targets = [
         { key = "tag:update-configuration-management", values = ["daily"] },
         { key = "tag:os-type", values = ["Windows"] },
@@ -123,7 +122,10 @@ locals {
     ec2-configuration-management-windows-patchgroup1 = {
       apply_only_at_cron_interval = true
       name                        = "ec2-configuration-management-windows"
-      schedule_expression         = local.ssm_schedule_expressions[var.environment.environment].update-configuration-management-patchgroup1
+      parameters = {
+        powershellScriptArgs = "@(\"-Patch\")"
+      }
+      schedule_expression = local.ssm_schedule_expressions[var.environment.environment].update-configuration-management-patchgroup1
       targets = [
         { key = "tag:update-configuration-management", values = ["patchgroup1"] },
         { key = "tag:os-type", values = ["Windows"] },
@@ -132,7 +134,10 @@ locals {
     ec2-configuration-management-windows-patchgroup2 = {
       apply_only_at_cron_interval = true
       name                        = "ec2-configuration-management-windows"
-      schedule_expression         = local.ssm_schedule_expressions[var.environment.environment].update-configuration-management-patchgroup2
+      parameters = {
+        powershellScriptArgs = "@(\"-Patch\")"
+      }
+      schedule_expression = local.ssm_schedule_expressions[var.environment.environment].update-configuration-management-patchgroup2
       targets = [
         { key = "tag:update-configuration-management", values = ["patchgroup2"] },
         { key = "tag:os-type", values = ["Windows"] },
