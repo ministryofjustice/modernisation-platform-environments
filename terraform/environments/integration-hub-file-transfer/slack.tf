@@ -27,10 +27,7 @@ module "chatbot_slack" {
   slack_team_id    = each.value.slack_team_id
   # Both lists reference managed topics so a subscription cannot race topic creation.
   sns_topic_arns = concat(
-    # Temporary development repair: reattach this topic after the detach has been applied.
-    [for id in each.value.pickup_ids : module.sns_pickup_ready[id].topic_arn
-      if !(local.environment == "development" && each.key == "T02DYEB3A/C0CAB9Q6S2U" && id == "products-poc-slack-test")
-    ],
+    [for id in each.value.pickup_ids : module.sns_pickup_ready[id].topic_arn],
     [for id in each.value.failure_ids : module.sns_sender_failures[local.slack_failure_topic_names[id]].topic_arn],
   )
   managed_policy_arns = []
