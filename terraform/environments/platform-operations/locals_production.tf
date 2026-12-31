@@ -407,7 +407,7 @@ locals {
 
         ref      = "main"
         repo     = "dso-modernisation-platform-automation"
-        schedule = "cron(45 6 ? * MON-FRI *)"
+        schedule = "cron(45 6,7 ? * MON-FRI *)"
         timezone = "Europe/London"
         workflow = "jump_server_start.yml"
       }
@@ -431,7 +431,7 @@ locals {
 
         ref      = "main"
         repo     = "dso-modernisation-platform-automation"
-        schedule = "cron(45 6 ? * MON-FRI *)"
+        schedule = "cron(45 6,7 ? * MON-FRI *)"
         timezone = "Europe/London"
         workflow = "ncr_environment_start.yml"
       }
@@ -455,7 +455,7 @@ locals {
 
         ref      = "main"
         repo     = "dso-modernisation-platform-automation"
-        schedule = "cron(45 6 ? * MON-FRI *)"
+        schedule = "cron(45 6,7 ? * MON-FRI *)"
         timezone = "Europe/London"
         workflow = "ndmis_environment_start.yml"
       }
@@ -479,7 +479,7 @@ locals {
 
         ref      = "main"
         repo     = "dso-modernisation-platform-automation"
-        schedule = "cron(30 6 ? * MON-FRI *)"
+        schedule = "cron(30 6,7 ? * MON-FRI *)"
         timezone = "Europe/London"
         workflow = "nomis_environment_start.yml"
       }
@@ -503,7 +503,7 @@ locals {
 
         ref      = "main"
         repo     = "dso-modernisation-platform-automation"
-        schedule = "cron(45 6 ? * MON-FRI *)"
+        schedule = "cron(45 6,7 ? * MON-FRI *)"
         timezone = "Europe/London"
         workflow = "onr_environment_start.yml"
       }
