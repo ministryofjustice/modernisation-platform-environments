@@ -5065,7 +5065,7 @@ module "count_daily_files_iam_policy" {
 # dq_tables
 
 data "aws_iam_policy_document" "glue_dq_iam_policy" {
-statement {
+  statement {
     effect = "Allow"
     actions = [
       "glue:GetDatabases",
@@ -5112,7 +5112,7 @@ module "send_data_quality_tables_to_serco_iam_policy" {
 
 
 module "send_data_quality_tables_to_serco_iam_role" {
-  source  = "terraform-aws-modules/iam/aws//modules/iam-role"
+  source = "terraform-aws-modules/iam/aws//modules/iam-role"
 
   name = "send_data_quality_tables_to_serco"
 
@@ -5122,9 +5122,9 @@ module "send_data_quality_tables_to_serco_iam_role" {
         "sts:AssumeRole",
       ]
       principals = [{
-        type = "Service",
+        type        = "Service",
         identifiers = ["lambda.amazonaws.com"]
-    }]
+      }]
     }
   }
 
