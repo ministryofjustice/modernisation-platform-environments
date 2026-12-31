@@ -104,10 +104,9 @@ locals {
           instance_type = "t3.large"
         })
         tags = merge(local.ec2_instances.jumpserver.tags, {
-          domain-name                     = "azure.noms.root"
-          gha-jumpserver-startstop        = "development"
-          instance-scheduling             = "skip-scheduling"
-          update-configuration-management = "patchgroup1"
+          domain-name              = "azure.noms.root"
+          gha-jumpserver-startstop = "development"
+          instance-scheduling      = "skip-scheduling"
         })
       })
 
