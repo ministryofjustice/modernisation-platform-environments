@@ -72,83 +72,44 @@ Stack destruction and replacement are blocked by `prevent_destroy`, including
 the existing workflow's development destroy action. Any intentional stack
 deletion requires an explicitly reviewed change to this protection.
 
-## OCTO Alloy first issuance
+## CP3 credentials
 
-Apply OP production (`mojobservabilityproduction`, stack `1907875`) with
-both [CP3 switches](../../../cloud-platform/README.md#octo-non-live-grafana-alloy-pilot)
-**off**. This changes production Grafana permissions even while collection
-is disabled. Complete the [source review](#before-approving-production-access-changes)
-before approval. No CP3 bootstrap runs in development.
+Only OP production (`mojobservabilityproduction`, stack `1907875`) manages
+these three `grafana_cloud_access_policy_rotating_token` resources. Each
+token lasts **60 days**. A normal production apply with a fresh plan in
+its final **30 days** replaces it without revoking its predecessor. There
+is no timer or CP3 Lambda. Use the [rotation runbook](cp3-token-rotation.md)
+for cutover, the manual workflow fallback, pod recreation and rollback.
 
-| Credential | Scope and delivery | Create-only SSM reservation in `eu-west-2` |
+| Consumer | Stack policy scopes | Delivery |
 | --- | --- | --- |
-| `container-platform-octo-nonlive-alloy-bootstrap` | `metrics:write`, `logs:write`, `traces:write` for this stack. Adding a scope updates the policy in place; the existing token follows it. After KMS and secret permissions, the writer goes via stdin to Secrets Manager as the raw `SecretString` of `grafana-cloud/ingest/container-platform-octo-nonlive`. Only the OCTO non-live Alloy role gets cross-account access. | `/grafana-cloud/ingest/container-platform-octo-nonlive/bootstrap` |
-| `mojobservabilityproduction-cp3-logs-bootstrap` | `logs:read` only on `cp3-logs` | `/grafana-cloud/loki/cp3-logs/bootstrap` |
-| `mojobservabilityproduction-cp3-metrics-bootstrap` | `metrics:read` only on `cp3-metrics` | `/grafana-cloud/prometheus/cp3-metrics/bootstrap` |
+| OCTO non-live Alloy | `metrics:write`, `logs:write`, `traces:write` | Raw `SecretString` in `grafana-cloud/ingest/container-platform-octo-nonlive` (`eu-west-2`); `prometheus_user_id` and `logs_user_id` remain secret tags. Only the exact Alloy role has cross-account read access. |
+| `cp3-logs` (Loki) | `logs:read` | Basic auth password on the existing UID |
+| `cp3-metrics` (Mimir) | `metrics:read` | Basic auth password on the existing UID |
 
-The readers have **no** Cloud access policy label filters (they override
-team LBAC). Separate tokens limit exposure to one signal and allow independent
-recovery and renewal. Only after each source's permissions and rules pass
-read-back does the helper set each basic auth password by version-checked
-HTTPS PUT. Neither source needs a manually copied first credential.
+Reader policies have **no label filters**: these would override team LBAC.
+The existing Terraform stack service-account key authenticates the data
+source updates and access checks; rotation creates no new Admin credential.
 
-The three creation-only `terraform_data` provisioners run
-`contrib/bootstrap-cp3-grafana.py` independently. From `github-actions-apply`
-each assumes `MemberInfrastructureAccess` with a restricted 15-minute session,
-reads the existing `grafana-cloud/terraform-access-policy-token` and uses
-the relevant policy's API ID. A non-secret request UUID is reserved before
-one Grafana token POST. Keep the reservations across applies and rotations.
-The helper never retries an ambiguous request or prints response bodies.
-No newly issued token enters Terraform, command arguments, Git or Helm.
+**OP accepts that Terraform stores these three tokens in state.** This
+includes the risk that Modernisation Platform CI roles with member-state
+read access can see them. Saved plans may also contain tokens. Sensitive
+fields redact normal display, not state. The writer's write-only Secrets
+Manager argument avoids a second copy there; it does not hide the Grafana
+resource's token. Restrict state, backups and plans. Never print tokens or
+put them in Git, Helm or logs.
 
-The **existing** stack service-account key still authenticates the provider
-and is also used in sensitive HTTP request headers. Sensitive redacts display;
-it does **not** exclude values from Terraform state or saved plans. Protect
-both. For each reader bootstrap the key is passed only through the provisioner's
-environment, removed before any subprocess and used in memory against
-`mojobservabilityproduction.grafana.net` without following redirects. No new
-Admin credential is created.
+### OCTO Alloy first issuance
 
-### Verification and recovery
-
-Successful provisioner output may be suppressed. Do not print credentials or
-enable verbose traces. Check **metadata only**: Secrets Manager must show
-`AWSCURRENT`, no `ALLOY_BOOTSTRAP` stage, and the `prometheus_user_id` and
-`logs_user_id` tags. On production Grafana, `GET /api/datasources/uid/<uid>`
-must show `secureJsonFields.basicAuthPassword=true` for `cp3-logs` and
-`cp3-metrics`. Existing current or
-connected targets are not overwritten. A true flag does not prove working
-authentication. A later Terraform source update that disconnects the reader
-fails its metadata check rather than reissuing.
-
-On failure **leave both switches off**. The helper's error, not a response
-body, identifies the recovery path:
-
-- `unsafe source metadata`, `unexpected secure fields`, a missing rule or
-  `Unexpected access`: verify the source UID, URL, proxy/basic auth,
-  editability, team sync and effective grants. Resolve inherited or custom
-  roles separately; do not bypass the checks.
-- `put-parameter failed`, `Uncertain Grafana POST/PUT`, an unexpected
-  response, HTTP 403/409, unfinished staging or a failed secret write: stop.
-  Check the reservation UUID, token names, policy IDs and expiry in Grafana,
-  then compare secret version IDs and stages or the source version and
-  password flag. Resolve permissions or concurrent edits and reconcile any
-  staged version. Never overwrite a competing credential or retry blindly.
-- `reader is disconnected`: restrict the source and reconcile the existing
-  token and source update. A lost PUT may already have connected the source.
-  Verify actual access before restoring use. Revoke orphaned tokens. Only
-  after OP confirms no outstanding request, usable bootstrap token or
-  populated target remains may it remove the affected reservation and retry
-  failed first issuance with a fresh plan. Never delete a successful claim
-  for renewal.
-
-**Rotation is separate follow-up work.** Neither ongoing reader rotation nor
-Lambda rotation for ingestion is enabled. The PDC rotator manages neither.
-All three tokens expire 30 days after issue even if activation is delayed. OP must
-renew before expiry on the same policies with distinct names. Securely
-update the writer's raw secret and restart Alloy if enabled; update the
-readers' secure passwords outside Terraform state. Verify writes and repeat
-the access checks before revoking the previous tokens. Do not replay bootstrap.
+For a **new** installation, leave both
+[CP3 switches](../../../cloud-platform/README.md#octo-non-live-grafana-alloy-pilot)
+off. Complete the [source review](#before-approving-production-access-changes).
+The first apply creates missing data sources without passwords and sets
+their rules and permissions. Verify these before a second apply connects
+the sources now in the inventory. Complete the
+[access checks](#pre-collection-access-checks) before enabling collection.
+The deployed pilot already has both sources: follow the
+[first cutover](cp3-token-rotation.md#first-cutover) instead.
 
 ### Before approving production access changes
 
@@ -162,15 +123,15 @@ The repository is not a complete inventory of hosted resources.
 | Cloud-provisioned Loki and any other Loki UID except `cp3-logs` | Admin-only for users. Existing non-Admin users lose access to these UIDs. |
 | `grafanacloud-traces` and every other Tempo UID | Admin-only for users: CP3 traces share the stack's Tempo tenant. Existing non-Admin users lose access to these UIDs. The plan requires the read-only `grafanacloud-traces` source. |
 | `grafanacloud-prom` and any customer Mimir aliases except `cp3-metrics` | Admin-only for users. The authenticated `prometheus_user_id` identifies customer sources regardless of URL. The read-only default uses a London internal NLB rather than the public `prometheus_remote_endpoint`. Record URLs as evidence, not as customer identity. Plan addresses enumerate protected UIDs. |
-| `grafanacloud-usage` | Separate Cloud usage metrics. The [PDC rotator](pdc-token-rotation.md#manual-credentials-after-apply) needs its existing Query grant for `grafanacloud_grafana_pdc_connected_agents`. Do not manage its permissions here. Require the read-only Cloud UID and name, Grafana Cloud HTTPS endpoint, basic auth and a distinct numeric tenant. |
+| `grafanacloud-usage` | Separate Cloud usage metrics for [PDC connectivity checks](pdc-token-rotation.md#verify-each-network). Retire only the old rotator's Query grant. Require the read-only Cloud UID and name, Grafana Cloud HTTPS endpoint, basic auth and a distinct numeric tenant. |
 | `grafanacloud-ml-metrics` | The editable (`readOnly=false`) forecasting proxy uses the regional `/machine-learning/predict` endpoint and stack ID, not the customer Mimir tenant. Preserve grants only for the verified UID, name, flag, proxy, endpoint and identity. A confirmed customer alias is restricted even with this UID. |
 | `<account>-amp` and Amazon Managed Grafana | The `grafana-amazonprometheus-datasource` plugin uses AWS workspaces, not customer Mimir. AMG dashboards are on a separate stack. Both are unchanged. |
 
 `Unclassified Prometheus source` blocks the plan. Verify identities using
 the source details, not a name alone. A missing, ambiguous or differently
 formatted usage tenant, a repointed PDC source or an unknown non-customer backend
-requires review, not a blanket exception. Confirm the PDC service account
-can still query usage and that the usage source cannot return CP3 canaries.
+requires review, not a blanket exception. Confirm OP operators can query
+usage and that the usage source cannot return CP3 canaries.
 
 **Grafana-managed apps bypass team LBAC.** Ten app service accounts have
 fixed roles that can query CP3 and Admin-only sources without team filtering.
@@ -219,9 +180,8 @@ the read-only Cloud sources and separate usage tenant and be below the API's
 this is not continuous enforcement. An unexpected effective grant fails
 the access check; a failed apply does not roll back permissions automatically.
 
-The dedicated `cp3-logs` and `cp3-metrics` sources start without passwords.
-Their only explicit
-Query grants are the two non-Admin reader teams, **after** checking the exact
+The only explicit Query grants on `cp3-logs` and `cp3-metrics` are the
+two non-Admin reader teams, **after** checking the exact
 LBAC rules: a user with Query but no matching team rule could read everything.
 Grafana unions the rules of a user's teams, even for Admins. The synced OP
 team has `{ cluster=~".+" }` for collector logs and `{ __name__=~".+" }` for
@@ -273,10 +233,10 @@ API compatibility and restrictions on read-only sources in production.
 
 ### Pre-collection access checks
 
-**Mandatory, pending an authorised production apply.** Keep Alloy off.
+**Mandatory before first activation.** Keep Alloy off until these pass.
 OP must verify every Loki, Tempo and Prometheus UID, permissions, team
-membership, both sets of rules and all three credential metadata checks
-above. Include
+membership, both sets of rules and all three
+[credential checks](cp3-token-rotation.md#verify-and-refresh-consumers). Include
 default and newly added sources; resolve any unexpected direct, inherited
 or wildcard grants. Check for non-Admin access beyond the two reader teams
 and reviewed Grafana app accounts.
@@ -338,7 +298,8 @@ tenant_configuration = {
     aws_accounts = {
       "team-a-development" = {}
       "team-a-production" = {
-        pdc_enabled         = true # also set grafana_cloud.pdc_agent.enabled in the tenant module
+        pdc_enabled         = true # issue the token before enabling the tenant agent
+        pdc_agent_deployed  = false # change to true once ECS and the restarter role exist
         shared_with_tenants = ["team-b"]
         cloudwatch          = { custom_namespaces = ["ECS/ContainerInsights", "CWAgent"] }
         xray                = { enabled = true }
@@ -354,7 +315,8 @@ tenant_configuration = {
 
 | Account setting | Default | Effect |
 | --- | --- | --- |
-| `pdc_enabled` | `false` | Opt in to a PDC network and token for the account, for private data sources. Must match the tenant module's `grafana_cloud.pdc_agent.enabled` |
+| `pdc_enabled` | `false` | Opt in to a PDC network and signing token for private data sources |
+| `pdc_agent_deployed` | `false` | Enable rolling refresh for the tenant's deployed ECS service. Requires `pdc_enabled` |
 | `shared_with_tenants` | `[]` | Other tenants whose teams can also query the account's data sources |
 | `cloudwatch.enabled` | `true` | `<account>-cloudwatch` data source |
 | `cloudwatch.custom_namespaces` | `[]` | Custom metric namespaces, one per item |
@@ -369,12 +331,11 @@ or if the workspace ID or region is malformed.
 ## Private Data Source Connect (PDC)
 
 `grafana-cloud-pdc-accounts.tf` creates, for each AWS account in
-`grafana-cloud-tenant-environment-configurations.tf` with `pdc_enabled = true`
-(opt-in, matching the tenant module's `grafana_cloud.pdc_agent.enabled`):
+`grafana-cloud-tenant-environment-configurations.tf` with `pdc_enabled = true`:
 
 - a PDC network named `<stack slug>-<account name>`
 - a customer managed KMS key, aliased `alias/grafana-cloud-pdc-<account name>`
-- a `grafana-cloud/pdc/<account ID>` secret; Terraform owns the metadata, not the token value
+- a `grafana-cloud/pdc/<account ID>` secret for the raw PDC signing token
 
 Networks are per account, not per tenant. PDC load-balances across every agent in
 a network, so every agent must reach the same targets, and a tenant's accounts
@@ -385,8 +346,7 @@ derives the secret ARN from this account's ID and the tenant account ID, so the
 secret name must not change. The secret and KMS key policies allow only that
 account's `grafana-pdc-agent-execution` role to read the token. The tenant module
 also gives that role an identity policy allowing `secretsmanager:GetSecretValue`
-on the secret and `kms:Decrypt` on the key. Restart the agent service after the
-token changes, because ECS reads the secret at task start.
+on the secret and `kms:Decrypt` on the key. ECS reads it only at task start.
 
 The `grafana_cloud_pdc_accounts` output gives each account's ID, PDC network ID
 and token secret ARN, keyed by account name.
@@ -394,20 +354,24 @@ and token secret ARN, keyed by account name.
 PDC agents are not deployed from this environment. The tenant module provides them,
 together with the networking for each shared VPC.
 
-Every PDC opt-in follows the same sequence: the central apply invokes the rotator
-to issue the first `AWSCURRENT` token; the tenant starts its agents; an hourly
-readiness check enrols the secret in native 30-day rotation only when stable ECS
-agents are connected to that account's Grafana network. No team member supplies
-a token, and Terraform does not own the rotation schedule. See the
-[PDC token rotation runbook](pdc-token-rotation.md) for
-[onboarding a new account](pdc-token-rotation.md#first-issuance-for-a-new-opt-in),
-[moving older 90-day schedules to 30 days](pdc-token-rotation.md#move-existing-schedules-to-30-days)
-and the [retired development accounts](pdc-token-rotation.md#retired-accounts).
+`grafana-cloud-pdc-rotation.tf` issues a 60-day token on the existing signing
+policy. The first normal apply planned in the last 30 days publishes a new
+raw `AWSCURRENT` version and leaves the old token valid until expiry. **No
+apply means no renewal.** OP accepts the same Terraform state exposure as
+for [CP3](#cp3-credentials), including possible member-account CI access.
+The write-only Secrets Manager argument avoids a second copy in state.
+
+After [first issuance](pdc-token-rotation.md#first-issuance-for-a-new-opt-in),
+deploy the tenant service and set `pdc_agent_deployed = true`. A version change
+then triggers a rolling ECS deployment through the existing tenant restarter
+role. The helper cannot issue or read tokens. OP must verify connectivity;
+there is no Lambda, enrolment timer or automated Grafana rollback.
 
 Development's PDC accounts are Sprinkler, Cooker and Cloud Platform development.
 Cloud Platform preproduction, nonlive and live, and all eight Container Platform
-accounts, use the production stack; see the
-[rollout order](pdc-token-rotation.md#new-environment-rollout).
+accounts, use the production stack. Before migration, follow the
+[handoff](pdc-token-rotation.md#first-handoff) and check the
+[retired development accounts](pdc-token-rotation.md#retired-accounts).
 
 Grafana Cloud management API calls, browser access and alert notifications
 go over public HTTPS.

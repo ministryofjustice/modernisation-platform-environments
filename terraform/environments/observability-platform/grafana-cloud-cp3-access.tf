@@ -3,6 +3,7 @@ locals {
   gc_cp3_api          = "${trimsuffix(grafana_cloud_stack.observability_platform.url, "/")}/api"
   gc_cp3_headers      = sensitive({ Authorization = "Bearer ${grafana_cloud_stack_service_account_token.terraform.key}" })
   gc_cp3_ml_uid       = "grafanacloud-ml-metrics"
+  gc_cp3_usage_uid    = "grafanacloud-usage"
   gc_cp3_cloud_traces = "grafanacloud-traces"
   gc_cp3_mimir_user   = tostring(grafana_cloud_stack.observability_platform.prometheus_user_id)
 
@@ -101,9 +102,9 @@ data "http" "gc_cp3_inventory" {
     }
     postcondition {
       condition = anytrue([
-        for source in jsondecode(self.response_body) : source.uid == local.gc_pdc_usage_datasource_uid && source.type == "prometheus" && source.readOnly
+        for source in jsondecode(self.response_body) : source.uid == local.gc_cp3_usage_uid && source.type == "prometheus" && source.readOnly
       ])
-      error_message = "Cannot verify the Cloud usage source required for PDC rotation."
+      error_message = "Cannot verify the Cloud usage source used to monitor PDC connectivity."
     }
     postcondition {
       condition = anytrue([
@@ -122,6 +123,13 @@ data "http" "gc_cp3_inventory" {
 }
 
 locals {
+  # A new source starts with Grafana's default grants. Only connect it on a
+  # subsequent apply, after establishing and checking LBAC and permissions.
+  gc_cp3_existing_uids = local.gc_cp3_enabled ? toset([
+    for source in jsondecode(data.http.gc_cp3_inventory[0].response_body) : source.uid
+    if contains(keys(local.gc_cp3_sources), source.uid)
+  ]) : toset([])
+
   gc_cp3_inventory = local.gc_cp3_enabled ? {
     for source in jsondecode(data.http.gc_cp3_inventory[0].response_body) : source.uid => {
       type = source.type
@@ -145,11 +153,11 @@ data "http" "gc_cp3_prometheus" {
         for source in [jsondecode(self.response_body)] :
         source.uid == each.key && source.type == "prometheus" && source.basicAuth && (
           tostring(source.basicAuthUser) == local.gc_cp3_mimir_user ?
-          # The PDC grant would conflict with authoritative permissions. Stop if usage is repointed.
-          each.key != local.gc_pdc_usage_datasource_uid :
+          # Never allow the usage source to become an alternative customer Mimir read path.
+          each.key != local.gc_cp3_usage_uid :
           source.name == each.key && source.url == each.value.url && (
             (
-              each.key == local.gc_pdc_usage_datasource_uid && source.readOnly &&
+              each.key == local.gc_cp3_usage_uid && source.readOnly &&
               can(regex("^https://[a-z0-9-]+[.]grafana[.]net/api/prom/?$", source.url)) &&
               can(regex("^[1-9][0-9]*$", source.basicAuthUser))
               ) || (
@@ -211,8 +219,16 @@ resource "grafana_data_source" "cp3" {
   url                 = each.value.url
   basic_auth_enabled  = true
   basic_auth_username = each.value.user
+  secure_json_data_encoded = contains(local.gc_cp3_existing_uids, each.key) ? jsonencode({
+    basicAuthPassword = grafana_cloud_access_policy_rotating_token.cp3_read[each.key].token
+  }) : null
 
   depends_on = [grafana_data_source_permission.cp3_admin]
+
+  lifecycle {
+    # Preserve Grafana's non-secret settings when updating the password by UID.
+    ignore_changes = [json_data_encoded]
+  }
 }
 
 resource "grafana_data_source_config_lbac_rules" "cp3" {
@@ -238,7 +254,7 @@ data "http" "gc_cp3_rules" {
 
   url             = "${local.gc_cp3_api}/datasources/uid/${each.key}/lbac/teams"
   request_headers = local.gc_cp3_headers
-  depends_on      = [grafana_data_source_config_lbac_rules.cp3]
+  depends_on      = [grafana_data_source.cp3, grafana_data_source_config_lbac_rules.cp3]
 
   lifecycle {
     postcondition {
@@ -313,7 +329,7 @@ data "http" "gc_cp3_access" {
 
   url             = "${local.gc_cp3_api}/access-control/datasources/${urlencode(each.key)}?ds_type=${each.value}"
   request_headers = local.gc_cp3_headers
-  depends_on      = [grafana_data_source_permission.cp3_admin, grafana_data_source_permission.cp3_query]
+  depends_on      = [grafana_data_source.cp3, grafana_data_source_permission.cp3_admin, grafana_data_source_permission.cp3_query]
 
   lifecycle {
     postcondition {

@@ -82,41 +82,7 @@ data "aws_iam_policy_document" "gc_pdc_token_kms" {
     condition {
       test     = "StringEquals"
       variable = "kms:ViaService"
-      values   = ["secretsmanager.${data.aws_region.current.name}.amazonaws.com"]
-    }
-  }
-
-  # Authorise each key locally: no growing central key list or eventually consistent alias ABAC.
-  dynamic "statement" {
-    for_each = local.gc_pdc_rotator_deployments
-    content {
-      sid       = "AllowRotatorForThisSecret"
-      effect    = "Allow"
-      actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
-      resources = ["*"]
-
-      principals {
-        type        = "AWS"
-        identifiers = ["*"]
-      }
-
-      condition {
-        test     = "ArnEquals"
-        variable = "aws:PrincipalArn"
-        values   = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${local.gc_pdc_rotator_role_name}"]
-      }
-
-      condition {
-        test     = "StringEquals"
-        variable = "kms:ViaService"
-        values   = ["secretsmanager.${data.aws_region.current.name}.amazonaws.com"]
-      }
-
-      condition {
-        test     = "ArnLike"
-        variable = "kms:EncryptionContext:SecretARN"
-        values   = ["arn:aws:secretsmanager:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:secret:grafana-cloud/pdc/${each.value}-??????"]
-      }
+      values   = ["secretsmanager.${data.aws_region.current.region}.amazonaws.com"]
     }
   }
 }
@@ -137,12 +103,17 @@ resource "aws_kms_alias" "gc_pdc_token" {
 }
 
 resource "aws_secretsmanager_secret" "gc_pdc_token" {
-  #checkov:skip=CKV2_AWS_57:First issuance precedes tenant agent deployment and health-gated enrolment. See docs/grafana-cloud/pdc-token-rotation.md
+  #checkov:skip=CKV2_AWS_57:Grafana rotating tokens are renewed on Terraform applies, not by Secrets Manager.
   for_each = local.gc_pdc_accounts
 
   name       = "grafana-cloud/pdc/${each.value}"
   kms_key_id = aws_kms_key.gc_pdc_token[each.key].arn
-  tags       = local.gc_pdc_rotation_tags[each.key]
+  tags = {
+    "pdc:tenant-account-id" = each.value
+    "pdc:access-policy-id"  = grafana_cloud_private_data_source_connect_network.account[each.key].pdc_network_id
+    "pdc:region"            = grafana_cloud_private_data_source_connect_network.account[each.key].region
+    "pdc:stack-id"          = grafana_cloud_stack.observability_platform.id
+  }
 
   lifecycle {
     # Disabling an account must not destroy the secret its agents read their token from.

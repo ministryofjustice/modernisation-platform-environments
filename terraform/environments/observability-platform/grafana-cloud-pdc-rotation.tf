@@ -1,148 +1,109 @@
-# PDC token rotation contract
-locals {
-  pdc_rotation_interval_days = 30
-  pdc_token_grace_days       = 7
-
-  # The reconciler, not Terraform, owns these native rotation schedules once the agents connect.
-  gc_pdc_enrolment_accounts = {
-    for name, id in local.gc_pdc_accounts : name => id
-    if try(local.environment_configuration_gc.pdc_token_rotator.bootstrap_enabled, false)
-  }
-
-  pdc_token_lifetime_days = local.pdc_rotation_interval_days + local.pdc_token_grace_days
-
-  gc_pdc_rotator_role_name = "grafana-pdc-token-rotator"
-
-  gc_pdc_rotation_tags = {
-    for account_name, account_id in local.gc_pdc_accounts : account_name => merge(
-      {
-        "pdc:bootstrap"              = "true"
-        "pdc:rotation-interval-days" = tostring(local.pdc_rotation_interval_days)
-        "pdc:tenant-account-id"      = account_id
-        "pdc:access-policy-id"       = grafana_cloud_private_data_source_connect_network.account[account_name].pdc_network_id
-        "pdc:region"                 = grafana_cloud_private_data_source_connect_network.account[account_name].region
-        "pdc:stack-id"               = grafana_cloud_stack.observability_platform.id
-        "pdc:token-ttl-seconds"      = tostring(local.pdc_token_lifetime_days * 24 * 60 * 60)
-        "pdc:ecs-region"             = data.aws_region.current.name
-        "pdc:ecs-cluster"            = "grafana-pdc-agent"
-        "pdc:ecs-service"            = "grafana-pdc-agent"
-      },
-      length(local.gc_pdc_rotator_deployments) > 0 ? {
-        "pdc:rotator-stack-id" = grafana_cloud_stack.observability_platform.id
-      } : {}
-    )
-  }
-}
-
-# First token issuance for new PDC accounts
-# local-exec uses the apply runner's credentials, not the Terraform AWS provider session.
-resource "aws_lambda_permission" "gc_pdc_bootstrap" {
-  for_each = {
-    for key, config in local.gc_pdc_rotator_deployments : key => config
-    if config.bootstrap_enabled && length(local.gc_pdc_accounts) > 0
-  }
-
-  statement_id  = "AllowPdcBootstrapFromApply"
-  action        = "lambda:InvokeFunction"
-  function_name = module.grafana_pdc_token_rotator[each.key].lambda_function_arn
-  principal     = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/github-actions-apply"
-}
-
-resource "terraform_data" "gc_pdc_bootstrap" {
+# Use the API's signing policy ID, not the provider's composite region:ID.
+resource "grafana_cloud_access_policy_rotating_token" "gc_pdc" {
   for_each = local.gc_pdc_accounts
+  provider = grafana.cloud
 
-  # No replacement triggers: image upgrades, schedule enrolment and removal must never issue tokens.
-  lifecycle {
-    precondition {
-      condition     = try(local.environment_configuration_gc.pdc_token_rotator.bootstrap_enabled, false)
-      error_message = "A new PDC opt-in requires a reviewed bootstrap-capable rotator release before deploying its agents."
-    }
-  }
-
-  provisioner "local-exec" {
-    command = "python3 \"${path.module}/contrib/bootstrap-pdc-secret.py\""
-    environment = {
-      PDC_FUNCTION_ARN = module.grafana_pdc_token_rotator["this"].lambda_function_arn
-      PDC_SECRET_ARN   = aws_secretsmanager_secret.gc_pdc_token[each.key].arn
-    }
-  }
+  access_policy_id      = grafana_cloud_private_data_source_connect_network.account[each.key].pdc_network_id
+  region                = grafana_cloud_private_data_source_connect_network.account[each.key].region
+  name_prefix           = "${local.gc_pdc_network_names[each.key]}-pdc"
+  expire_after          = local.gc_token_lifetime
+  early_rotation_window = local.gc_rotation_window
+  delete_on_destroy     = false
 
   depends_on = [
-    aws_secretsmanager_secret_policy.gc_pdc_token,
-    aws_lambda_permission.gc_pdc_bootstrap,
-    module.grafana_pdc_token_rotator,
+    data.aws_lambda_function.gc_pdc_legacy,
+    data.aws_secretsmanager_secret_rotation.gc_pdc,
+    data.aws_secretsmanager_secret_versions.gc_pdc,
   ]
 }
 
-# Enrolment of bootstrapped accounts into native rotation schedules
+resource "aws_secretsmanager_secret_version" "gc_pdc_token" {
+  for_each = local.gc_pdc_accounts
+
+  secret_id                = aws_secretsmanager_secret.gc_pdc_token[each.key].arn
+  secret_string_wo         = grafana_cloud_access_policy_rotating_token.gc_pdc[each.key].token
+  secret_string_wo_version = parseint(formatdate("YYYYMMDDhhmmss", grafana_cloud_access_policy_rotating_token.gc_pdc[each.key].expires_at), 10)
+
+  # Leave stage promotion to PutSecretValue. Never restart onto an unexpected version.
+  lifecycle {
+    postcondition {
+      condition     = contains(self.version_stages, "AWSCURRENT")
+      error_message = "The managed PDC version for ${each.key} is not current. Reconcile staging before refreshing agents."
+    }
+  }
+
+  depends_on = [aws_secretsmanager_secret_policy.gc_pdc_token]
+}
+
 locals {
-  gc_pdc_enrolment_delivery_alarm_names = {
-    for name in keys(local.gc_pdc_enrolment_accounts) : name => "pdc-enrol-${name}-delivery-failed"
+  gc_pdc_agent_accounts = {
+    for name, id in local.gc_pdc_accounts : name => id if local.gc_accounts[name].pdc_agent_deployed
+  }
+  gc_pdc_refresh_role = "grafana-pdc-token-rotator"
+}
+
+# The tenant roles trust this exact ARN. Narrow the existing attached policy
+# before switching trust from Lambda to this account's apply runner.
+resource "aws_iam_policy" "gc_pdc_refresh" {
+  count = length(local.gc_pdc_agent_accounts) > 0 ? 1 : 0
+
+  name = local.gc_pdc_refresh_role
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "sts:AssumeRole"
+      Resource = "arn:aws:iam::*:role/grafana-pdc-agent-restarter"
+      Condition = {
+        StringEquals = { "aws:ResourceAccount" = values(local.gc_pdc_agent_accounts) }
+      }
+    }]
+  })
+
+  # The legacy description is immutable. Changing it would replace the attached policy.
+  lifecycle {
+    ignore_changes = [description]
   }
 }
 
-resource "aws_cloudwatch_event_rule" "gc_pdc_enrolment" {
-  for_each = local.gc_pdc_enrolment_accounts
+resource "aws_iam_role" "gc_pdc_refresh" {
+  count = length(local.gc_pdc_agent_accounts) > 0 ? 1 : 0
 
-  name                = "pdc-enrol-${each.key}"
-  description         = "Check PDC rotation readiness for ${each.key}"
-  schedule_expression = "rate(1 hour)"
-
-  depends_on = [terraform_data.gc_pdc_bootstrap]
-}
-
-resource "aws_lambda_permission" "gc_pdc_enrolment_tick" {
-  for_each = length(local.gc_pdc_enrolment_accounts) > 0 ? local.gc_pdc_rotator_deployments : {}
-
-  action         = "lambda:InvokeFunction"
-  function_name  = module.grafana_pdc_token_rotator["this"].lambda_function_arn
-  principal      = "events.amazonaws.com"
-  source_arn     = "arn:aws:events:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:rule/pdc-enrol-*"
-  source_account = data.aws_caller_identity.current.account_id
-
-  depends_on = [aws_cloudwatch_event_rule.gc_pdc_enrolment]
-}
-
-resource "aws_lambda_permission" "gc_pdc_enrolment_rotation" {
-  for_each = length(local.gc_pdc_enrolment_accounts) > 0 ? local.gc_pdc_rotator_deployments : {}
-
-  action         = "lambda:InvokeFunction"
-  function_name  = module.grafana_pdc_token_rotator["this"].lambda_function_arn
-  principal      = "secretsmanager.amazonaws.com"
-  source_arn     = local.gc_pdc_secret_arn_pattern
-  source_account = data.aws_caller_identity.current.account_id
-
-  depends_on = [terraform_data.gc_pdc_bootstrap]
-}
-
-resource "aws_cloudwatch_event_target" "gc_pdc_enrolment" {
-  for_each = aws_cloudwatch_event_rule.gc_pdc_enrolment
-
-  rule      = each.value.name
-  target_id = "enrol-rotation"
-  arn       = module.grafana_pdc_token_rotator["this"].lambda_function_arn
-  input = jsonencode({
-    Step     = "enrolRotation"
-    SecretId = aws_secretsmanager_secret.gc_pdc_token[each.key].arn
+  name = local.gc_pdc_refresh_role
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/github-actions-apply" }
+    }]
   })
+  tags = local.tags
 
-  depends_on = [aws_lambda_permission.gc_pdc_enrolment_tick, aws_lambda_permission.gc_pdc_enrolment_rotation]
+  depends_on = [aws_iam_policy.gc_pdc_refresh]
 }
 
-# Delivery failures never reach Lambda, so the rotator's Errors alarm cannot see them.
-resource "aws_cloudwatch_metric_alarm" "gc_pdc_enrolment_delivery" {
-  for_each = aws_cloudwatch_event_rule.gc_pdc_enrolment
+resource "aws_iam_role_policy_attachment" "gc_pdc_refresh" {
+  count = length(local.gc_pdc_agent_accounts) > 0 ? 1 : 0
 
-  alarm_name          = local.gc_pdc_enrolment_delivery_alarm_names[each.key]
-  alarm_description   = "EventBridge failed to deliver the PDC enrolment tick for ${each.key}"
-  namespace           = "AWS/Events"
-  metric_name         = "FailedInvocations"
-  dimensions          = { RuleName = each.value.name }
-  statistic           = "Sum"
-  period              = 60
-  evaluation_periods  = 1
-  threshold           = 0
-  comparison_operator = "GreaterThanThreshold"
-  treat_missing_data  = "notBreaching"
-  alarm_actions       = [aws_sns_topic.gc_pdc_failure_alerts["this"].arn]
+  role       = aws_iam_role.gc_pdc_refresh[0].name
+  policy_arn = aws_iam_policy.gc_pdc_refresh[0].arn
+}
+
+# ECS reads the secret only at startup. The provider cannot force a deployment
+# of a service owned by another root. A failed refresh taints only this marker.
+resource "terraform_data" "gc_pdc_refresh" {
+  for_each = local.gc_pdc_agent_accounts
+
+  triggers_replace = aws_secretsmanager_secret_version.gc_pdc_token[each.key].version_id
+
+  provisioner "local-exec" {
+    command = "python3 \"${path.module}/contrib/refresh-pdc-agents.py\""
+    environment = {
+      PDC_OP_ROLE     = aws_iam_role.gc_pdc_refresh[0].arn
+      PDC_TENANT_ROLE = "arn:aws:iam::${each.value}:role/grafana-pdc-agent-restarter"
+    }
+  }
+
+  depends_on = [aws_iam_role_policy_attachment.gc_pdc_refresh]
 }

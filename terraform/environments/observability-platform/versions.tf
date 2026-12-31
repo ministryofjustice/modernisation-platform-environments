@@ -16,6 +16,11 @@ terraform {
       version = "~> 3.0"
       source  = "hashicorp/http"
     }
+    # Both stacks need this provider until Terraform removes the old PDC Chatbot name suffix.
+    random = {
+      version = "~> 3.0"
+      source  = "hashicorp/random"
+    }
   }
   required_version = "~> 1.11"
 }

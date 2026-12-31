@@ -68,7 +68,6 @@ resource "aws_kms_key" "cp3_ingest" {
   })
 }
 
-# Terraform owns only the metadata: grafana_cloud_access_policy_token would persist the value in state.
 resource "aws_secretsmanager_secret" "cp3_ingest" {
   count = local.gc_ingest_enabled ? 1 : 0
 
@@ -97,21 +96,35 @@ resource "aws_secretsmanager_secret_policy" "cp3_ingest" {
   })
 }
 
-# Creation only. Neither routine applies nor later rotations should replace the bootstrap marker.
-resource "terraform_data" "cp3_ingest_bootstrap" {
+# The rotating token is sensitive but persists in OP state. Leave the old
+# credential valid until expiry so running Alloy pods can roll over.
+resource "grafana_cloud_access_policy_rotating_token" "cp3_ingest" {
+  count    = local.gc_ingest_enabled ? 1 : 0
+  provider = grafana.cloud
+
+  access_policy_id      = grafana_cloud_access_policy.cp3_ingest[0].policy_id
+  region                = grafana_cloud_access_policy.cp3_ingest[0].region
+  name_prefix           = "${local.gc_ingest_cluster}-alloy"
+  expire_after          = local.gc_token_lifetime
+  early_rotation_window = local.gc_rotation_window
+  delete_on_destroy     = false
+}
+
+resource "aws_secretsmanager_secret_version" "cp3_ingest" {
   count = local.gc_ingest_enabled ? 1 : 0
 
-  provisioner "local-exec" {
-    interpreter = ["python3", "${path.module}/contrib/bootstrap-cp3-grafana.py"]
-    command     = "ingest"
-    environment = {
-      INGEST_POLICY_ID     = grafana_cloud_access_policy.cp3_ingest[0].policy_id
-      INGEST_REGION        = grafana_cloud_access_policy.cp3_ingest[0].region
-      INGEST_SECRET_ARN    = aws_secretsmanager_secret.cp3_ingest[0].arn
-      INGEST_KEY_ARN       = aws_kms_key.cp3_ingest[0].arn
-      TERRAFORM_SECRET_ARN = aws_secretsmanager_secret.grafana_cloud_access_policy_token.arn
-    }
-  }
+  secret_id        = aws_secretsmanager_secret.cp3_ingest[0].arn
+  secret_string_wo = grafana_cloud_access_policy_rotating_token.cp3_ingest[0].token
+  # Grafana names each generation by its expiry. Advance the write-only
+  # version with it and let Secrets Manager move AWSCURRENT and AWSPREVIOUS.
+  secret_string_wo_version = parseint(formatdate("YYYYMMDDhhmmss", grafana_cloud_access_policy_rotating_token.cp3_ingest[0].expires_at), 10)
 
   depends_on = [aws_secretsmanager_secret_policy.cp3_ingest]
+}
+
+removed {
+  from = terraform_data.cp3_ingest_bootstrap
+  lifecycle {
+    destroy = false
+  }
 }
