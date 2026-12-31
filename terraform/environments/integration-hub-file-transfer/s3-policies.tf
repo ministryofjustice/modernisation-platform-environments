@@ -69,6 +69,10 @@ data "aws_iam_policy_document" "file_transfer" {
         test     = "ArnLike"
         variable = "aws:PrincipalArn"
         values = [
+          # Identity Center roles omit the region when hosted in us-east-1, but
+          # include it for other home regions. Both patterns are needed: an empty
+          # wildcard in the second pattern would leave two slashes in the ARN.
+          # Remove the first pattern if us-east-1 roles are not needed in any environment.
           "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_*",
           "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_*",
         ]
