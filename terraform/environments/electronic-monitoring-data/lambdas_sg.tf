@@ -119,7 +119,7 @@ resource "aws_security_group_rule" "cloud_platform_access" {
 
 resource "aws_vpc_security_group_egress_rule" "lambda_cp_to_secretsmanager" {
   security_group_id            = aws_security_group.lambda_cp_sg.id
-  referenced_security_group_id = tolist(data.aws_vpc_endpoint.secretsmanager.security_group_ids)[0]
+  referenced_security_group_id = "${data.aws_vpc.shared.owner_id}/${tolist(data.aws_vpc_endpoint.secretsmanager.security_group_ids)[0]}"
   from_port                    = 443
   to_port                      = 443
   ip_protocol                  = "tcp"

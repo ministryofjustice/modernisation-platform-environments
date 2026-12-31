@@ -1006,37 +1006,6 @@ resource "aws_scheduler_schedule" "downstream_reconciliation_rolling" {
 # Temporarily reapply grants on a schedule until CADT runs through ECS.
 # ------------------------------------------------------------------------------
 
-locals {
-  downstream_reconciliation_lf_grants = [
-    {
-      database             = "acquisitive_crime${local.dbt_suffix}"
-      principal_arn        = aws_iam_role.merge_redrive_planner.arn
-      database_permissions = ["DESCRIBE"]
-      tables = [
-        "position",
-        "device_activations",
-      ]
-      table_permissions = [
-        "SELECT",
-        "DESCRIBE",
-      ]
-    },
-    {
-      database             = "data_insights${local.dbt_suffix}"
-      principal_arn        = aws_iam_role.merge_redrive_planner.arn
-      database_permissions = ["DESCRIBE"]
-      tables = [
-        "position",
-        "device_activations",
-      ]
-      table_permissions = [
-        "SELECT",
-        "DESCRIBE",
-      ]
-    },
-  ]
-}
-
 resource "aws_scheduler_schedule" "downstream_reconciliation_lf_permissions" {
   count = (
     local.is-preproduction || local.is-production ? 1 : 0
@@ -1061,7 +1030,7 @@ resource "aws_scheduler_schedule" "downstream_reconciliation_lf_permissions" {
 
     input = jsonencode({
       fail_on_missing = false
-      grants          = local.downstream_reconciliation_lf_grants
+      grants          = local.post_cadt_lf_grants
     })
   }
 

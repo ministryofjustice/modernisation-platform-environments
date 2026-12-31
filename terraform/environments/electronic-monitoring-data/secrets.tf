@@ -130,7 +130,7 @@ module "entra_app_details" {
 }
 
 data "aws_secretsmanager_secret_version" "entra_app_details" {
-  count     = local.is-test ? 0 : 1
+  count     = 1
   secret_id = module.entra_app_details[0].secret_id
 }
 
