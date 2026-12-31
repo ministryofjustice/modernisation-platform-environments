@@ -32,7 +32,7 @@ DynamoDB records are keyed by `emit#<sha256(idempotencyKey)>`, use a 120-second 
 TTL removal is asynchronous; once removed, a replayed event can be emitted again.
 If EventBridge accepts a publication but the subsequent DynamoDB `EMITTED` update fails, a retry after lease expiry may republish the same event detail; downstream consumers must deduplicate using `detail.metadata.idempotencyKey`.
 
-The parent `clean` bucket expires objects after one day in development, test and production, while the `investigation` bucket expires objects after seven days in production and one day in development and test. Preproduction currently configures no S3 lifecycle expiry rules in `../locals-s3.tf`. Triage and inspect affected objects before lifecycle expiry where lifecycle rules apply.
+The parent `clean` bucket expires objects after one day in development, test and production, while the `investigation` bucket expires objects after seven days in production and one day in development and test. Preproduction currently configures no S3 lifecycle expiry rules in `../locals-s3.tf`. Triage before lifecycle expiry where lifecycle rules apply. Inspecting an object requires an approved, audited bucket-policy change and the necessary IAM and KMS permissions; there is no standing investigator object-access role.
 
 ## Names and isolation
 

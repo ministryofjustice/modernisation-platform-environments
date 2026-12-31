@@ -1,4 +1,82 @@
 
+data "aws_iam_policy_document" "file_transfer_tls" {
+  for_each = local.s3_bucket_configuration
+
+  statement {
+    sid       = "denyInsecureTransport"
+    effect    = "Deny"
+    actions   = ["s3:*"]
+    resources = [module.s3_bucket[each.key].s3_bucket_arn, "${module.s3_bucket[each.key].s3_bucket_arn}/*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+
+data "aws_iam_policy_document" "file_transfer" {
+  for_each = local.s3_bucket_configuration
+
+  source_policy_documents = concat(
+    [data.aws_iam_policy_document.file_transfer_tls[each.key].json],
+    each.key == "incoming" && local.api_upload_enabled ? [data.aws_iam_policy_document.api_incoming_upload[0].json] : [],
+  )
+
+  dynamic "statement" {
+    for_each = each.key == "incoming" ? [] : [each.key]
+
+    content {
+      sid       = "DenyUnauthorisedObjectAccess"
+      effect    = "Deny"
+      actions   = ["s3:*"]
+      resources = ["${module.s3_bucket[each.key].s3_bucket_arn}/*"]
+
+      principals {
+        type        = "*"
+        identifiers = ["*"]
+      }
+
+      condition {
+        test     = "ArnNotLike"
+        variable = "aws:PrincipalArn"
+        values   = local.s3_object_access_principals[statement.value]
+      }
+    }
+  }
+
+  dynamic "statement" {
+    for_each = contains(["quarantine", "investigation"], each.key) ? [each.key] : []
+
+    content {
+      sid       = "AllowSsoBucketListing"
+      effect    = "Allow"
+      actions   = ["s3:GetBucketLocation", "s3:ListBucket", "s3:ListBucketVersions"]
+      resources = [module.s3_bucket[each.key].s3_bucket_arn]
+
+      principals {
+        type        = "AWS"
+        identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
+      }
+
+      condition {
+        test     = "ArnLike"
+        variable = "aws:PrincipalArn"
+        values = [
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_*",
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_*",
+        ]
+      }
+    }
+  }
+}
+
 data "aws_iam_policy_document" "s3_audit" {
   statement {
     sid     = "AWSCloudTrailAclCheck"
