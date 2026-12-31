@@ -21,9 +21,10 @@ the existing Transfer web app identity configuration and application assignments
 This component adds a `READ` grant for each configured group to its recipient's
 pickup directory; it does not expand the existing incoming-folder grant.
 
-Apply the root dispatch configuration before this component. If both notices
-use the same Slack channel, root creates the failure topic and this component
-adds it to the existing Slack connection. After applying, upload
+For a new deployment, apply the root dispatch configuration before this
+component. Root owns the encrypted output topics and the Slack connections.
+This component publishes only to its configured pickup topics; it does not
+subscribe channels. After applying, upload
 a fresh harmless file through the API. Check the retained S3 copy, SNS publication
 and the actual Slack message. A `published` worker outcome confirms SNS accepted
 it; it does not prove Slack delivery. The message includes the portal link and a
@@ -37,6 +38,17 @@ The root and this component use separate Terraform states. Root owns the dispatc
 secret for `products-poc/uploads/`; this component reads its ARN to configure the
 event rule and notifier. Keep the dispatch entry in the shared
 `modules/file-dispatch-configuration/locals-development.tf` configuration.
+
+**One-off handover in development and test:** pause uploads and concurrent
+applies. Review and apply the updated pickup component first to remove its
+old Slack connections, pickup output topics and guardrail. Do not proceed
+if the plan proposes deleting retained files, dispatch secrets or access grants.
+Then plan and apply the parent to recreate the pickup topics under their existing
+names and attach them to the channel connections. Do not run the two applies
+in parallel: destroying an old topic after root has adopted its name would
+delete the root-managed topic. Notifications are unavailable during the
+handover. Confirm a subscribed endpoint on each expected topic and test both
+a new clean pickup and a new configured failure before resuming uploads.
 
 Before applying another branch to the same development environment, merge this
 configuration into `main` and update that branch from `main`. A branch without the

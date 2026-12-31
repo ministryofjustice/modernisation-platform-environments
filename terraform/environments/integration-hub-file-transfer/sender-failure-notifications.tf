@@ -35,29 +35,6 @@ module "sns_sender_failures" {
   tags              = local.tags
 }
 
-resource "aws_iam_policy" "failure_notifications_only" {
-  count = length(module.file_dispatch_configuration.slack_failure_only_channels) > 0 ? 1 : 0
-  name  = "${local.application_name}-failure-notifications-only"
-  policy = jsonencode({
-    Version   = "2012-10-17"
-    Statement = [{ Effect = "Deny", Action = "*", Resource = "*" }]
-  })
-  tags = local.tags
-}
-
-module "chatbot_failure_notifications" {
-  source   = "github.com/ministryofjustice/modernisation-platform-terraform-aws-chatbot?ref=0ec33c7bfde5649af3c23d0834ea85c849edf3ac" # v3.0.0
-  for_each = module.file_dispatch_configuration.slack_failure_only_channels
-
-  application_name    = "${local.application_name}-${each.key}"
-  slack_channel_id    = each.value.slack_channel_id
-  slack_team_id       = each.value.slack_team_id
-  sns_topic_arns      = [module.sns_sender_failures[local.slack_failure_topic_names[each.key]].topic_arn]
-  managed_policy_arns = []
-  guardrail_policies  = [aws_iam_policy.failure_notifications_only[0].arn]
-  tags                = local.tags
-}
-
 resource "aws_cloudwatch_event_rule" "sender_failures" {
   count          = local.sender_failure_enabled ? 1 : 0
   name           = "sender-failure-notifications"

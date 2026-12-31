@@ -6,6 +6,11 @@ data "aws_kms_key" "secrets" {
   key_id = "alias/secrets/${local.application_name}-${local.environment}"
 }
 
+data "aws_kms_key" "slack_topics" {
+  count  = length(local.recipients) > 0 ? 1 : 0
+  key_id = "alias/sns/${local.application_name}-${local.environment}"
+}
+
 data "aws_secretsmanager_secret" "dispatch" {
   for_each = local.recipients
   name     = "${local.application_name}/file-dispatch/${each.value.prefix}"
@@ -85,7 +90,16 @@ module "lambda_notifier" {
     }
     publish_slack = {
       actions   = ["sns:Publish"]
-      resources = [for topic in module.sns_slack : topic.topic_arn]
+      resources = values(local.pickup_topic_arns)
+    }
+    encrypt_slack = {
+      actions   = ["kms:GenerateDataKey", "kms:Decrypt"]
+      resources = [data.aws_kms_key.slack_topics[0].arn]
+      condition = [{
+        test     = "StringEquals"
+        variable = "kms:EncryptionContext:aws:sns:topicArn"
+        values   = values(local.pickup_topic_arns)
+      }]
     }
     publish_completion = {
       actions   = ["events:PutEvents"]
