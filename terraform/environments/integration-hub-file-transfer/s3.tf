@@ -64,11 +64,8 @@ module "s3_bucket" {
   source  = "terraform-aws-modules/s3-bucket/aws"
   version = "5.18.0"
 
-  allowed_kms_key_arn                   = module.kms_s3_bucket[each.key].key_arn
-  attach_deny_insecure_transport_policy = true
-  bucket                                = each.value.bucket
-  attach_policy                         = each.key == "incoming" && local.api_upload_enabled
-  policy                                = each.key == "incoming" && local.api_upload_enabled ? data.aws_iam_policy_document.api_incoming_upload[0].json : null
+  allowed_kms_key_arn = module.kms_s3_bucket[each.key].key_arn
+  bucket              = each.value.bucket
 
   cors_rule = each.key == "incoming" ? [
     {
@@ -114,6 +111,15 @@ module "s3_bucket" {
   }
 
   tags = local.tags
+}
+
+resource "aws_s3_bucket_policy" "file_transfer" {
+  for_each = local.s3_bucket_configuration
+
+  bucket = module.s3_bucket[each.key].s3_bucket_id
+  policy = data.aws_iam_policy_document.file_transfer[each.key].json
+
+  depends_on = [module.s3_bucket]
 }
 
 resource "aws_s3_bucket_notification" "eventbridge" {

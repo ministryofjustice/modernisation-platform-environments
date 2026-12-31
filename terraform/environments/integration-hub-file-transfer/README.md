@@ -133,6 +133,22 @@ The AWS Transfer Family server is backed by Amazon S3 with upload-only permissio
 
 See the [service guidance](https://user-guide.integration-hub.service.justice.gov.uk/file-transfer-service/operations/) for file investigations, dead-letter queue recovery, file action dispatch and user authentication troubleshooting. Keep detailed guidance in the user guide rather than duplicating it here.
 
+Object access to processing, quarantine, investigation and clean storage is
+restricted to the pipeline and configured delivery roles. The bucket policies
+permit same-account SSO roles to list quarantine and investigation, subject to
+their IAM and organisation policies, but deny them object access.
+There is no standing investigation or break-glass object role: manual object
+access requires an approved, audited bucket-policy change and the necessary
+IAM and KMS permissions. Check retention before arranging access.
+
+The clean-bucket policy uses the shared dispatch configuration to identify
+SFTP delivery roles exactly; deploy the parent state before the SFTP component
+when adding a route. The S3 and hosted-pickup delivery role prefixes are scoped
+to the account and environment; their IAM policies still restrict source
+prefixes. Protect the ability to create or alter matching roles and policies.
+Review the parent Terraform plan for the five bucket-policy state moves and
+confirm TLS and incoming API upload permissions remain present before applying.
+
 See the [push-to-sftp component](./push-to-sftp/README.md) for SFTP deployment prerequisites, credentials and delivery recovery boundaries.
 
 ### **How to trigger the deploy workflow for Lambda changes:**

@@ -1,4 +1,29 @@
 moved {
+  from = module.s3_bucket["incoming"].aws_s3_bucket_policy.this[0]
+  to   = aws_s3_bucket_policy.file_transfer["incoming"]
+}
+
+moved {
+  from = module.s3_bucket["processing"].aws_s3_bucket_policy.this[0]
+  to   = aws_s3_bucket_policy.file_transfer["processing"]
+}
+
+moved {
+  from = module.s3_bucket["quarantine"].aws_s3_bucket_policy.this[0]
+  to   = aws_s3_bucket_policy.file_transfer["quarantine"]
+}
+
+moved {
+  from = module.s3_bucket["investigation"].aws_s3_bucket_policy.this[0]
+  to   = aws_s3_bucket_policy.file_transfer["investigation"]
+}
+
+moved {
+  from = module.s3_bucket["clean"].aws_s3_bucket_policy.this[0]
+  to   = aws_s3_bucket_policy.file_transfer["clean"]
+}
+
+moved {
   from = aws_acm_certificate.ftps
   to   = module.acm_ftps.aws_acm_certificate.this[0]
 }

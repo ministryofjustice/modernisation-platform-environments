@@ -9,6 +9,37 @@ locals {
     "investigation",
   ]
 
+  s3_delivery_name_environment = {
+    development   = "dev"
+    test          = "test"
+    preproduction = "preprod"
+    production    = "prod"
+  }[local.environment]
+
+  s3_object_access_principals = {
+    processing = [
+      module.lambda_stage.lambda_role_arn,
+      module.iam_role_guardduty_s3.arn,
+      module.lambda_file_scan_result_recorded_adapter.lambda_role_arn,
+      module.lambda_route.lambda_role_arn,
+    ]
+    quarantine    = [module.lambda_route.lambda_role_arn]
+    investigation = [module.lambda_route.lambda_role_arn]
+    clean = concat(
+      [
+        module.lambda_route.lambda_role_arn,
+        "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/ihft-${local.s3_delivery_name_environment}-push-to-s3-*",
+        "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/ihft-${local.s3_delivery_name_environment}-hosted-mover-*",
+        "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${local.application_name}-pull-from-presigned-url",
+      ],
+      [
+        for entry in values(module.file_dispatch_configuration.entries) :
+        "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${local.environment}-push-to-sftp-${entry.name_suffix}"
+        if try(entry.action.name, null) == "push-to-sftp"
+      ],
+    )
+  }
+
   s3_eventbridge_enabled = {
     incoming      = true
     processing    = true
