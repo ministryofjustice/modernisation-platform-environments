@@ -68,12 +68,12 @@ output "entries" {
 }
 
 output "pickup_recipients" {
-  description = "Slack pickup destinations keyed by the stable recipient directory name."
+  description = "Pickup destinations keyed by the stable recipient directory name, including those without Slack."
   value       = local.pickup_recipients
 
   precondition {
     condition = alltrue([
-      for entry in local.pickup_entries : entry.slack.recipient_id == entry.pickup.recipient_id
+      for entry in local.pickup_entries : entry.slack.recipient_id == entry.pickup.recipient_id if entry.slack != null
     ])
     error_message = "The Slack dispatch destination must match its pickup recipient ID."
   }
@@ -93,8 +93,9 @@ output "slack_failure_topic_names" {
 
 output "slack_pickup_topic_names" {
   description = "Pickup-ready SNS topic names, keyed by pickup recipient ID."
-  value = { for id in keys(local.pickup_recipients) :
-    id => "integration-hub-file-transfer-pull-from-presigned-url-${id}-slack"
+  # Never repoint an old topic (and its in-flight messages) at a different channel.
+  value = { for id, channel in local.pickup_channels :
+    id => "pickup-${id}-${lower(channel.slack_team_id)}-${lower(channel.slack_channel_id)}"
   }
 }
 
@@ -102,12 +103,12 @@ output "slack_channels" {
   description = "One connection per workspace/channel pair, with the recipients whose topics it subscribes to."
   value = {
     for channel in distinct(concat(
-      [for r in local.pickup_recipients : { slack_team_id = r.slack_team_id, slack_channel_id = r.slack_channel_id }],
+      values(local.pickup_channels),
       values(local.failure_channels),
       )) : "${channel.slack_team_id}/${channel.slack_channel_id}" => {
       slack_team_id    = channel.slack_team_id
       slack_channel_id = channel.slack_channel_id
-      pickup_ids       = [for id, r in local.pickup_recipients : id if r.slack_team_id == channel.slack_team_id && r.slack_channel_id == channel.slack_channel_id]
+      pickup_ids       = [for id, r in local.pickup_channels : id if r == channel]
       failure_ids      = [for id, r in local.failure_channels : id if r == channel]
     }
   }

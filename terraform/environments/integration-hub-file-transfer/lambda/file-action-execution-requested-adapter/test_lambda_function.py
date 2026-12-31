@@ -108,6 +108,8 @@ class FileActionExecutionRequestedAdapterHandlerTest(unittest.TestCase):
                 "IDEMPOTENCY_EXPIRY_SECONDS": "2592000",
                 "IDEMPOTENCY_TABLE": "adapter-idempotency",
                 "WORKFLOW_IDEMPOTENCY_TABLE": "workflow-idempotency",
+                "PICKUP_ROUTES": "{}",
+                "INCOMING_BUCKET": "incoming",
             }
         )
         cls.handler = importlib.import_module("lambda_function")

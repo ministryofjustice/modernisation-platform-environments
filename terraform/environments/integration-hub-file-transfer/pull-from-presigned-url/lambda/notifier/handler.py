@@ -11,7 +11,9 @@ AWS_CONFIG = Config(connect_timeout=3, read_timeout=5, retries={"max_attempts": 
 SECRETS = boto3.client("secretsmanager", config=AWS_CONFIG)
 SNS = boto3.client("sns", config=AWS_CONFIG)
 EVENTS = boto3.client("events", config=AWS_CONFIG)
+SSM = boto3.client("ssm", config=AWS_CONFIG)
 STORE = Store(boto3.resource("dynamodb", config=AWS_CONFIG).Table(os.environ["IDEMPOTENCY_TABLE"]))
+DECISIONS = boto3.resource("dynamodb", config=AWS_CONFIG).Table(os.environ["DISPATCH_RECEIPTS"])
 
 
 def publish_notification(topic_arn, payload):
@@ -48,6 +50,8 @@ def lambda_handler(event, context):
                 send=publish_notification,
                 retainer=retainer,
                 complete=publish_completion,
+                decisions=DECISIONS,
+                read_preference=lambda name: SSM.get_parameter(Name=name)["Parameter"],
             )
             print(json.dumps({"outcome": outcome}))
         except Exception:

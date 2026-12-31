@@ -16,13 +16,20 @@ resource "aws_ssm_parameter" "sender_routes" {
   name     = "/${local.application_name}/${local.environment}/sender-notifications/${each.key}"
   type     = "String"
   value = jsonencode({ for prefix, route in local.file_dispatch_prefixes[each.key] :
-    "${each.key}${prefix}" => try(route.failure_notifications.slack, null) == null ? null : {
-      recipient = route.failure_notifications.slack
-      secret    = module.secrets_file_dispatch_prefix["${local.file_dispatch_secret_name_prefix}${each.key}${prefix}"].secret_arn
-      topic     = module.sns_sender_failures[local.slack_failure_topic_names[route.failure_notifications.slack]].topic_arn
+    "${each.key}${prefix}" => {
+      secret = module.secrets_file_dispatch_prefix["${local.file_dispatch_secret_name_prefix}${each.key}${prefix}"].secret_arn
     }
   })
   tags = local.tags
+}
+
+# A preference change must not invalidate older uploads on sibling routes.
+resource "aws_ssm_parameter" "sender_preference" {
+  for_each = { for route in local.sender_failure_prefixes : route.prefix => module.file_dispatch_configuration.entries[route.prefix] }
+  name     = "/${local.application_name}/${local.environment}/sender-preferences/${each.value.name_suffix}"
+  type     = "String"
+  value    = module.sns_sender_failures[local.slack_failure_topic_names[local.file_dispatch_prefixes[each.value.identity][each.value.source_prefix].failure_notifications.slack]].topic_arn
+  tags     = local.tags
 }
 
 module "sns_sender_failures" {
@@ -91,6 +98,7 @@ module "lambda_sender_failures" {
     WORKFLOW_TABLE              = module.dynamodb_file_transfer_idempotency.dynamodb_table_id
     DISPATCH_SECRET_NAME_PREFIX = local.file_dispatch_secret_name_prefix
     SENDER_PARAMETERS           = jsonencode({ for identity, parameter in aws_ssm_parameter.sender_routes : identity => parameter.name })
+    SENDER_PREFERENCES          = jsonencode({ for prefix, parameter in aws_ssm_parameter.sender_preference : prefix => parameter.name })
   }
   attach_policy_statements = true
   policy_statements = {
@@ -120,7 +128,7 @@ module "lambda_sender_failures" {
     }
     read_sender_routes = {
       actions   = ["ssm:GetParameter"]
-      resources = [for parameter in aws_ssm_parameter.sender_routes : parameter.arn]
+      resources = concat([for parameter in aws_ssm_parameter.sender_routes : parameter.arn], [for parameter in aws_ssm_parameter.sender_preference : parameter.arn])
     }
     read_dispatch = {
       actions = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]

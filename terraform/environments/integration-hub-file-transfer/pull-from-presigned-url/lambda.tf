@@ -7,7 +7,7 @@ data "aws_kms_key" "secrets" {
 }
 
 data "aws_kms_key" "slack_topics" {
-  count  = length(local.recipients) > 0 ? 1 : 0
+  count  = length(local.pickup_topic_arns) > 0 ? 1 : 0
   key_id = "alias/sns/${local.application_name}-${local.environment}"
 }
 
@@ -45,6 +45,7 @@ module "lambda_notifier" {
   tracing_mode                      = "Active"
   environment_variables = {
     IDEMPOTENCY_TABLE = module.dynamodb_notifications.dynamodb_table_id
+    DISPATCH_RECEIPTS = local.dispatch_receipts
     CONFIG = jsonencode({
       queue_arn      = module.sqs_notifications.queue_arn
       topic_arn      = module.sns_notifications.topic_arn
@@ -71,7 +72,19 @@ module "lambda_notifier" {
       actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]
       resources = [module.dynamodb_notifications.dynamodb_table_arn]
     }
-    }, [for slack_key in data.aws_kms_key.slack_topics : {
+    read_pickup_decisions = {
+      actions   = ["dynamodb:GetItem"]
+      resources = ["arn:aws:dynamodb:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:table/${local.dispatch_receipts}"]
+      condition = [
+        { test = "ForAllValues:StringLike", variable = "dynamodb:LeadingKeys", values = ["pickup-decision:*"] },
+        { test = "Null", variable = "dynamodb:LeadingKeys", values = ["false"] },
+      ]
+    }
+    read_preferences = {
+      actions   = ["ssm:GetParameter"]
+      resources = ["arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/${local.application_name}/${local.environment}/pickup-notifications/*"]
+    }
+    }, { for name, statement in {
       read_clean = {
         actions   = ["s3:GetObjectVersion"]
         resources = [for recipient in local.recipients : "arn:aws:s3:::${local.application_name}-${local.environment}-clean/${recipient.prefix}*"]
@@ -88,6 +101,19 @@ module "lambda_notifier" {
         actions   = ["kms:GenerateDataKey"]
         resources = [module.kms_notifications_pipeline.key_arn]
       }
+      publish_completion = {
+        actions   = ["events:PutEvents"]
+        resources = [data.aws_cloudwatch_event_bus.file_transfer.arn]
+      }
+      secrets = {
+        actions   = ["secretsmanager:GetSecretValue"]
+        resources = [for secret in data.aws_secretsmanager_secret.dispatch : secret.arn]
+      }
+      decrypt_secrets = {
+        actions   = ["kms:Decrypt"]
+        resources = [data.aws_kms_key.secrets.arn]
+      }
+      } : name => statement if length(local.recipients) > 0 }, [for slack_key in data.aws_kms_key.slack_topics : {
       publish_slack = {
         actions   = ["sns:Publish"]
         resources = values(local.pickup_topic_arns)
@@ -100,18 +126,6 @@ module "lambda_notifier" {
           variable = "kms:EncryptionContext:aws:sns:topicArn"
           values   = values(local.pickup_topic_arns)
         }]
-      }
-      publish_completion = {
-        actions   = ["events:PutEvents"]
-        resources = [data.aws_cloudwatch_event_bus.file_transfer.arn]
-      }
-      secrets = {
-        actions   = ["secretsmanager:GetSecretValue"]
-        resources = [for secret in data.aws_secretsmanager_secret.dispatch : secret.arn]
-      }
-      decrypt_secrets = {
-        actions   = ["kms:Decrypt"]
-        resources = [data.aws_kms_key.secrets.arn]
       }
   }]...)
   tags = local.tags

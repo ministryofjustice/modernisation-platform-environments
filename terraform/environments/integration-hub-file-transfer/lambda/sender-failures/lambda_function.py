@@ -17,7 +17,7 @@ SUPPORT_CHANNEL = "https://slack.com/app_redirect?team=T02DYEB3A&channel=ask-int
 SNS_THROTTLES = {"Throttled", "Throttling", "ThrottlingException", "TooManyRequestsException", "KMSThrottling"}
 
 
-def sender_topic(file_id, correlation_id, key, *, parameters, ssm, workflow, secrets, secret_prefix,
+def sender_topic(file_id, correlation_id, key, *, parameters, preferences, ssm, workflow, secrets, secret_prefix,
                  incoming_bucket, now):
     parameter_name = parameters.get(key.partition("/")[0])
     if parameter_name is None:
@@ -25,18 +25,15 @@ def sender_topic(file_id, correlation_id, key, *, parameters, ssm, workflow, sec
     parameter = ssm.get_parameter(Name=parameter_name)["Parameter"]
     routes = json.loads(parameter["Value"])
     prefix = max((p for p in routes if key.startswith(p)), key=len, default=None)
-    if prefix is None or routes[prefix] is None:
+    if prefix not in preferences:
         return None
     target = routes[prefix]
     secret = find_dispatch_secret(secrets, secret_prefix, key)
     if secret is None:
         return None
-    configuration = parse_dispatch_configuration(secret, for_sender_failures=True)
-    slack_recipient = configuration.notifications.get("slack")
-    if configuration.secret_arn != target["secret"] or slack_recipient is None:
+    configuration = parse_dispatch_configuration(secret)
+    if configuration.secret_arn != target["secret"]:
         return None
-    if slack_recipient != target["recipient"]:
-        raise ValueError("Slack recipient does not match the authorised route destination")
 
     receipt = workflow.get_item(
         Key={"concurrencyId": correlation_id, "operation": "STAGE"}, ConsistentRead=True,
@@ -52,12 +49,13 @@ def sender_topic(file_id, correlation_id, key, *, parameters, ssm, workflow, sec
     # not just the creation date of the value we read.
     metadata = secrets.describe_secret(SecretId=configuration.secret_arn)
     stages = metadata["VersionIdsToStages"].get(configuration.secret_version_id, [])
+    preference = ssm.get_parameter(Name=preferences[prefix])["Parameter"]
     if "AWSCURRENT" not in stages or received <= max(
-        parameter["LastModifiedDate"], metadata["LastChangedDate"], secret["CreatedDate"]
+        parameter["LastModifiedDate"], preference["LastModifiedDate"], metadata["LastChangedDate"], secret["CreatedDate"]
     ):
         print(json.dumps({"outcome": "suppressed", "reason": "sender-routing-changed-since-upload"}))
         return None
-    return target["topic"]
+    return preference["Value"]
 
 
 def notice(event, *, account, region, bucket_prefix, resolve_topic, now):
@@ -160,6 +158,7 @@ def lambda_handler(event, context):
 
     def resolve_topic(file_id, correlation_id, key):
         return sender_topic(file_id, correlation_id, key, parameters=json.loads(os.environ["SENDER_PARAMETERS"]),
+                            preferences=json.loads(os.environ["SENDER_PREFERENCES"]),
                             ssm=boto3.client("ssm"), workflow=dynamodb.Table(os.environ["WORKFLOW_TABLE"]),
                             secrets=boto3.client("secretsmanager"), secret_prefix=os.environ["DISPATCH_SECRET_NAME_PREFIX"],
                             incoming_bucket=bucket_prefix + "incoming", now=now)

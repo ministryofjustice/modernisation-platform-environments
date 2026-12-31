@@ -126,6 +126,9 @@ Adapt the example to the route:
   both events, as in the [development route](./locals-development.tf). Only
   share a channel if its members are authorised to receive both messages.
 - **Neither:** for a delivery route with no notices, use `notifications = {}`.
+  Keep the `pickup` block if files should still be available for presigned
+  pickup. See the [existing-route migration](../../pull-from-presigned-url/README.md)
+  before disabling pickup messages on an existing secret.
 
 The `pickup` block controls access, not where messages go. Its groups must
 already be assigned to the web app. They get read-only access to
@@ -139,18 +142,36 @@ and group names stable: Terraform uses them as resource keys.
    failure topics by resource reference. This orders topic creation before
    connection creation or update, including when both settings are new.
    Adding a failure topic to a pickup channel does not require a pickup apply.
-2. Terraform seeds new dispatch secrets but does not overwrite existing secret
-   values. For an existing route, use the approved secret-management process to
-   add `"failure_notifications": {"slack": "partner-alerts"}` to the live secret,
-   using the actual sender recipient ID. Leave the existing `action` and
-   `notifications.slack` (pickup) unchanged. A secret without the new field
-   authorises no failure notice.
+2. Add, change or remove `notifications.on_failure.slack` on the route. For
+   pickup use `notifications.on_pickup_ready.slack` instead, keeping the same
+   pickup recipient and groups. Apply the root and, for pickup changes, the
+   presigned pickup component. Do not edit the dispatch secret: its exact
+   version still defines the action and pickup identity, not the Slack preference.
 3. Use a **new upload** for the [sender failure check](../../README.md#sender-failure-alerts).
    A delayed failure for a file uploaded before the routing change is not a
    valid test: the notifier suppresses it rather than alert a newly assigned channel.
 
 Moving the current-version label back to an older dispatch secret version also
 counts as a routing change. Only uploads after the change can use that version.
+
+**Before the first rollout in each environment**, compare each affected route's
+live pickup recipient and Slack settings with Terraform. Review any differences
+with the route owner without copying secret values into the PR.
+Pause uploads, drain outstanding dispatch and pickup work (including failed
+requests requiring recovery), then apply both components and resume. Legacy
+queued requests do not have a decision receipt; do not replay them to force a send.
+
+Pickup dispatch records the deployed route's topic, preference version and
+original upload time in the existing adapter idempotency table. A requested
+notice is not proof of publication: the worker saves the file first, then reads
+the live preference. It skips the notice if the audience or version differs or
+the upload did not land after that preference took effect. If the lookup fails,
+the file remains available while notification retries follow the existing
+queue policy. When updating an installation already using decision receipts,
+deploy the updated pickup worker before the updated dispatcher so it can read
+both receipt formats. Failure alerts check the original upload's
+STAGE record and the sender route revision instead; a clean-file dispatch is
+not required for failures.
 
 An explicit SNS throttle allows a subsequent attempt. If publication is
 unconfirmed (for example, the request timed out), preserve the DynamoDB record and investigate the

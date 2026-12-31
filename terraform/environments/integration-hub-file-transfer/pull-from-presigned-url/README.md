@@ -1,8 +1,14 @@
 # Pull from presigned URL
 
-After retaining a clean file, the notifier publishes a custom notification to a
+The worker retains a clean file for the configured pickup recipient even if no
+Slack notice is requested. When Slack is enabled, it then publishes a custom notification to a
 recipient-specific encrypted SNS topic. The Modernisation Platform Chatbot module
 connects that topic to Slack. No incoming webhook or new Slack app is needed.
+
+The worker checks the pickup recipient and exact clean file version before
+copying. It reads the live Slack settings **after** saving the pickup copy.
+If that read fails, the file stays available. A queue retry reuses the copy
+and its original collection deadline; it does not send to a different channel.
 
 Development targets `#integration-hub-alerts` (`C0CAB9Q6S2U`) in the Justice Digital
 workspace (`T02DYEB3A`). The AWS account must first be connected to that workspace
@@ -20,6 +26,14 @@ Root keeps
 the existing Transfer web app identity configuration and application assignments.
 This component adds a `READ` grant for each configured group to its recipient's
 pickup directory; it does not expand the existing incoming-folder grant.
+
+To retain files without sending pickup messages, keep `pickup` and its groups
+and omit `notifications.on_pickup_ready`. The pinned dispatch secret still
+identifies the pickup recipient (older versions use its Slack recipient ID).
+Change the reviewed notification settings, not the secret. See the
+[one-off migration check and deployment order](../modules/file-dispatch-configuration/README.md#enabling-failure-alerts-on-an-existing-route).
+Verify with a fresh clean upload: check the pickup copy and its read grant,
+and look for a `retained` rather than `published` worker outcome.
 
 For a new deployment, apply the root dispatch configuration before this
 component. Root owns the encrypted output topics and the Slack connections.
