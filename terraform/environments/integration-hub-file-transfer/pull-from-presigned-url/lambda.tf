@@ -71,49 +71,49 @@ module "lambda_notifier" {
       actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]
       resources = [module.dynamodb_notifications.dynamodb_table_arn]
     }
-    }, length(local.recipients) == 0 ? {} : {
-    read_clean = {
-      actions   = ["s3:GetObjectVersion"]
-      resources = [for recipient in local.recipients : "arn:aws:s3:::${local.application_name}-${local.environment}-clean/${recipient.prefix}*"]
-    }
-    decrypt_clean = {
-      actions   = ["kms:Decrypt"]
-      resources = [data.aws_kms_key.clean.arn]
-    }
-    retain_pickup = {
-      actions   = ["s3:PutObject", "s3:AbortMultipartUpload"]
-      resources = ["${module.s3_pickup.s3_bucket_arn}/*"]
-    }
-    encrypt_pickup = {
-      actions   = ["kms:GenerateDataKey"]
-      resources = [module.kms_notifications_pipeline.key_arn]
-    }
-    publish_slack = {
-      actions   = ["sns:Publish"]
-      resources = values(local.pickup_topic_arns)
-    }
-    encrypt_slack = {
-      actions   = ["kms:GenerateDataKey", "kms:Decrypt"]
-      resources = [data.aws_kms_key.slack_topics[0].arn]
-      condition = [{
-        test     = "StringEquals"
-        variable = "kms:EncryptionContext:aws:sns:topicArn"
-        values   = values(local.pickup_topic_arns)
-      }]
-    }
-    publish_completion = {
-      actions   = ["events:PutEvents"]
-      resources = [data.aws_cloudwatch_event_bus.file_transfer.arn]
-    }
-    secrets = {
-      actions   = ["secretsmanager:GetSecretValue"]
-      resources = [for secret in data.aws_secretsmanager_secret.dispatch : secret.arn]
-    }
-    decrypt_secrets = {
-      actions   = ["kms:Decrypt"]
-      resources = [data.aws_kms_key.secrets.arn]
-    }
-  })
+    }, [for slack_key in data.aws_kms_key.slack_topics : {
+      read_clean = {
+        actions   = ["s3:GetObjectVersion"]
+        resources = [for recipient in local.recipients : "arn:aws:s3:::${local.application_name}-${local.environment}-clean/${recipient.prefix}*"]
+      }
+      decrypt_clean = {
+        actions   = ["kms:Decrypt"]
+        resources = [data.aws_kms_key.clean.arn]
+      }
+      retain_pickup = {
+        actions   = ["s3:PutObject", "s3:AbortMultipartUpload"]
+        resources = ["${module.s3_pickup.s3_bucket_arn}/*"]
+      }
+      encrypt_pickup = {
+        actions   = ["kms:GenerateDataKey"]
+        resources = [module.kms_notifications_pipeline.key_arn]
+      }
+      publish_slack = {
+        actions   = ["sns:Publish"]
+        resources = values(local.pickup_topic_arns)
+      }
+      encrypt_slack = {
+        actions   = ["kms:GenerateDataKey", "kms:Decrypt"]
+        resources = [slack_key.arn]
+        condition = [{
+          test     = "StringEquals"
+          variable = "kms:EncryptionContext:aws:sns:topicArn"
+          values   = values(local.pickup_topic_arns)
+        }]
+      }
+      publish_completion = {
+        actions   = ["events:PutEvents"]
+        resources = [data.aws_cloudwatch_event_bus.file_transfer.arn]
+      }
+      secrets = {
+        actions   = ["secretsmanager:GetSecretValue"]
+        resources = [for secret in data.aws_secretsmanager_secret.dispatch : secret.arn]
+      }
+      decrypt_secrets = {
+        actions   = ["kms:Decrypt"]
+        resources = [data.aws_kms_key.secrets.arn]
+      }
+  }]...)
   tags = local.tags
 }
 
