@@ -77,6 +77,7 @@ class FileActionExecutionRequestedAdapterHandlerTest(unittest.TestCase):
         boto3.client.side_effect = lambda service, **_kwargs: {
             "dynamodb": cls.dynamodb_client,
             "events": cls.events_client,
+            "ssm": MagicMock(),
             "secretsmanager": cls.secrets_client,
         }[service]
 
@@ -108,6 +109,8 @@ class FileActionExecutionRequestedAdapterHandlerTest(unittest.TestCase):
                 "IDEMPOTENCY_EXPIRY_SECONDS": "2592000",
                 "IDEMPOTENCY_TABLE": "adapter-idempotency",
                 "WORKFLOW_IDEMPOTENCY_TABLE": "workflow-idempotency",
+                "PICKUP_PARAMETERS": "{}",
+                "INCOMING_BUCKET": "incoming",
             }
         )
         cls.handler = importlib.import_module("lambda_function")

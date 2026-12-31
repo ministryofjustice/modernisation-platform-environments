@@ -19,6 +19,7 @@ from dispatcher import (
     find_dispatch_configuration,
     parse_file_routed_event,
 )
+from pickup_decision import configure_pickup
 
 
 eventbridge = boto3.client("events")
@@ -28,6 +29,7 @@ dynamodb = boto3.client(
     config=Config(connect_timeout=2, read_timeout=2, retries={"max_attempts": 2}),
 )
 secretsmanager = boto3.client("secretsmanager")
+ssm = boto3.client("ssm")
 logger = Logger(service="file-action-execution-requested-adapter")
 metrics = Metrics(service="file-action-execution-requested-adapter")
 persistence_layer = DynamoDBPersistenceLayer(
@@ -77,9 +79,10 @@ def _received_at(correlation_id):
     return None
 
 
-def _record_end_to_end_latency(correlation_id, published_at, log_context):
+def _record_end_to_end_latency(correlation_id, published_at, log_context, received_at=None):
     try:
-        received_at = _received_at(correlation_id)
+        if received_at is None:
+            received_at = _received_at(correlation_id)
         if received_at is None:
             logger.warning("No landing time found for latency", extra=log_context)
             return
@@ -148,6 +151,14 @@ def lambda_handler(event, _context):
             }
         )
         requested_at = datetime.now(timezone.utc)
+        configuration, received_at = configure_pickup(
+            configuration, routed_file,
+            parameter_name=json.loads(os.environ["PICKUP_PARAMETERS"]).get(configuration.secret_arn),
+            ssm=ssm, db=dynamodb, table=os.environ["IDEMPOTENCY_TABLE"],
+            stage_table=os.environ["WORKFLOW_IDEMPOTENCY_TABLE"],
+            incoming_bucket=os.environ["INCOMING_BUCKET"], now=requested_at,
+            ttl=int(os.environ["IDEMPOTENCY_EXPIRY_SECONDS"]),
+        )
         detail = build_requested_event_detail(
             routed_file, configuration, requested_at=requested_at
         )
@@ -157,7 +168,7 @@ def lambda_handler(event, _context):
                 extra=log_context,
             )
             _record_end_to_end_latency(
-                routed_file.correlation_id, requested_at, log_context
+                routed_file.correlation_id, requested_at, log_context, received_at
             )
             return {"eventId": None, "status": "NO_ACTIONS"}
 

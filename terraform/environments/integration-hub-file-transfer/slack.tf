@@ -1,3 +1,15 @@
+resource "aws_ssm_parameter" "pickup_preferences" {
+  for_each = module.file_dispatch_configuration.pickup_recipients
+  name     = "/${local.application_name}/${local.environment}/pickup-notifications/${each.key}"
+  type     = "String"
+  value = jsonencode({
+    recipient = each.key
+    secret    = module.secrets_file_dispatch_prefix["${local.file_dispatch_secret_name_prefix}${each.value.prefix}"].secret_arn
+    topic     = contains(keys(module.sns_pickup_ready), each.key) ? module.sns_pickup_ready[each.key].topic_arn : null
+  })
+  tags = local.tags
+}
+
 module "sns_pickup_ready" {
   source   = "terraform-aws-modules/sns/aws"
   version  = "7.2.0"

@@ -1,6 +1,8 @@
 import copy
 import json
 import unittest
+from datetime import datetime, timezone
+from functools import partial
 from unittest.mock import Mock, patch
 from worker import InvalidNotification, Store, message, process
 
@@ -9,7 +11,7 @@ SECRET = "arn:aws:secretsmanager:eu-west-2:123456789012:secret:dispatch-abcdef"
 CONFIG = {"account": "123456789012", "queue_arn": "queue", "topic_arn": "topic",
           "clean_bucket": "clean", "portal_url": "https://web.development.file-transfer.service.justice.gov.uk",
           "pickup_bucket": "pickup", "pickup_kms_key": "key", "routes": {SECRET: {"prefix": "products-poc/uploads/", "recipient_id": "products",
-                               "notification_topic_arn": "slack-topic"}}}
+                               "notification_topic_arn": "slack-topic", "preference_parameter": "/products"}}}
 DATA = {"actionExecutionId": "8f2f1df5-a54d-4852-be34-a75781f80418",
         "fileId": "8f2f1df5-a54d-4852-be34-a75781f80419", "requestedAt": "2026-09-30T10:00:00Z",
         "notifications": ["slack"], "configurationReference": {"secretArn": SECRET, "secretVersionId": "version1"},
@@ -22,6 +24,10 @@ def record(data=None):
     return {"eventSource": "aws:sqs", "eventSourceARN": "queue", "messageId": "message1",
             "body": json.dumps({"Type": "Notification", "TopicArn": "topic", "Message": json.dumps(event)})}
 
+REVISION = datetime.fromtimestamp(NOW - 100, timezone.utc)
+process = partial(process, read_preference=lambda name: {
+    "Value": json.dumps({"recipient": "products", "topic": "slack-topic"}), "LastModifiedDate": REVISION,
+})
 
 class WorkerTests(unittest.TestCase):
     def setUp(self):
@@ -34,9 +40,18 @@ class WorkerTests(unittest.TestCase):
         self.send = Mock()
         self.retainer = Mock()
         self.retainer.prepare.return_value = {"bucket": "pickup", "key": "products/execution/test.txt"}
+        self.decisions = Mock()
+        self.pin()
+
+    def pin(self, action=None, topic="slack-topic"):
+        decision = {"file": DATA["fileId"], "object": DATA["object"], "secret": SECRET,
+                    "version": "version1", "recipient": "products", "action": action, "topic": topic,
+                    "revision": REVISION.isoformat()}
+        self.decisions.get_item.return_value = {"Item": {"expiration": NOW + 600, "decision": json.dumps(decision)}}
 
     def run_record(self, rec=None, config=None):
-        return process(rec or record(), config or CONFIG, self.store, self.secrets, self.send, lambda: NOW, self.retainer)
+        return process(rec or record(), config or CONFIG, self.store, self.secrets, self.send, lambda: NOW, self.retainer,
+                       decisions=self.decisions)
 
     def test_sends_only_portal_link_and_reads_exact_dispatch_version(self):
         self.assertEqual(self.run_record(), "published")
@@ -71,8 +86,9 @@ class WorkerTests(unittest.TestCase):
         config = copy.deepcopy(CONFIG)
         config["routes"][SECRET]["notification_topic_arn"] = None
         complete = Mock()
+        self.pin("pull-from-presigned-url", None)
         result = process(record(data), config, self.store, self.secrets, self.send, lambda: NOW,
-                         self.retainer, complete)
+                         self.retainer, complete, decisions=self.decisions)
         self.assertEqual(result, "retained")
         self.retainer.prepare.assert_called_once()
         self.send.assert_not_called()
@@ -98,8 +114,9 @@ class WorkerTests(unittest.TestCase):
             "pickup_recipient_id": "products", "action": action, "notifications": {},
         })}]
         complete = Mock()
+        self.pin("push-to-s3", None)
         result = process(record(data), CONFIG, self.store, self.secrets, self.send, lambda: NOW,
-                         self.retainer, complete)
+                         self.retainer, complete, decisions=self.decisions)
         self.assertEqual(result, "retained")
         self.retainer.prepare.assert_called_once()
         self.send.assert_not_called()
@@ -120,14 +137,27 @@ class WorkerTests(unittest.TestCase):
         self.send.assert_not_called()
         self.store.complete.assert_not_called()
 
-    def test_missing_requested_topic_does_not_undo_copy_or_report_success(self):
-        config = copy.deepcopy(CONFIG)
-        config["routes"][SECRET]["notification_topic_arn"] = None
-        with self.assertRaisesRegex(InvalidNotification, "topic is not configured"):
-            self.run_record(config=config)
-        self.retainer.prepare.assert_called_once()
+    def test_removed_or_reassigned_topic_still_retains_without_sending(self):
+        for topic in (None, "different-channel"):
+            with self.subTest(topic=topic):
+                self.setUp()
+                config = copy.deepcopy(CONFIG)
+                config["routes"][SECRET]["notification_topic_arn"] = topic
+                self.assertEqual(self.run_record(config=config), "retained")
+                self.retainer.prepare.assert_called_once()
+                self.send.assert_not_called()
+
+    def test_missing_or_mismatched_decision_cannot_publish(self):
+        data = copy.deepcopy(DATA)
+        data["object"]["versionId"] = "another-version"
+        with self.assertRaisesRegex(InvalidNotification, "does not match"):
+            self.run_record(record(data))
+        self.decisions.get_item.return_value = {}
+        self.secrets.get_secret_value.side_effect = [{"SecretString": '{"notifications":{"slack":"products"}}'}]
+        with self.assertRaisesRegex(InvalidNotification, "Missing"):
+            self.run_record()
+        self.retainer.prepare.assert_not_called()
         self.send.assert_not_called()
-        self.store.complete.assert_not_called()
 
     def test_unknown_secret_rejected(self):
         data = copy.deepcopy(DATA); data["configurationReference"]["secretArn"] = SECRET + "-other"
@@ -199,7 +229,7 @@ class WorkerTests(unittest.TestCase):
     def test_emits_completion_event_after_slack_notification(self):
         complete = Mock()
         ticks = iter([NOW, NOW + 120])
-        result = process(record(), CONFIG, self.store, self.secrets, self.send, lambda: next(ticks), self.retainer, complete=complete)
+        result = process(record(), CONFIG, self.store, self.secrets, self.send, lambda: next(ticks), self.retainer, complete=complete, decisions=self.decisions)
         self.assertEqual(result, "published")
         complete.assert_called_once()
         detail = complete.call_args.args[0]
@@ -217,7 +247,8 @@ class WorkerTests(unittest.TestCase):
         complete = Mock()
         data = copy.deepcopy(DATA)
         data["action"] = {"name": "push-to-s3"}
-        result = process(record(data), CONFIG, self.store, self.secrets, self.send, lambda: NOW, self.retainer, complete=complete)
+        self.pin("push-to-s3")
+        result = process(record(data), CONFIG, self.store, self.secrets, self.send, lambda: NOW, self.retainer, complete=complete, decisions=self.decisions)
         self.assertEqual(result, "published")
         self.send.assert_called_once()
         complete.assert_not_called()
@@ -229,8 +260,8 @@ class WorkerTests(unittest.TestCase):
         data = copy.deepcopy(DATA)
         data["requestedAt"] = "2026-09-28T10:00:00Z"
         self.store.pending_completion.return_value = "2026-09-28T21:59:00Z"
-        result = process(record(data), CONFIG, self.store, self.secrets, self.send, lambda: NOW, self.retainer, complete=complete)
-        self.assertEqual(result, "published")
+        result = process(record(data), CONFIG, self.store, self.secrets, self.send, lambda: NOW, self.retainer, complete=complete, decisions=self.decisions)
+        self.assertEqual(result, "completion-resumed")
         self.send.assert_not_called()
         self.retainer.prepare.assert_not_called()
         complete.assert_called_once()
@@ -256,7 +287,7 @@ class HandlerTests(unittest.TestCase):
         import sys
         boto = Mock()
         with patch.dict(sys.modules, {"boto3": boto, "botocore": Mock(), "botocore.config": Mock()}), patch.dict(
-                "os.environ", {"CONFIG": json.dumps(CONFIG), "IDEMPOTENCY_TABLE": "test"}):
+                "os.environ", {"CONFIG": json.dumps(CONFIG), "IDEMPOTENCY_TABLE": "test", "DISPATCH_RECEIPTS": "adapter"}):
             spec=importlib.util.spec_from_file_location("notifier_test_handler",Path(__file__).parents[1]/"handler.py")
             handler=importlib.util.module_from_spec(spec);spec.loader.exec_module(handler)
         payload = message(DATA, CONFIG["portal_url"], {"bucket": "pickup", "key": "products/test.txt"})

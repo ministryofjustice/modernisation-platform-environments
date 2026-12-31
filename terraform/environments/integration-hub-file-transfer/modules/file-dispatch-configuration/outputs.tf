@@ -93,8 +93,9 @@ output "slack_failure_topic_names" {
 
 output "slack_pickup_topic_names" {
   description = "Pickup-ready SNS topic names, keyed by pickup recipient ID."
-  value = { for id in keys(local.pickup_channels) :
-    id => "integration-hub-file-transfer-pull-from-presigned-url-${id}-slack"
+  # Never repoint an old topic (and its in-flight messages) at a different channel.
+  value = { for id, channel in local.pickup_channels :
+    id => "pickup-${id}-${lower(channel.slack_team_id)}-${lower(channel.slack_channel_id)}"
   }
 }
 

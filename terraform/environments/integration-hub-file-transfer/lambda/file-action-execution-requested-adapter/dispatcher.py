@@ -15,6 +15,7 @@ class DispatchConfiguration:
     secret_version_id: str
     action_name: Optional[str]
     notifications: dict[str, str]
+    pickup_recipient_id: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -116,6 +117,7 @@ def parse_dispatch_configuration(response):
         secret_version_id=secret_version_id,
         action_name=action_name,
         notifications=configured_notifications,
+        pickup_recipient_id=configuration.get("pickup_recipient_id", configured_notifications.get("slack")),
     )
 
 

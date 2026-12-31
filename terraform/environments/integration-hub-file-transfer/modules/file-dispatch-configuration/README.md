@@ -142,8 +142,11 @@ and group names stable: Terraform uses them as resource keys.
    failure topics by resource reference. This orders topic creation before
    connection creation or update, including when both settings are new.
    Adding a failure topic to a pickup channel does not require a pickup apply.
-2. Add, change or remove `notifications.on_failure.slack` on the route.
-   No manual edit to the dispatch secret is needed for failure alerts.
+2. Add, change or remove `notifications.on_failure.slack` on the route. For
+   pickup use `notifications.on_pickup_ready.slack` instead, keeping the same
+   pickup recipient and groups. Apply the root and, for pickup changes, the
+   presigned pickup component. Do not edit the dispatch secret: its exact
+   version still defines the action and pickup identity, not the Slack preference.
 3. Use a **new upload** for the [sender failure check](../../README.md#sender-failure-alerts).
    A delayed failure for a file uploaded before the routing change is not a
    valid test: the notifier suppresses it rather than alert a newly assigned channel.
@@ -152,10 +155,16 @@ Moving the current-version label back to an older dispatch secret version also
 counts as a routing change. Only uploads after the change can use that version.
 
 **Before the first rollout in each environment**, compare each affected route's
-live failure alert setting with Terraform. Review any differences
+live pickup recipient and Slack settings with Terraform. Review any differences
 with the route owner without copying secret values into the PR.
+Pause uploads, drain outstanding dispatch and pickup work (including failed
+requests requiring recovery), then apply both components and resume. Legacy
+queued requests do not have a decision receipt; do not replay them to force a send.
 
-Failure alerts check the original upload's
+Pickup dispatch records its decision in the existing adapter idempotency table
+before publishing. A delayed upload cannot use a preference introduced after
+it landed. The worker retains the file but skips a notice if its channel or
+preference revision has changed. Failure alerts check the original upload's
 STAGE record and the sender route revision instead; a clean-file dispatch is
 not required for failures.
 

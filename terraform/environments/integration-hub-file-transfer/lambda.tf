@@ -435,7 +435,11 @@ module "lambda_file_action_execution_requested_adapter" {
   tracing_mode                      = "Active"
 
   environment_variables = {
-    DISPATCH_SECRET_NAME_PREFIX  = local.file_dispatch_secret_name_prefix
+    DISPATCH_SECRET_NAME_PREFIX = local.file_dispatch_secret_name_prefix
+    PICKUP_PARAMETERS = jsonencode({ for id, route in module.file_dispatch_configuration.pickup_recipients :
+      module.secrets_file_dispatch_prefix["${local.file_dispatch_secret_name_prefix}${route.prefix}"].secret_arn => aws_ssm_parameter.pickup_preferences[id].name
+    })
+    INCOMING_BUCKET              = "${local.application_name}-${local.environment}-incoming"
     EVENT_BUS_ARN                = module.eventbridge_file_transfer_bus.eventbridge_bus_arn
     IDEMPOTENCY_EXPIRY_SECONDS   = tostring(local.cloudwatch_retention_days * 24 * 60 * 60)
     IDEMPOTENCY_TABLE            = module.dynamodb_adapter_idempotency.dynamodb_table_id
@@ -447,6 +451,10 @@ module "lambda_file_action_execution_requested_adapter" {
 
   attach_policy_statements = true
   policy_statements = {
+    read_pickup_preferences = {
+      actions   = ["ssm:GetParameter"]
+      resources = ["arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/${local.application_name}/${local.environment}/pickup-notifications/*"]
+    }
     publish_action_requests = {
       effect    = "Allow"
       actions   = ["events:PutEvents"]

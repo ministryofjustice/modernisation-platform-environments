@@ -23,12 +23,10 @@ This component adds a `READ` grant for each configured group to its recipient's
 pickup directory; it does not expand the existing incoming-folder grant.
 
 To retain files without sending pickup messages, keep `pickup` and its groups
-and omit `notifications.on_pickup_ready`. The dispatch secret pins
-`pickup_recipient_id` independently of `notifications.slack`. On existing routes,
-deploy the updated executor and dispatcher before changing the secret through
-the approved process: set `pickup_recipient_id` to the existing pickup recipient
-and clear `notifications.slack` in the same version. Preserve other fields.
-Older secret versions with only a Slack recipient remain supported.
+and omit `notifications.on_pickup_ready`. The pinned dispatch secret still
+identifies the pickup recipient (older versions use its Slack recipient ID).
+Change the reviewed notification settings, not the secret. See the
+[one-off migration check and deployment order](../modules/file-dispatch-configuration/README.md#enabling-failure-alerts-on-an-existing-route).
 Verify with a fresh clean upload: check the pickup copy and its read grant,
 and look for a `retained` rather than `published` worker outcome.
 

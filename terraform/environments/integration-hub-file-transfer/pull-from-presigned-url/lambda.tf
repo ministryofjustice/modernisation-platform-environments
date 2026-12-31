@@ -45,6 +45,7 @@ module "lambda_notifier" {
   tracing_mode                      = "Active"
   environment_variables = {
     IDEMPOTENCY_TABLE = module.dynamodb_notifications.dynamodb_table_id
+    DISPATCH_RECEIPTS = local.dispatch_receipts
     CONFIG = jsonencode({
       queue_arn      = module.sqs_notifications.queue_arn
       topic_arn      = module.sns_notifications.topic_arn
@@ -70,6 +71,18 @@ module "lambda_notifier" {
     deduplicate = {
       actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]
       resources = [module.dynamodb_notifications.dynamodb_table_arn]
+    }
+    read_pickup_decisions = {
+      actions   = ["dynamodb:GetItem"]
+      resources = ["arn:aws:dynamodb:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:table/${local.dispatch_receipts}"]
+      condition = [
+        { test = "ForAllValues:StringLike", variable = "dynamodb:LeadingKeys", values = ["pickup-decision:*"] },
+        { test = "Null", variable = "dynamodb:LeadingKeys", values = ["false"] },
+      ]
+    }
+    read_preferences = {
+      actions   = ["ssm:GetParameter"]
+      resources = ["arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/${local.application_name}/${local.environment}/pickup-notifications/*"]
     }
     }, { for name, statement in {
       read_clean = {
