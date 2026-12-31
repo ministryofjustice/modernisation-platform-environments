@@ -1,13 +1,17 @@
+locals {
+  pickup_preferences = { for id, route in module.file_dispatch_configuration.pickup_recipients : id => {
+    recipient = id
+    secret    = module.secrets_file_dispatch_prefix["${local.file_dispatch_secret_name_prefix}${route.prefix}"].secret_arn
+    topic     = contains(keys(module.sns_pickup_ready), id) ? module.sns_pickup_ready[id].topic_arn : null
+  } }
+}
+
 resource "aws_ssm_parameter" "pickup_preferences" {
-  for_each = module.file_dispatch_configuration.pickup_recipients
+  for_each = local.pickup_preferences
   name     = "/${local.application_name}/${local.environment}/pickup-notifications/${each.key}"
   type     = "String"
-  value = jsonencode({
-    recipient = each.key
-    secret    = module.secrets_file_dispatch_prefix["${local.file_dispatch_secret_name_prefix}${each.value.prefix}"].secret_arn
-    topic     = contains(keys(module.sns_pickup_ready), each.key) ? module.sns_pickup_ready[each.key].topic_arn : null
-  })
-  tags = local.tags
+  value    = jsonencode(each.value)
+  tags     = local.tags
 }
 
 module "sns_pickup_ready" {

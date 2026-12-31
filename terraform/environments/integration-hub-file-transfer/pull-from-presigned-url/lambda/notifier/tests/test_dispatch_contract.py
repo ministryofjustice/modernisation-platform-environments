@@ -21,14 +21,14 @@ class DispatchContractTests(unittest.TestCase):
         configuration = dispatcher.parse_dispatch_configuration(secret)
         routed = dispatcher.RoutedFile("event", "route:clean", "correlation", DATA["fileId"], DATA["object"])
         now = datetime.fromtimestamp(NOW, timezone.utc)
-        db, ssm, decisions = Mock(), Mock(), Mock()
-        parameter = {"Value": json.dumps({"recipient": "products", "topic": topic, "secret": SECRET}), "LastModifiedDate": REVISION}
-        ssm.get_parameter.return_value = {"Parameter": parameter}
+        db, decisions = Mock(), Mock()
+        route = {"recipient": "products", "topic": topic, "version": 1}
+        parameter = {"Value": json.dumps({"recipient": "products", "topic": topic, "secret": SECRET}), "Version": 1}
         db.get_item.return_value = {"Item": {k: {"S": v} for k, v in {
             "received_at": uploaded.isoformat(), "file_id": routed.file_id, "source_key": DATA["object"]["key"],
             "source_bucket": "incoming"}.items()}}
         original = configuration
-        configuration, _ = configure_pickup(original, routed, parameter_name="/products", ssm=ssm, db=db,
+        configuration, _ = configure_pickup(original, routed, route=route, db=db,
                                          table="decisions", stage_table="workflow", incoming_bucket="incoming", now=now, ttl=600)
         item = db.put_item.call_args.kwargs["Item"]
         if retry:
@@ -37,8 +37,8 @@ class DispatchContractTests(unittest.TestCase):
             db.exceptions.ConditionalCheckFailedException = AlreadyPinned
             db.put_item.side_effect = AlreadyPinned()
             parameter.update(Value=json.dumps({"recipient": "products", "secret": SECRET, "topic": None}),
-                             LastModifiedDate=current_revision)
-            configuration, _ = configure_pickup(original, routed, parameter_name="/products", ssm=ssm, db=db,
+                             Version=2)
+            configuration, _ = configure_pickup(original, routed, route={**route, "topic": None, "version": 2}, db=db,
                                                  table="decisions", stage_table="workflow", incoming_bucket="incoming", now=now, ttl=600)
         data = dispatcher.build_requested_event_detail(routed, configuration, now)["data"]
         decisions.get_item.return_value = {"Item": {"expiration": item["expiration"]["N"], "decision": item["decision"]["S"]}}
@@ -59,7 +59,7 @@ class DispatchContractTests(unittest.TestCase):
         self.assertEqual(self.exercise(None, new_upload), ([], "retained", 0))
 
     def test_upload_before_change_or_retry_after_reenable_is_not_announced(self):
-        self.assertEqual(self.exercise("slack-topic", REVISION), ([], "retained", 0))
+        self.assertEqual(self.exercise("slack-topic", REVISION), (["slack"], "retained", 0))
         self.assertEqual(self.exercise("slack-topic", REVISION + timedelta(seconds=1),
                                        REVISION + timedelta(seconds=2)), (["slack"], "retained", 0))
 

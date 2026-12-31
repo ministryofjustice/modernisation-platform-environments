@@ -29,7 +29,6 @@ dynamodb = boto3.client(
     config=Config(connect_timeout=2, read_timeout=2, retries={"max_attempts": 2}),
 )
 secretsmanager = boto3.client("secretsmanager")
-ssm = boto3.client("ssm")
 logger = Logger(service="file-action-execution-requested-adapter")
 metrics = Metrics(service="file-action-execution-requested-adapter")
 persistence_layer = DynamoDBPersistenceLayer(
@@ -153,8 +152,8 @@ def lambda_handler(event, _context):
         requested_at = datetime.now(timezone.utc)
         configuration, received_at = configure_pickup(
             configuration, routed_file,
-            parameter_name=json.loads(os.environ["PICKUP_PARAMETERS"]).get(configuration.secret_arn),
-            ssm=ssm, db=dynamodb, table=os.environ["IDEMPOTENCY_TABLE"],
+            route=json.loads(os.environ["PICKUP_ROUTES"]).get(configuration.secret_arn),
+            db=dynamodb, table=os.environ["IDEMPOTENCY_TABLE"],
             stage_table=os.environ["WORKFLOW_IDEMPOTENCY_TABLE"],
             incoming_bucket=os.environ["INCOMING_BUCKET"], now=requested_at,
             ttl=int(os.environ["IDEMPOTENCY_EXPIRY_SECONDS"]),

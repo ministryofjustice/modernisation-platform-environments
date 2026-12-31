@@ -436,8 +436,12 @@ module "lambda_file_action_execution_requested_adapter" {
 
   environment_variables = {
     DISPATCH_SECRET_NAME_PREFIX = local.file_dispatch_secret_name_prefix
-    PICKUP_PARAMETERS = jsonencode({ for id, route in module.file_dispatch_configuration.pickup_recipients :
-      module.secrets_file_dispatch_prefix["${local.file_dispatch_secret_name_prefix}${route.prefix}"].secret_arn => aws_ssm_parameter.pickup_preferences[id].name
+    PICKUP_ROUTES = jsonencode({ for id, route in local.pickup_preferences :
+      route.secret => {
+        recipient = id
+        topic     = route.topic
+        version   = aws_ssm_parameter.pickup_preferences[id].version
+      }
     })
     INCOMING_BUCKET              = "${local.application_name}-${local.environment}-incoming"
     EVENT_BUS_ARN                = module.eventbridge_file_transfer_bus.eventbridge_bus_arn
@@ -451,10 +455,6 @@ module "lambda_file_action_execution_requested_adapter" {
 
   attach_policy_statements = true
   policy_statements = {
-    read_pickup_preferences = {
-      actions   = ["ssm:GetParameter"]
-      resources = ["arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/${local.application_name}/${local.environment}/pickup-notifications/*"]
-    }
     publish_action_requests = {
       effect    = "Allow"
       actions   = ["events:PutEvents"]

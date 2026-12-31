@@ -6,17 +6,14 @@ from datetime import datetime
 from dispatcher import action_execution_id
 
 
-def configure_pickup(configuration, routed, *, parameter_name, ssm, db, table, stage_table,
+def configure_pickup(configuration, routed, *, route, db, table, stage_table,
                      incoming_bucket, now, ttl):
     notifications = {k: v for k, v in configuration.notifications.items() if k != "slack"}
-    if parameter_name is None:
+    if route is None:
         return configuration, None
 
-    parameter = ssm.get_parameter(Name=parameter_name)["Parameter"]
-    preference = json.loads(parameter["Value"])
-    recipient, topic = preference["recipient"], preference["topic"]
-    if (preference["secret"] != configuration.secret_arn or not isinstance(recipient, str) or not recipient
-            or (topic is not None and (not isinstance(topic, str) or not topic))):
+    recipient, topic = route["recipient"], route["topic"]
+    if not isinstance(recipient, str) or not recipient or (topic is not None and (not isinstance(topic, str) or not topic)):
         raise ValueError("Invalid pickup preference")
     if configuration.pickup_recipient_id != recipient:
         raise ValueError("Pickup preference does not match the pinned dispatch recipient")
@@ -36,8 +33,7 @@ def configure_pickup(configuration, routed, *, parameter_name, ssm, db, table, s
         "version": configuration.secret_version_id, "recipient": recipient,
         "action": configuration.action_name or "pull-from-presigned-url",
     }
-    decision = {**binding, "topic": topic if received > parameter["LastModifiedDate"] else None,
-                "revision": parameter["LastModifiedDate"].isoformat()}
+    decision = {**binding, "topic": topic, "preference_version": route["version"], "received_at": received.isoformat()}
     key = "pickup-decision:" + action_execution_id(routed, configuration)
     try:
         db.put_item(TableName=table, Item={

@@ -161,10 +161,15 @@ Pause uploads, drain outstanding dispatch and pickup work (including failed
 requests requiring recovery), then apply both components and resume. Legacy
 queued requests do not have a decision receipt; do not replay them to force a send.
 
-Pickup dispatch records its decision in the existing adapter idempotency table
-before publishing. A delayed upload cannot use a preference introduced after
-it landed. The worker retains the file but skips a notice if its channel or
-preference revision has changed. Failure alerts check the original upload's
+Pickup dispatch records the deployed route's topic, preference version and
+original upload time in the existing adapter idempotency table. A requested
+notice is not proof of publication: the worker saves the file first, then reads
+the live preference. It skips the notice if the audience or version differs or
+the upload did not land after that preference took effect. If the lookup fails,
+the file remains available while notification retries follow the existing
+queue policy. When updating an installation already using decision receipts,
+deploy the updated pickup worker before the updated dispatcher so it can read
+both receipt formats. Failure alerts check the original upload's
 STAGE record and the sender route revision instead; a clean-file dispatch is
 not required for failures.
 

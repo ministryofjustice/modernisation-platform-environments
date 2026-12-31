@@ -141,8 +141,13 @@ def process(record, config, store, secrets, send, clock=time.time, retainer=None
     if notify:
         current = read_preference(route["preference_parameter"])
         preference = json.loads(current["Value"])
-        notify = (preference["recipient"] == pickup_recipient and preference["topic"] == decision["topic"]
-                  and current["LastModifiedDate"].isoformat() == decision["revision"])
+        if "revision" in decision:  # Receipts written before dispatch stopped reading SSM.
+            unchanged = current["LastModifiedDate"].isoformat() == decision["revision"]
+        else:
+            unchanged = (current["Version"] == decision["preference_version"]
+                         and current["LastModifiedDate"] < datetime.fromisoformat(decision["received_at"]))
+        notify = (unchanged and preference["secret"] == ref["secretArn"]
+                  and preference["recipient"] == pickup_recipient and preference["topic"] == decision["topic"])
         if notify:
             send(decision["topic"], message(data, config["portal_url"], receipt))
     if complete is not None and owns_completion:

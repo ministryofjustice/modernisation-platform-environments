@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from functools import partial
 from unittest.mock import Mock, patch
 from worker import InvalidNotification, Store, message, process
+from retention import Retainer
 
 NOW = 1790762400
 SECRET = "arn:aws:secretsmanager:eu-west-2:123456789012:secret:dispatch-abcdef"
@@ -26,7 +27,8 @@ def record(data=None):
 
 REVISION = datetime.fromtimestamp(NOW - 100, timezone.utc)
 process = partial(process, read_preference=lambda name: {
-    "Value": json.dumps({"recipient": "products", "topic": "slack-topic"}), "LastModifiedDate": REVISION,
+    "Value": json.dumps({"recipient": "products", "topic": "slack-topic", "secret": SECRET}),
+    "LastModifiedDate": REVISION, "Version": 1,
 })
 
 class WorkerTests(unittest.TestCase):
@@ -43,11 +45,12 @@ class WorkerTests(unittest.TestCase):
         self.decisions = Mock()
         self.pin()
 
-    def pin(self, action=None, topic="slack-topic"):
+    def pin(self, action=None, topic="slack-topic", legacy=False):
         decision = {"file": DATA["fileId"], "object": DATA["object"], "secret": SECRET,
-                    "version": "version1", "recipient": "products", "action": action, "topic": topic,
-                    "revision": REVISION.isoformat()}
-        self.decisions.get_item.return_value = {"Item": {"expiration": NOW + 600, "decision": json.dumps(decision)}}
+                    "version": "version1", "recipient": "products", "action": action, "topic": topic}
+        decision.update({"revision": REVISION.isoformat()} if legacy else
+                        {"preference_version": 1, "received_at": datetime.fromtimestamp(NOW - 1, timezone.utc).isoformat()})
+        self.decisions.get_item.return_value = {"Item": {"expiration": NOW + 86400, "decision": json.dumps(decision)}}
 
     def run_record(self, rec=None, config=None):
         return process(rec or record(), config or CONFIG, self.store, self.secrets, self.send, lambda: NOW, self.retainer,
@@ -68,6 +71,10 @@ class WorkerTests(unittest.TestCase):
         self.assertNotIn("X-Amz", json.dumps(payload))
         self.assertNotIn("credential", json.dumps(payload))
         self.store.complete.assert_called_once()
+
+    def test_receipt_from_previous_dispatcher_still_uses_its_pinned_revision(self):
+        self.pin(legacy=True)
+        self.assertEqual(self.run_record(), "published")
 
     def test_untrusted_objects_rejected_before_secret_read(self):
         for change in ({"bucket": "quarantine"}, {"bucket": "investigation"}, {"versionId": ""}, {"versionId": "null"}, {"versionId": 1},
@@ -136,6 +143,33 @@ class WorkerTests(unittest.TestCase):
         with self.assertRaises(RuntimeError): self.run_record()
         self.send.assert_not_called()
         self.store.complete.assert_not_called()
+
+    def test_settings_outage_leaves_copy_available_and_retry_does_not_copy_again(self):
+        s3, table = Mock(), Mock()
+        table.get_item.return_value = {}
+        s3.head_object.return_value = {"ContentLength": DATA["object"]["sizeBytes"]}
+        s3.copy_object.return_value = {"VersionId": "pickup-v1"}
+        retainer = Retainer(s3, table, "pickup", "kms")
+        self.secrets.get_secret_value.side_effect = None
+        self.secrets.get_secret_value.return_value = {"SecretString": '{"notifications":{"slack":"products"}}'}
+
+        def unavailable(name):
+            table.put_item.assert_called_once()
+            raise TimeoutError("SSM unavailable")
+
+        args = (record(), CONFIG, self.store, self.secrets, self.send)
+        with self.assertRaises(TimeoutError):
+            process(*args, lambda: NOW, retainer, decisions=self.decisions, read_preference=unavailable)
+        retained = table.put_item.call_args.kwargs["Item"]
+        self.assertEqual(retained["recipientId"], "products")
+        self.assertEqual(retained["source"], DATA["object"])
+        self.send.assert_not_called()
+        self.store.complete.assert_not_called()
+
+        table.get_item.return_value = {"Item": retained}
+        self.assertEqual(process(*args, lambda: NOW + 961, retainer, decisions=self.decisions), "published")
+        s3.copy_object.assert_called_once()
+        self.send.assert_called_once()
 
     def test_removed_or_reassigned_topic_still_retains_without_sending(self):
         for topic in (None, "different-channel"):

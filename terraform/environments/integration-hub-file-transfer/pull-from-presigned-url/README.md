@@ -5,6 +5,11 @@ Slack notice is requested. When Slack is enabled, it then publishes a custom not
 recipient-specific encrypted SNS topic. The Modernisation Platform Chatbot module
 connects that topic to Slack. No incoming webhook or new Slack app is needed.
 
+The worker checks the pickup recipient and exact clean file version before
+copying. It reads the live Slack settings **after** saving the pickup copy.
+If that read fails, the file stays available. A queue retry reuses the copy
+and its original collection deadline; it does not send to a different channel.
+
 Development targets `#integration-hub-alerts` (`C0CAB9Q6S2U`) in the Justice Digital
 workspace (`T02DYEB3A`). The AWS account must first be connected to that workspace
 in Amazon Q Developer in chat applications (formerly AWS Chatbot). This is a
