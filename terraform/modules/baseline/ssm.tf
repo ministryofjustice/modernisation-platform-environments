@@ -74,6 +74,7 @@ resource "aws_ssm_association" "this" {
   name                        = try(aws_ssm_document.this[each.value.name].name, each.value.name) # so ssm_doc is created first
   max_concurrency             = each.value.max_concurrency
   max_errors                  = each.value.max_errors
+  parameters                  = each.value.parameters
   schedule_expression         = each.value.schedule_expression
 
   dynamic "output_location" {

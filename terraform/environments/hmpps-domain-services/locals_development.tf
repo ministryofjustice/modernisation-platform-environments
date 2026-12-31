@@ -109,6 +109,7 @@ locals {
           instance-scheduling      = "skip-scheduling"
         })
       })
+
     }
 
     lbs = {

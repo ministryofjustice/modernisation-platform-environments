@@ -53,15 +53,16 @@ locals {
         }
       }
       tags = {
-        ami_name               = "hmpps_windows_server_2022"
-        backup                 = "false"
-        description            = "Windows Server 2022 jumpserver for Hmpps"
-        instance-access-policy = "full"
-        os-type                = "Windows"
-        "Patch Group"          = "patchgroup1"
-        run-patch-baseline     = "weekly"
-        server-type            = "HmppsJump2022"
-        update-ssm-agent       = "patchgroup1"
+        ami_name                        = "hmpps_windows_server_2022"
+        backup                          = "false"
+        description                     = "Windows Server 2022 jumpserver for Hmpps"
+        instance-access-policy          = "full"
+        os-type                         = "Windows"
+        "Patch Group"                   = "patchgroup1"
+        run-patch-baseline              = "weekly"
+        server-type                     = "HmppsJump2022"
+        update-configuration-management = "patchgroup1"
+        update-ssm-agent                = "patchgroup1"
       }
     }
 

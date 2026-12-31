@@ -22,9 +22,10 @@ locals {
   }
 
   # ssm agent / config management updates are at different times to patching
+  # non-prod environments typically up 7am - 7pm
   ssm_schedule_expressions = {
     development = {
-      install-windows-definition-updates          = "cron(00 7 ? * * *)"
+      install-windows-definition-updates          = "cron(15 7 ? * * *)"
       patch-manager-run-patch-baseline-group1     = "cron(30 7 ? * TUE *)"
       patch-manager-run-patch-baseline-group2     = "cron(30 7 ? * THU *)"
       update-ssm-agent-patchgroup1                = "cron(30 7 ? * MON *)"
@@ -34,7 +35,7 @@ locals {
       update-configuration-management-patchgroup2 = "cron(00 8 ? * WED *)"
     }
     test = {
-      install-windows-definition-updates          = "cron(00 7 ? * * *)"
+      install-windows-definition-updates          = "cron(15 7 ? * * *)"
       patch-manager-run-patch-baseline-group1     = "cron(30 7 ? * TUE *)"
       patch-manager-run-patch-baseline-group2     = "cron(30 7 ? * THU *)"
       update-ssm-agent-patchgroup1                = "cron(30 7 ? * MON *)"
@@ -44,7 +45,7 @@ locals {
       update-configuration-management-patchgroup2 = "cron(00 8 ? * WED *)"
     }
     preproduction = {
-      install-windows-definition-updates          = "cron(00 7 ? * * *)"
+      install-windows-definition-updates          = "cron(15 7 ? * * *)"
       patch-manager-run-patch-baseline-group1     = "cron(30 7 ? * WED *)"
       patch-manager-run-patch-baseline-group2     = "cron(30 7 ? * THU *)"
       update-ssm-agent-patchgroup1                = "cron(00 12 ? * TUE *)"
@@ -54,7 +55,7 @@ locals {
       update-configuration-management-patchgroup2 = "cron(30 12 ? * WED *)"
     }
     production = {
-      install-windows-definition-updates          = "cron(00 20 ? * * *)"
+      install-windows-definition-updates          = "cron(00 01 ? * * *)"
       patch-manager-run-patch-baseline-group1     = "cron(00 03 ? * TUE *)"
       patch-manager-run-patch-baseline-group2     = "cron(00 03 ? * THU *)"
       update-ssm-agent-patchgroup1                = "cron(00 18 ? * WED *)"
@@ -110,7 +111,10 @@ locals {
     ec2-configuration-management-windows-daily = {
       apply_only_at_cron_interval = true
       name                        = "ec2-configuration-management-windows"
-      schedule_expression         = local.ssm_schedule_expressions[var.environment.environment].update-configuration-management-daily
+      parameters = {
+        powershellScriptArgs = "@(\"-Patch\")"
+      }
+      schedule_expression = local.ssm_schedule_expressions[var.environment.environment].update-configuration-management-daily
       targets = [
         { key = "tag:update-configuration-management", values = ["daily"] },
         { key = "tag:os-type", values = ["Windows"] },
@@ -119,7 +123,10 @@ locals {
     ec2-configuration-management-windows-patchgroup1 = {
       apply_only_at_cron_interval = true
       name                        = "ec2-configuration-management-windows"
-      schedule_expression         = local.ssm_schedule_expressions[var.environment.environment].update-configuration-management-patchgroup1
+      parameters = {
+        powershellScriptArgs = "@(\"-Patch\")"
+      }
+      schedule_expression = local.ssm_schedule_expressions[var.environment.environment].update-configuration-management-patchgroup1
       targets = [
         { key = "tag:update-configuration-management", values = ["patchgroup1"] },
         { key = "tag:os-type", values = ["Windows"] },
@@ -128,7 +135,10 @@ locals {
     ec2-configuration-management-windows-patchgroup2 = {
       apply_only_at_cron_interval = true
       name                        = "ec2-configuration-management-windows"
-      schedule_expression         = local.ssm_schedule_expressions[var.environment.environment].update-configuration-management-patchgroup2
+      parameters = {
+        powershellScriptArgs = "@(\"-Patch\")"
+      }
+      schedule_expression = local.ssm_schedule_expressions[var.environment.environment].update-configuration-management-patchgroup2
       targets = [
         { key = "tag:update-configuration-management", values = ["patchgroup2"] },
         { key = "tag:os-type", values = ["Windows"] },
