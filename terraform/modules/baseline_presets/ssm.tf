@@ -29,7 +29,7 @@ locals {
       patch-manager-run-patch-baseline-group2     = "cron(30 7 ? * THU *)"
       update-ssm-agent-patchgroup1                = "cron(30 7 ? * MON *)"
       update-ssm-agent-patchgroup2                = "cron(30 7 ? * WED *)"
-      update-configuration-management-daily       = "cron(50 09 ? * * *)"
+      update-configuration-management-daily       = "cron(00 10 ? * * *)"
       update-configuration-management-patchgroup1 = "cron(00 8 ? * MON *)"
       update-configuration-management-patchgroup2 = "cron(00 8 ? * WED *)"
     }
