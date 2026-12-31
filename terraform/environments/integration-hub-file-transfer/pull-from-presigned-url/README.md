@@ -1,6 +1,7 @@
 # Pull from presigned URL
 
-After retaining a clean file, the notifier publishes a custom notification to a
+The worker retains a clean file for the configured pickup recipient even if no
+Slack notice is requested. When Slack is enabled, it then publishes a custom notification to a
 recipient-specific encrypted SNS topic. The Modernisation Platform Chatbot module
 connects that topic to Slack. No incoming webhook or new Slack app is needed.
 
@@ -20,6 +21,16 @@ Root keeps
 the existing Transfer web app identity configuration and application assignments.
 This component adds a `READ` grant for each configured group to its recipient's
 pickup directory; it does not expand the existing incoming-folder grant.
+
+To retain files without sending pickup messages, keep `pickup` and its groups
+and omit `notifications.on_pickup_ready`. The dispatch secret pins
+`pickup_recipient_id` independently of `notifications.slack`. On existing routes,
+deploy the updated executor and dispatcher before changing the secret through
+the approved process: set `pickup_recipient_id` to the existing pickup recipient
+and clear `notifications.slack` in the same version. Preserve other fields.
+Older secret versions with only a Slack recipient remain supported.
+Verify with a fresh clean upload: check the pickup copy and its read grant,
+and look for a `retained` rather than `published` worker outcome.
 
 For a new deployment, apply the root dispatch configuration before this
 component. Root owns the encrypted output topics and the Slack connections.

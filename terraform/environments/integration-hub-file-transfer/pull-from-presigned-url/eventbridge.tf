@@ -23,7 +23,10 @@ module "eventbridge_notifications" {
         "detail-type" = ["FileActionExecutionRequested.v1"]
         detail = {
           data = {
-            notifications = ["slack"]
+            "$or" = [
+              { action = { name = [{ exists = true }] } },
+              { notifications = ["slack"] },
+            ]
             configurationReference = {
               secretArn = length(local.routes) > 0 ? keys(local.routes) : ["unconfigured"]
             }

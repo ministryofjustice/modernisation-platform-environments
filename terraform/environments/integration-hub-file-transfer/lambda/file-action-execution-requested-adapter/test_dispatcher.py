@@ -326,6 +326,18 @@ class DispatcherTest(unittest.TestCase):
         self.assertEqual(configuration.notifications, {"email": "sensitive-recipient"})
         self.assertNotIn("sensitive-recipient", json.dumps(detail))
 
+    def test_pickup_recipient_requests_retention_without_requesting_slack(self):
+        for primary in (None, {"name": "push-to-s3"}):
+            with self.subTest(primary=primary):
+                self.secret_response["SecretString"] = json.dumps({
+                    "action": primary, "pickup_recipient_id": "pickup-recipient", "notifications": {},
+                })
+                configuration = parse_dispatch_configuration(self.secret_response)
+                data = build_requested_event_detail(parse_file_routed_event(self.event), configuration)["data"]
+                self.assertEqual(data["action"], primary or {"name": "pull-from-presigned-url"})
+                self.assertEqual(data["notifications"], [])
+                self.assertNotIn("pickup-recipient", json.dumps(data))
+
     def test_rejects_action_without_a_name(self):
         self.secret_response["SecretString"] = json.dumps(
             {

@@ -9,6 +9,6 @@ locals {
   routes = { for id, recipient in local.recipients : data.aws_secretsmanager_secret.dispatch[id].arn => {
     recipient_id           = id
     prefix                 = recipient.prefix
-    notification_topic_arn = local.pickup_topic_arns[id]
+    notification_topic_arn = lookup(local.pickup_topic_arns, id, null)
   } }
 }

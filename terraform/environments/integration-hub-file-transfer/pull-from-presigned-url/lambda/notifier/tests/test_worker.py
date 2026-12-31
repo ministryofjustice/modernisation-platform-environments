@@ -63,9 +63,69 @@ class WorkerTests(unittest.TestCase):
         self.secrets.get_secret_value.assert_not_called()
         self.send.assert_not_called()
 
+    def test_retains_without_slack_and_reports_pickup_completion(self):
+        data = dict(DATA, notifications=[], action={"name": "pull-from-presigned-url"})
+        self.secrets.get_secret_value.side_effect = [{"SecretString": json.dumps({
+            "pickup_recipient_id": "products", "action": None, "notifications": {"slack": None},
+        })}]
+        config = copy.deepcopy(CONFIG)
+        config["routes"][SECRET]["notification_topic_arn"] = None
+        complete = Mock()
+        result = process(record(data), config, self.store, self.secrets, self.send, lambda: NOW,
+                         self.retainer, complete)
+        self.assertEqual(result, "retained")
+        self.retainer.prepare.assert_called_once()
+        self.send.assert_not_called()
+        complete.assert_called_once()
+        self.store.mark_ready.assert_called_once()
+
+    def test_unnotified_pickup_requires_pinned_recipient_to_match(self):
+        data = dict(DATA, notifications=[], action={"name": "pull-from-presigned-url"})
+        for recipient in (None, "different-recipient"):
+            with self.subTest(recipient=recipient):
+                self.secrets.get_secret_value.side_effect = [{"SecretString": json.dumps({
+                    "pickup_recipient_id": recipient, "notifications": {},
+                })}]
+                with self.assertRaises(InvalidNotification):
+                    self.run_record(record(data))
+        self.retainer.prepare.assert_not_called()
+        self.send.assert_not_called()
+
+    def test_pickup_beside_another_action_retains_without_claiming_its_completion(self):
+        action = {"name": "push-to-s3"}
+        data = dict(DATA, notifications=[], action=action)
+        self.secrets.get_secret_value.side_effect = [{"SecretString": json.dumps({
+            "pickup_recipient_id": "products", "action": action, "notifications": {},
+        })}]
+        complete = Mock()
+        result = process(record(data), CONFIG, self.store, self.secrets, self.send, lambda: NOW,
+                         self.retainer, complete)
+        self.assertEqual(result, "retained")
+        self.retainer.prepare.assert_called_once()
+        self.send.assert_not_called()
+        complete.assert_not_called()
+
+    def test_delivery_action_without_pinned_pickup_is_not_a_pickup_request(self):
+        action = {"name": "push-to-s3"}
+        self.secrets.get_secret_value.side_effect = [{"SecretString": json.dumps({
+            "action": action, "notifications": {},
+        })}]
+        self.assertEqual(self.run_record(record(dict(DATA, action=action, notifications=[]))), "not-requested")
+        self.retainer.prepare.assert_not_called()
+        self.send.assert_not_called()
+
     def test_failed_copy_does_not_notify(self):
         self.retainer.prepare.side_effect = RuntimeError("Copy failed")
         with self.assertRaises(RuntimeError): self.run_record()
+        self.send.assert_not_called()
+        self.store.complete.assert_not_called()
+
+    def test_missing_requested_topic_does_not_undo_copy_or_report_success(self):
+        config = copy.deepcopy(CONFIG)
+        config["routes"][SECRET]["notification_topic_arn"] = None
+        with self.assertRaisesRegex(InvalidNotification, "topic is not configured"):
+            self.run_record(config=config)
+        self.retainer.prepare.assert_called_once()
         self.send.assert_not_called()
         self.store.complete.assert_not_called()
 
@@ -150,7 +210,7 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(detail["data"]["completedAt"], "2026-09-30T10:02:00Z")
         self.assertEqual(detail["data"]["result"], {"pattern": "pull-from-presigned-url"})
         self.assertEqual(detail["metadata"]["idempotencyKey"], f"action-complete:{DATA['actionExecutionId']}")
-        self.store.mark_notified.assert_called_once()
+        self.store.mark_ready.assert_called_once()
         self.store.complete.assert_called_once()
 
     def test_skips_completion_event_when_dispatch_also_has_delivery_action(self):
@@ -161,7 +221,7 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(result, "published")
         self.send.assert_called_once()
         complete.assert_not_called()
-        self.store.mark_notified.assert_not_called()
+        self.store.mark_ready.assert_not_called()
         self.store.complete.assert_called_once()
 
     def test_retries_pending_completion_even_after_12h_expiry_without_resending_slack(self):

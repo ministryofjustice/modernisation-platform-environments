@@ -9,6 +9,7 @@ from urllib.parse import quote
 
 SOURCE = "uk.gov.justice.service.managed-file-transfer"
 MAX_EVENT_AGE = 12 * 60 * 60
+PICKUP_ACTION = "pull-from-presigned-url"
 
 
 class InvalidNotification(ValueError):
@@ -29,8 +30,8 @@ def validate(record, config, now):
     data = event["detail"]["data"]
     UUID(data["actionExecutionId"])
     UUID(data["fileId"])
-    if "slack" not in data["notifications"]:
-        raise InvalidNotification("Slack not requested")
+    if not data.get("action") and "slack" not in data["notifications"]:
+        raise InvalidNotification("Pickup not requested")
     ref = data["configurationReference"]
     route = config["routes"].get(ref["secretArn"])
     if not route or (not isinstance(ref.get("secretVersionId"), str) or ref["secretVersionId"] in ("", "null")):
@@ -96,19 +97,34 @@ def message(data, portal, receipt):
 def process(record, config, store, secrets, send, clock=time.time, retainer=None, complete=None):
     now = int(clock())
     data, route, key, event, expired = validate(record, config, now)
+    slack_requested = "slack" in data["notifications"]
+    action = data.get("action", {}).get("name")
+    owns_completion = action in (None, PICKUP_ACTION)
+    outcome = "published" if slack_requested else "retained"
     pending_completed_at = store.pending_completion(key) if hasattr(store, "pending_completion") else None
     if isinstance(pending_completed_at, str) and pending_completed_at:
-        if complete is not None and not data.get("action"):
+        if complete is not None and owns_completion:
             complete(build_completion_detail(event, data, pending_completed_at))
         store.complete(key)
-        return "published"
+        return outcome
     if expired:
         return "expired"
     ref = data["configurationReference"]
     dispatch = json.loads(secrets.get_secret_value(SecretId=ref["secretArn"],
                           VersionId=ref["secretVersionId"])["SecretString"])
-    if dispatch.get("notifications", {}).get("slack") != route["recipient_id"]:
+    slack_recipient = dispatch["notifications"].get("slack")
+    if slack_requested != (slack_recipient is not None):
+        raise InvalidNotification("Dispatch Slack request mismatch")
+    # Older dispatch versions only identify the pickup recipient in the Slack setting.
+    pickup_recipient = dispatch.get("pickup_recipient_id", slack_recipient)
+    if "pickup_recipient_id" not in dispatch and pickup_recipient is None and action not in (None, PICKUP_ACTION):
+        return "not-requested"
+    if pickup_recipient != route["recipient_id"] or (slack_requested and slack_recipient != pickup_recipient):
         raise InvalidNotification("Dispatch recipient mismatch")
+    if "pickup_recipient_id" in dispatch:
+        primary = dispatch.get("action")
+        if action != (primary["name"] if primary is not None else PICKUP_ACTION):
+            raise InvalidNotification("Dispatch action mismatch")
     if not store.claim(key, now):
         return "duplicate"
     # Leave the lease on failure, including ambiguous SNS outcomes. A later retry
@@ -116,13 +132,16 @@ def process(record, config, store, secrets, send, clock=time.time, retainer=None
     if retainer is None:
         raise InvalidNotification("Pickup retention is not configured")
     receipt = retainer.prepare(key, data, route, now)
-    send(route["notification_topic_arn"], message(data, config["portal_url"], receipt))
-    if complete is not None and not data.get("action"):
+    if slack_requested:
+        if not route["notification_topic_arn"]:
+            raise InvalidNotification("Requested Slack topic is not configured")
+        send(route["notification_topic_arn"], message(data, config["portal_url"], receipt))
+    if complete is not None and owns_completion:
         completed_at = datetime.fromtimestamp(int(clock()), timezone.utc).isoformat().replace("+00:00", "Z")
-        store.mark_notified(key, completed_at)
+        store.mark_ready(key, completed_at)
         complete(build_completion_detail(event, data, completed_at))
     store.complete(key)
-    return "published"
+    return outcome
 
 
 class Store:
@@ -131,16 +150,16 @@ class Store:
 
     def pending_completion(self, key):
         item = self.table.get_item(Key={"id": key}, ConsistentRead=True).get("Item", {})
-        if item.get("status") == "NOTIFIED":
+        if item.get("status") in ("NOTIFIED", "READY_TO_COMPLETE"):
             return item.get("completedAt")
         return None
 
-    def mark_notified(self, key, completed_at):
+    def mark_ready(self, key, completed_at):
         self.table.update_item(
             Key={"id": key},
-            UpdateExpression="SET #s = :notified, completedAt = :completed_at",
+            UpdateExpression="SET #s = :ready, completedAt = :completed_at",
             ExpressionAttributeNames={"#s": "status"},
-            ExpressionAttributeValues={":notified": "NOTIFIED", ":completed_at": completed_at},
+            ExpressionAttributeValues={":ready": "READY_TO_COMPLETE", ":completed_at": completed_at},
         )
 
     def claim(self, key, now):
@@ -155,11 +174,11 @@ class Store:
             if getattr(error, "response", {}).get("Error", {}).get("Code") != "ConditionalCheckFailedException":
                 raise
             item = self.table.get_item(Key={"id": key}, ConsistentRead=True).get("Item", {})
-            if item.get("status") == "SENT":
+            if item.get("status") in ("SENT", "COMPLETE"):
                 return False
             raise RuntimeError("Notification already in progress") from None
 
     def complete(self, key):
-        self.table.update_item(Key={"id": key}, UpdateExpression="SET #s = :sent",
+        self.table.update_item(Key={"id": key}, UpdateExpression="SET #s = :complete",
                                ExpressionAttributeNames={"#s": "status"},
-                               ExpressionAttributeValues={":sent": "SENT"})
+                               ExpressionAttributeValues={":complete": "COMPLETE"})

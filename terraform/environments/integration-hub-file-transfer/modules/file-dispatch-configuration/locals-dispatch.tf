@@ -15,6 +15,8 @@ locals {
           { email = null, slack = null, teams = null },
           { for method, destination in try(configuration.notifications.on_pickup_ready, {}) : method => destination.recipient_id if destination != null }
         )
+        }, try(configuration.pickup, null) == null ? {} : {
+        pickup_recipient_id = configuration.pickup.recipient_id
         }, contains(keys(local.failure_slack_routes), "${identity}${prefix}") ? {
         failure_notifications = { slack = local.failure_slack_routes["${identity}${prefix}"].recipient_id }
       } : {})
@@ -53,7 +55,7 @@ locals {
     for identity, prefixes in local.file_dispatch_prefixes[var.environment] : [
       for source_prefix, configuration in prefixes : {
         prefix = "${identity}${source_prefix}"
-        slack  = configuration.notifications.on_pickup_ready.slack
+        slack  = try(configuration.notifications.on_pickup_ready.slack, null)
         pickup = configuration.pickup
       } if try(configuration.pickup, null) != null
     ]
@@ -63,8 +65,13 @@ locals {
     for entry in local.pickup_entries : entry.pickup.recipient_id => {
       prefix            = entry.prefix
       authorised_groups = entry.pickup.authorised_groups
-      slack_channel_id  = entry.slack.channel_id
-      slack_team_id     = entry.slack.workspace_id
     }
+  }
+
+  pickup_channels = {
+    for entry in local.pickup_entries : entry.pickup.recipient_id => {
+      slack_channel_id = entry.slack.channel_id
+      slack_team_id    = entry.slack.workspace_id
+    } if entry.slack != null
   }
 }

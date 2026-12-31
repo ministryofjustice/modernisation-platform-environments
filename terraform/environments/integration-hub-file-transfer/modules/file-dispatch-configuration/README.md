@@ -126,6 +126,9 @@ Adapt the example to the route:
   both events, as in the [development route](./locals-development.tf). Only
   share a channel if its members are authorised to receive both messages.
 - **Neither:** for a delivery route with no notices, use `notifications = {}`.
+  Keep the `pickup` block if files should still be available for presigned
+  pickup. See the [existing-route migration](../../pull-from-presigned-url/README.md)
+  before disabling pickup messages on an existing secret.
 
 The `pickup` block controls access, not where messages go. Its groups must
 already be assigned to the web app. They get read-only access to
