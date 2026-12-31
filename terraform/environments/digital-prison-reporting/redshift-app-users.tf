@@ -4,8 +4,9 @@
 
 locals {
   redshift_app_users = {
-    prisons   = "prisons_mi_app"
-    probation = "probation_mi_app"
+    prisons       = "prisons_mi_app"
+    probation     = "probation_mi_app"
+    query_metrics = "query_metrics"
   }
 }
 
