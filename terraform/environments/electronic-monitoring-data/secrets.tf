@@ -173,7 +173,7 @@ data "aws_secretsmanager_secret_version" "gov_notify_details" {
 }
 
 module "cpr_api_trigger" {
-  source = "terraform-aws-modules/secrets-manager/aws"
+  source  = "terraform-aws-modules/secrets-manager/aws"
   version = "2.2.0"
 
   name        = "cpr/trigger-pipeline/key"
