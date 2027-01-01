@@ -5,7 +5,7 @@ resource "aws_sns_topic" "delius_mis_alarms" {
 }
 
 module "pagerduty_core_alerts" {
-  source                    = "github.com/ministryofjustice/modernisation-platform-terraform-pagerduty-integration?ref=v3.0.0"
+  source                    = "github.com/ministryofjustice/modernisation-platform-terraform-pagerduty-integration?ref=v3.0.1"
   sns_topics                = [aws_sns_topic.delius_mis_alarms.name]
   pagerduty_integration_key = var.pagerduty_integration_key
 }
