@@ -1,7 +1,7 @@
 module "iam_role_eventbridge_api_status" {
   #checkov:skip=CKV_TF_1:Module registry does not support commit hashes for versions
   source  = "terraform-aws-modules/iam/aws//modules/iam-role"
-  version = "6.11.3"
+  version = "6.12.0"
 
   create          = local.api_upload_enabled
   use_name_prefix = false
