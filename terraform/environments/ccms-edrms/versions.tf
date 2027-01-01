@@ -1,7 +1,7 @@
 terraform {
   required_providers {
     aws = {
-      version = "6.74.0"
+      version = "6.75.0"
       source  = "hashicorp/aws"
     }
     http = {
@@ -14,7 +14,7 @@ terraform {
     }
     archive = {
       source  = "hashicorp/archive"
-      version = "2.7.1"
+      version = "2.8.1"
     }
     null = {
       source  = "hashicorp/null"
